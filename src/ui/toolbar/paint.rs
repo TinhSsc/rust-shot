@@ -1,6 +1,8 @@
 use super::kinds::*;
 use super::state::*;
-use super::{controls, panels, tooltip_describe, trace};
+#[cfg(debug_assertions)]
+use super::trace;
+use super::{controls, panels, tooltip_describe};
 use crate::core::theme;
 use eframe::egui::*;
 use std::sync::Arc;
