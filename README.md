@@ -49,7 +49,7 @@ rust-shot is a screenshot and screen recording tool for Windows 10 and Windows 1
 
 rust-shot is a single portable executable for Windows, with no installer and no account.
 
-1. Download `rust-shot-beta-win64.zip` from [GitHub Releases](https://github.com/TinhSsc/rust-shot/releases), extract `rust-shot.exe`, and copy it to any folder you like.
+1. Download `rust-shot-v*-beta-win64.zip` from [GitHub Releases](https://github.com/TinhSsc/rust-shot/releases), extract `rust-shot.exe`, and copy it to any folder you like.
 2. Double-click `rust-shot.exe`. On first launch it opens in Photo mode and shows the region-selection overlay.
 3. Drag to pick a region, then release to capture. Switch to Video and press the red round button to start recording; press the red square button to stop and save.
 4. To record video, install FFmpeg with the libx264 encoder and add it to PATH, or place `ffmpeg.exe` in the same folder as `rust-shot.exe`.

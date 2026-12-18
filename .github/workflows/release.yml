@@ -31,17 +31,30 @@ jobs:
         with:
           workspaces: ". -> target/build-cache"
 
-      - name: Resolve build id
+      - name: Resolve build metadata
         id: meta
         shell: pwsh
         run: |
+          $line = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+          if (-not $line) { throw "Missing version in Cargo.toml" }
+          $version = $line.Matches[0].Groups[1].Value
           $sha = "${{ github.sha }}".Substring(0, 7)
           if ("${{ github.ref_type }}" -eq "tag") {
-            $id = "${{ github.ref_name }}"
+            $tag = "${{ github.ref_name }}"
+            $id = $tag
+            $name = "rust-shot $tag (Beta)"
+            $asset = "rust-shot-$tag-win64"
           } else {
+            $tag = "beta"
             $id = "beta-${{ github.run_number }}-$sha"
+            $name = "rust-shot v$version-beta (latest master)"
+            $asset = "rust-shot-v$version-beta-win64"
           }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "build_id=$id" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "release_name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "asset=$asset" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build release
         env:
@@ -50,6 +63,8 @@ jobs:
 
       - name: Package portable zip
         shell: pwsh
+        env:
+          ASSET_NAME: ${{ steps.meta.outputs.asset }}
         run: |
           $dist = "target/ci-dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -57,20 +72,21 @@ jobs:
           if (!(Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
           Copy-Item -LiteralPath $exe -Destination "$dist/rust-shot.exe" -Force
           Copy-Item -LiteralPath README.md,LICENSE -Destination $dist -Force
-          $zip = "$dist/rust-shot-beta-win64.zip"
+          $zipName = "$env:ASSET_NAME.zip"
+          $zip = Join-Path $dist $zipName
           if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
           Compress-Archive -Path "$dist/rust-shot.exe","$dist/README.md","$dist/LICENSE" -DestinationPath $zip
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  rust-shot-beta-win64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          "$hash  $zipName" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
           Write-Output "SHA256=$hash"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rust-shot-beta-win64
+          name: ${{ steps.meta.outputs.asset }}
           path: |
-            target/ci-dist/rust-shot-beta-win64.zip
-            target/ci-dist/rust-shot-beta-win64.zip.sha256
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
           if-no-files-found: error
 
       - name: Publish rolling beta release
@@ -79,17 +95,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: beta
-          name: rust-shot beta (latest master)
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.release_name }}
           prerelease: true
           body: |
             Automated beta build from `master` commit `${{ github.sha }}`.
 
-            Download `rust-shot-beta-win64.zip`, extract and run `rust-shot.exe`.
+            Version: `v${{ steps.meta.outputs.version }}` (beta)
+            Build: `${{ steps.meta.outputs.build_id }}`
+
+            Download `${{ steps.meta.outputs.asset }}.zip`, extract and run `rust-shot.exe`.
             This project is still beta; expect breaking changes.
           files: |
-            target/ci-dist/rust-shot-beta-win64.zip
-            target/ci-dist/rust-shot-beta-win64.zip.sha256
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
 
       - name: Publish tagged beta release
         if: github.ref_type == 'tag'
@@ -97,10 +116,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ github.ref_name }}
-          name: rust-shot ${{ github.ref_name }} (Beta)
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.release_name }}
           prerelease: true
           generate_release_notes: true
           files: |
-            target/ci-dist/rust-shot-beta-win64.zip
-            target/ci-dist/rust-shot-beta-win64.zip.sha256
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
+            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
