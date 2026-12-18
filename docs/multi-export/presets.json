@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "units": "kbps",
+  "audioRequiresTrack": true,
+  "presets": [
+    {
+      "id": "youtube.low",
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "videoKbps": 1000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "youtube.medium",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 5000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "youtube.high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 8000,
+      "audioKbps": 384,
+      "basis": "editorial"
+    },
+    {
+      "id": "youtube.very-high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "videoKbps": 12000,
+      "audioKbps": 384,
+      "basis": "editorial"
+    },
+    {
+      "id": "tiktok.low",
+      "width": 720,
+      "height": 1280,
+      "fps": 30,
+      "videoKbps": 3000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "tiktok.medium",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "videoKbps": 6000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "tiktok.high",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "videoKbps": 9000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "tiktok.very-high",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60,
+      "videoKbps": 12000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "instagram.low",
+      "width": 720,
+      "height": 1280,
+      "fps": 30,
+      "videoKbps": 3000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "instagram.medium",
+      "width": 1080,
+      "height": 1350,
+      "fps": 30,
+      "videoKbps": 5500,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "instagram.high",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "videoKbps": 8000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "instagram.very-high",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60,
+      "videoKbps": 14000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "facebook.low",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 2000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "facebook.medium",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 3500,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "facebook.high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 5000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "facebook.very-high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "videoKbps": 8000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "linkedin.low",
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "videoKbps": 1200,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "linkedin.medium",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 3000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "linkedin.high",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 3500,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "linkedin.very-high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 6000,
+      "audioKbps": 192,
+      "basis": "live-reference"
+    },
+    {
+      "id": "x.low",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 3500,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "x.medium",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 6000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "x.high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 9000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "x.very-high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "videoKbps": 14000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "vimeo.low",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 4000,
+      "audioKbps": 128,
+      "basis": "editorial"
+    },
+    {
+      "id": "vimeo.medium",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 7000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "vimeo.high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "videoKbps": 12000,
+      "audioKbps": 192,
+      "basis": "editorial"
+    },
+    {
+      "id": "vimeo.very-high",
+      "width": 2560,
+      "height": 1440,
+      "fps": 30,
+      "videoKbps": 24000,
+      "audioKbps": 256,
+      "basis": "editorial"
+    },
+    {
+      "id": "twitch.low",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "videoKbps": 3000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "twitch.medium",
+      "width": 1280,
+      "height": 720,
+      "fps": 60,
+      "videoKbps": 4000,
+      "audioKbps": 128,
+      "basis": "live-reference"
+    },
+    {
+      "id": "twitch.high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "videoKbps": 5500,
+      "audioKbps": 160,
+      "basis": "live-reference"
+    },
+    {
+      "id": "twitch.very-high",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "videoKbps": 6000,
+      "audioKbps": 160,
+      "basis": "live-reference"
+    }
+  ]
+}

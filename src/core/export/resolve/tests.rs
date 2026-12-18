@@ -1,0 +1,161 @@
+use super::*;
+use crate::core::export::validate;
+
+fn source(w: i32, h: i32) -> Region {
+    Region { x: 0, y: 0, w, h }
+}
+
+fn input(dir: &Path) -> PlanInput {
+    PlanInput {
+        source: source(1920, 1080),
+        source_fps: 30,
+        dir: dir.to_path_buf(),
+        prefix: "rust-shot".into(),
+        session: "20261214-103000-a7".into(),
+        probe: ProbeCache::default(),
+    }
+}
+
+fn set3() -> ExportSet {
+    let mut a =
+        crate::core::export::catalog::draft_from_preset("youtube.high", "youtube", "youtube")
+            .unwrap();
+    a.set_comp(Composition {
+        layout: FrameLayout::Contain,
+        ..Default::default()
+    });
+    let mut b =
+        crate::core::export::catalog::draft_from_preset("tiktok.high", "tiktok", "tiktok").unwrap();
+    b.set_comp(Composition {
+        layout: FrameLayout::Contain,
+        background: Background::Blur { amount: 12. },
+        ..Default::default()
+    });
+    let mut c = OutputDraft {
+        id: "square".into(),
+        name: "Vuông".into(),
+        follow_source: false,
+        width: 1080,
+        height: 1080,
+        fps: 30,
+        fps_source: false,
+        ..Default::default()
+    };
+    c.encode.video_kbps = 6000;
+    c.file.suffix = "square".into();
+    c.set_comp(Composition {
+        layout: FrameLayout::Contain,
+        ..Default::default()
+    });
+    ExportSet {
+        template: "test".into(),
+        mode: RunMode::Simultaneous,
+        outputs: vec![a, b, c],
+    }
+}
+
+#[test]
+fn resolve_three_outputs_with_names_and_args() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let plan = resolve(&set3(), &input(&dir)).unwrap();
+    assert_eq!(plan.outputs.len(), 3);
+    assert_eq!(plan.capture_fps, 30);
+    let a = &plan.outputs[0];
+    assert_eq!((a.width, a.height, a.fps, a.gop), (1920, 1080, 30, 60));
+    assert_eq!(a.encoder, "libx264");
+    let b = &plan.outputs[1];
+    assert_eq!((b.width, b.height), (1080, 1920));
+    assert!(b.graph.contains("boxblur"));
+    let c = &plan.outputs[2];
+    assert_eq!((c.width, c.height), (1080, 1080));
+    let names: Vec<_> = plan
+        .outputs
+        .iter()
+        .map(|o| {
+            o.final_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names[0], "rust-shot_20261214-103000-a7-youtube.mp4");
+    assert_eq!(names[1], "rust-shot_20261214-103000-a7-tiktok.mp4");
+    assert_eq!(names[2], "rust-shot_20261214-103000-a7-square.mp4");
+    let args = a.ffmpeg_args();
+    assert!(args.contains(&"rawvideo".into()));
+    assert!(args.contains(&"libx264".into()));
+    assert!(args.contains(&"+faststart".into()));
+    assert!(args.contains(&"-filter_complex".into()));
+    assert!(args.contains(&"[out]".into()));
+    assert_eq!(args.last().unwrap(), &a.temp.display().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn resolve_blocks_bad_fps_and_keeps_unique_names() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve2-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut set = set3();
+    set.outputs[0].fps = 60;
+    let err = resolve(&set, &input(&dir)).unwrap_err();
+    assert!(err
+        .iter()
+        .any(|i| i.code == validate::IssueCode::FpsAboveSource(30)));
+
+    set.outputs[0].fps = 30;
+    for o in &mut set.outputs {
+        o.file.name = "{session}.{ext}".into();
+    }
+    let plan = resolve(&set, &input(&dir)).unwrap();
+    let names: std::collections::BTreeSet<_> =
+        plan.outputs.iter().map(|o| o.final_path.clone()).collect();
+    assert_eq!(names.len(), 3);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn alpha_flag_follows_container_and_background() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve3-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut set = set3();
+    set.outputs.truncate(1);
+    set.outputs[0].set_comp(Composition {
+        layout: FrameLayout::Contain,
+        background: Background::Transparent,
+        ..Default::default()
+    });
+    set.outputs[0].encode.container = Container::Webm;
+    set.outputs[0].encode.codec = Codec::Vp9;
+    let plan = resolve(&set, &input(&dir)).unwrap();
+    assert!(plan.outputs[0].alpha);
+    assert!(plan.outputs[0].graph.contains("yuva420p"));
+    assert!(plan.outputs[0].graph.contains("colorchannelmixer=aa=0"));
+    assert!(plan.outputs[0]
+        .ffmpeg_args()
+        .contains(&"-auto-alt-ref".into()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn estimate_and_sanitising() {
+    assert!((estimate_mb_per_min(23_000) - 172.5).abs() < 0.01);
+    assert_eq!(
+        file_stem("{session}-{suffix}.{ext}", "p", "s", "tiktok", 0, "TikTok"),
+        "p_s-tiktok"
+    );
+    assert_eq!(file_stem("", "", "s", "a/b", 0, "x"), "s-a-b");
+    assert_eq!(file_stem("CON", "", "s", "x", 0, "y"), "file-CON");
+    assert_eq!(file_stem("", "", "s", "CON", 0, "x"), "s-CON");
+    assert_eq!(file_stem("{bogus}", "", "s", "x", 0, "y"), "{bogus}");
+}

@@ -1,0 +1,63 @@
+use super::*;
+
+#[test]
+fn catalog_shape() {
+    assert_eq!(presets().len(), 32);
+    let platforms: std::collections::BTreeSet<_> = presets().iter().map(|p| p.platform()).collect();
+    assert_eq!(platforms.len(), 8);
+    for p in presets() {
+        assert!(p.width % 2 == 0 && p.height % 2 == 0, "{} odd size", p.id);
+        assert!(p.video_kbps >= 1000, "{}", p.id);
+    }
+    assert!(preset("youtube.high").is_some());
+    assert!(preset("nope.none").is_none());
+}
+
+#[test]
+fn builtin_sets_match_the_approved_tables() {
+    let all = builtin_templates();
+    assert_eq!(all.len(), 4);
+    let first = &all[0];
+    assert_eq!(first.template, "Một lần quay · Ba tỷ lệ");
+    assert_eq!(first.outputs.len(), 3);
+    assert_eq!(first.outputs[0].preset, "youtube.high");
+    assert_eq!(
+        (first.outputs[0].width, first.outputs[0].height),
+        (1920, 1080)
+    );
+    assert_eq!(first.outputs[1].fit, Fit::Blur);
+    assert_eq!(first.outputs[1].encode.video_kbps, 9000);
+    assert_eq!(
+        (first.outputs[2].width, first.outputs[2].height),
+        (1080, 1080)
+    );
+    assert_eq!(first.outputs[2].encode.video_kbps, 6000);
+
+    let third = &all[2];
+    assert_eq!(third.outputs.len(), 3);
+    assert_eq!(third.outputs[0].encode.container, Container::Mkv);
+    assert_eq!(third.outputs[1].encode.container, Container::Mp4);
+    assert_eq!(third.outputs[2].encode.container, Container::Webm);
+    assert_eq!(third.outputs[2].encode.codec, Codec::Vp9);
+    assert_eq!(all[3].outputs.len(), 2);
+    for set in all {
+        let ids: std::collections::BTreeSet<_> = set.outputs.iter().map(|o| &o.id).collect();
+        assert_eq!(
+            ids.len(),
+            set.outputs.len(),
+            "duplicate ids in {}",
+            set.template
+        );
+        assert!((1..=3).contains(&set.outputs.len()));
+    }
+}
+
+#[test]
+fn drafts_from_presets_use_catalog_numbers() {
+    let draft = draft_from_preset("tiktok.high", "b", "tiktok").unwrap();
+    assert_eq!((draft.width, draft.height, draft.fps), (1080, 1920, 30));
+    assert_eq!(draft.encode.video_kbps, 9000);
+    assert_eq!(draft.name, "TikTok");
+    assert_eq!(draft.level, "high");
+    assert_eq!(ratio_label(1080, 1920), "9:16");
+}

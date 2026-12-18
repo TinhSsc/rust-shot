@@ -1,0 +1,225 @@
+use super::*;
+
+pub(crate) fn advanced(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
+    let p = theme::panels(ui);
+    clamp_editing(a);
+    let mut cmd = None;
+    title_tabs(ui, a, &p);
+    ui.add_space(2.);
+    if let Some(i) = chips(ui, a, a.export.editing) {
+        a.export.editing = i;
+    }
+    ui.spacing_mut().item_spacing.y = 3.;
+    ui.horizontal_wrapped(|ui| {
+        for (group, label_vi, label_en) in [
+            (AdvGroup::Encode, "Mã hóa", "Encode"),
+            (AdvGroup::Audio, "Âm thanh", "Audio"),
+            (AdvGroup::File, "Tệp lưu", "File"),
+        ] {
+            if ui
+                .selectable_label(a.export.adv == group, tr(a, label_vi, label_en))
+                .clicked()
+            {
+                a.export.adv = group;
+            }
+        }
+        if ui
+            .selectable_label(false, tr(a, "Khung hình", "Frame"))
+            .clicked()
+        {
+            let i = a.export.editing;
+            open_editor(a, i);
+        }
+    });
+    ui.separator();
+    ScrollArea::vertical()
+        .id_salt("export-adv")
+        .max_height((ui.available_height() - 45.).max(80.))
+        .show(ui, |ui| match a.export.adv {
+            AdvGroup::Encode => encode_fields(ui, a, &p),
+            AdvGroup::Audio => audio_fields(ui, a, &p),
+            AdvGroup::File => cmd = file_fields(ui, a, &p).or(cmd.take()),
+        });
+    issues(ui, a, &p);
+    footer(ui, a, &p, cmd)
+}
+
+pub(crate) fn row_label(ui: &mut Ui, p: &theme::Palette, text: &str) {
+    let (r, _) = ui.allocate_exact_size(vec2(123., 24.), Sense::hover());
+    ui.painter().text(
+        r.left_center(),
+        Align2::LEFT_CENTER,
+        text,
+        FontId::proportional(13.),
+        p.muted,
+    );
+}
+
+pub(crate) fn encode_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
+    let index = a.export.editing;
+    encode_format_row(ui, a, p);
+    encode_fps_row(ui, a, p);
+    encode_rate_mode(ui, a, p, index);
+    encode_rate_value(ui, a, p, index);
+    encode_key_row(ui, a, p, index);
+    encode_encoder_row(ui, a, p, index);
+    a.export.issues = validate::validate(&a.prefs.export.draft);
+}
+
+fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    ui.horizontal(|ui| {
+        row_label(ui, p, tr(a, "Chất lượng", "Quality"));
+        let mut rate = a.prefs.export.draft.outputs[index].encode.rate;
+        for (r, name) in [
+            (RateControl::Vbr, "VBR"),
+            (RateControl::Cbr, "CBR"),
+            (RateControl::Crf(20), "CRF"),
+        ] {
+            if ui.selectable_label(rate.label() == name, name).clicked() {
+                rate = match r {
+                    RateControl::Crf(_) => RateControl::Crf(
+                        if a.prefs.export.draft.outputs[index].encode.codec == Codec::Vp9 {
+                            32
+                        } else {
+                            20
+                        },
+                    ),
+                    other => other,
+                };
+            }
+        }
+        a.prefs.export.draft.outputs[index].encode.rate = rate;
+    });
+}
+
+fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    match a.prefs.export.draft.outputs[index].encode.rate {
+        RateControl::Crf(default) => {
+            let mut q = a.prefs.export.draft.outputs[index]
+                .encode
+                .rate
+                .crf()
+                .unwrap_or(default);
+            let max = if a.prefs.export.draft.outputs[index].encode.codec == Codec::Vp9 {
+                63
+            } else {
+                51
+            };
+            ui.horizontal(|ui| {
+                row_label(ui, p, "CRF");
+                if ui.add(Slider::new(&mut q, 0..=max)).changed() {
+                    a.prefs.export.draft.outputs[index].encode.rate = RateControl::Crf(q);
+                    a.prefs.export.draft.outputs[index].quality = Quality::Custom;
+                }
+            });
+        }
+        _ => {
+            ui.horizontal(|ui| {
+                row_label(ui, p, tr(a, "Tốc độ bit", "Bitrate"));
+                let mut kbps = a.prefs.export.draft.outputs[index].encode.video_kbps;
+                if ui
+                    .add(DragValue::new(&mut kbps).range(100..=100_000).speed(100.))
+                    .changed()
+                {
+                    a.prefs.export.draft.outputs[index].encode.video_kbps = kbps;
+                    a.prefs.export.draft.outputs[index].quality = Quality::Custom;
+                }
+                ui.label("kb/s");
+            });
+        }
+    }
+}
+
+fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    ui.horizontal(|ui| {
+        row_label(ui, p, tr(a, "Khung chính", "Keyframes"));
+        let mut gop = a.prefs.export.draft.outputs[index].encode.gop;
+        if ui.add(DragValue::new(&mut gop).range(0..=1200)).changed() {
+            a.prefs.export.draft.outputs[index].encode.gop = gop;
+        }
+        ui.label(
+            RichText::new(if gop == 0 {
+                tr(a, "tự động · 2 giây", "auto · 2s")
+            } else {
+                tr(a, "khung", "frames")
+            })
+            .size(11.)
+            .color(p.muted),
+        );
+    });
+}
+
+fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    ui.horizontal(|ui| {
+        row_label(ui, p, tr(a, "Bộ mã hóa", "Encoder"));
+        let mut encoder = a.prefs.export.draft.outputs[index].encode.encoder;
+        ComboBox::from_id_salt("adv-encoder")
+            .selected_text(encoder.label(vi(a)))
+            .width(150.)
+            .show_ui(ui, |ui| {
+                for e in [Encoder::Auto, Encoder::Cpu, Encoder::Gpu] {
+                    ui.selectable_value(&mut encoder, e, e.label(vi(a)));
+                }
+            });
+        a.prefs.export.draft.outputs[index].encode.encoder = encoder;
+    });
+}
+
+fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
+    let index = a.export.editing;
+    ui.horizontal(|ui| {
+        row_label(ui, p, tr(a, "Định dạng", "Format"));
+        let mut container = a.prefs.export.draft.outputs[index].encode.container;
+        ComboBox::from_id_salt("adv-container")
+            .selected_text(container.label())
+            .width(110.)
+            .show_ui(ui, |ui| {
+                for c in Container::all() {
+                    ui.selectable_value(&mut container, c, c.label());
+                }
+            });
+        if container != a.prefs.export.draft.outputs[index].encode.container {
+            let out = &mut a.prefs.export.draft.outputs[index];
+            out.encode.container = container;
+            out.encode.codec = container.codec();
+            if out.comp().background.is_transparent()
+                && !compose::alpha_supported(container, out.encode.codec)
+            {
+                out.quality = Quality::Custom;
+            }
+            a.export.issues = validate::validate(&a.prefs.export.draft);
+        }
+        ui.label(
+            RichText::new(a.prefs.export.draft.outputs[index].encode.codec.name())
+                .size(12.)
+                .color(p.muted),
+        );
+    });
+}
+
+fn encode_fps_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
+    let index = a.export.editing;
+    ui.horizontal(|ui| {
+        row_label(ui, p, tr(a, "Tốc độ khung hình", "Frame rate"));
+        let mut fps = a.prefs.export.draft.outputs[index].fps.max(1);
+        ui.add(DragValue::new(&mut fps).range(1..=120).speed(1.));
+        let uses_source = a.prefs.export.draft.outputs[index].fps_source;
+        let label = if uses_source {
+            tr(a, "Theo nguồn", "Follow source")
+        } else {
+            "FPS"
+        };
+        ui.label(RichText::new(label).size(12.).color(p.muted));
+        let follow_label = tr(a, "Theo nguồn", "Source");
+        ui.checkbox(
+            &mut a.prefs.export.draft.outputs[index].fps_source,
+            follow_label,
+        );
+        if !a.prefs.export.draft.outputs[index].fps_source
+            && fps != a.prefs.export.draft.outputs[index].fps
+        {
+            a.prefs.export.draft.outputs[index].fps = fps;
+            a.prefs.export.draft.outputs[index].quality = Quality::Custom;
+        }
+    });
+}

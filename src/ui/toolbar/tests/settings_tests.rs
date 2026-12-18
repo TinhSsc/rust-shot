@@ -1,0 +1,294 @@
+use super::*;
+
+#[test]
+fn settings_menu_drills_in_and_back() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let row = text_rect(&out, "Khởi động cùng Windows").center();
+    click_at(&ctx, &mut s, row);
+    assert!(s.prefs.startup);
+    let row = text_rect(&out, "Chụp ảnh").center();
+    click_at(&ctx, &mut s, row);
+    assert_eq!(s.group, 1);
+    assert_eq!(s.panel, Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(texts(&out).iter().any(|t| t.contains("Tự lưu")));
+}
+
+#[test]
+fn settings_menu_order_matches_spec5() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let photo = text_rect(&out, "Chụp ảnh");
+    let _video = text_rect(&out, "Quay video");
+    let appearance = text_rect(&out, "Giao diện");
+    let notices = text_rect(&out, "Thông báo");
+    assert!(photo.min.y < appearance.min.y);
+    assert!(appearance.min.y < notices.min.y);
+}
+
+#[test]
+fn selection_scope_states_match_spec2() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        selection: Region::between((0, 0), (340, 250)),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.dragging = true;
+    let (out, cmd) = frame(&ctx, &mut s, vec![]);
+    assert!(cmd.is_none());
+    assert!(texts(&out).iter().any(|t| t == "Ảnh"));
+    assert!(!s.can_start());
+    assert!(!texts(&out).iter().any(|t| t == "340 × 250"));
+    s.dragging = false;
+    assert!(s.can_start());
+    let (out, cmd) = frame(&ctx, &mut s, vec![]);
+    assert!(cmd.is_none());
+    assert!(!texts(&out).iter().any(|t| t == "340 × 250"));
+    s.panel(Panel::Scope);
+    assert_eq!(s.scope_kind, ScopeKind::Region);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    for row in [
+        "Chọn vùng",
+        "Cửa sổ",
+        "Toàn màn hình",
+        "Chọn màn hình",
+        "Vùng gần nhất",
+    ] {
+        assert!(texts(&out).iter().any(|t| t == row), "missing row {row}");
+    }
+    assert!(
+        texts(&out)
+            .iter()
+            .any(|t| t == "Kéo chuột để xác định vùng."),
+        "missing row description"
+    );
+    let row = text_rect(&out, "Toàn màn hình").center();
+    let cmd = click_at(&ctx, &mut s, row);
+    assert!(matches!(cmd, Some(Command::Select(_))));
+    assert_eq!(s.scope_kind, ScopeKind::Screen);
+}
+
+#[test]
+fn recent_scope_row_selects_last_area() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let area = Region::between((10, 10), (310, 210)).unwrap();
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.area = Some(area);
+    s.panel(Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let row = text_rect(&out, "Vùng gần nhất").center();
+    let cmd = click_at(&ctx, &mut s, row);
+    assert!(matches!(cmd, Some(Command::Select(r)) if r == area));
+    assert_eq!(s.scope_kind, ScopeKind::Recent);
+    let mut s2 = State::default();
+    s2.prefs.reduce_motion = true;
+    s2.panel(Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s2, vec![]);
+    let row = text_rect(&out, "Vùng gần nhất").center();
+    let cmd = click_at(&ctx, &mut s2, row);
+    assert!(cmd.is_none());
+    assert_eq!(s2.panel, Panel::Scope);
+}
+
+#[test]
+fn remember_flag_migrates_to_split_switches() {
+    let dir = std::env::temp_dir().join(format!("rust-shot-recall-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("preferences.json"), "{\"remember\":false}").unwrap();
+    std::env::set_var("RUST_SHOT_CONFIG", &dir);
+    let p = Preferences::load();
+    std::env::remove_var("RUST_SHOT_CONFIG");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!p.remember_position && !p.remember_area);
+}
+
+#[test]
+fn more_keeps_last_command_inside_panel_in_both_languages() {
+    for lang in [Language::Vi, Language::En] {
+        for narrow in [true, false] {
+            let ctx = Context::default();
+            setup(&ctx);
+            let mut a = State {
+                panel: Panel::More,
+                narrow,
+                ..Default::default()
+            };
+            a.prefs.lang = lang;
+            a.prefs.reduce_motion = true;
+            let t = lang.text();
+            frame(&ctx, &mut a, vec![]);
+            let (out, _) = frame(&ctx, &mut a, vec![]);
+            let row = text_rect(&out, t.quit);
+            assert!(row.bottom() <= 60. + a.dimensions(&ctx, 850.).1 - 8.);
+            assert!(matches!(
+                click_at(&ctx, &mut a, row.center()),
+                Some(Command::Quit)
+            ));
+        }
+    }
+}
+
+#[test]
+fn window_list_preserves_scope_until_commit_and_handles_empty() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::Scope,
+        ..Default::default()
+    };
+    a.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    click_at(&ctx, &mut a, text_rect(&out, "Cửa sổ").center());
+    assert_eq!(a.scope_sub, Some(ScopeKind::Window));
+    assert_eq!(a.scope_kind, ScopeKind::Region);
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert!(texts(&out).iter().any(|t| t.contains("Không có cửa sổ")));
+    click_at(&ctx, &mut a, text_rect(&out, "Cửa sổ").center());
+    assert!(a.scope_sub.is_none());
+    a.scope_sub = Some(ScopeKind::Window);
+    let r = Region::between((-200, 30), (0, 200)).unwrap();
+    a.windows.push(("Tiếng Việt và cửa sổ dài ".repeat(30), r));
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let title = out
+        .shapes
+        .iter()
+        .find_map(|sh| match &sh.shape {
+            Shape::Text(t) if t.galley.text().starts_with("Tiếng Việt") => Some(t),
+            _ => None,
+        })
+        .unwrap();
+    assert!(title.galley.elided);
+    assert!(title.pos.x + title.galley.size().x < a.panel_width());
+    assert!(
+        matches!(click_at(&ctx,&mut a,title.pos+vec2(8.,8.)),Some(Command::Select(area)) if area==r)
+    );
+    assert_eq!(a.scope_kind, ScopeKind::Window);
+}
+
+#[test]
+fn settings_groups_and_keyboard_fields_follow_both_themes() {
+    for dark in [false, true] {
+        let ctx = Context::default();
+        setup(&ctx);
+        ctx.set_theme(if dark {
+            ThemePreference::Dark
+        } else {
+            ThemePreference::Light
+        });
+        let mut a = State {
+            panel: Panel::Settings,
+            ..Default::default()
+        };
+        a.prefs.reduce_motion = true;
+        for group in 0..11 {
+            a.group = group;
+            let (out, _) = frame(&ctx, &mut a, vec![]);
+            let title = options::group_header(&a, group).0;
+            assert!(texts(&out).iter().any(|t| t == title), "{title}");
+            if group == 10 {
+                let item = text_rect(&out, "Hiệu ứng");
+                assert!(item.bottom() < 60. + a.dimensions(&ctx, 850.).1 - 8.);
+            }
+            if group == 6 {
+                assert!(texts(&out).iter().any(|t| t == "Ghim mở rộng"));
+            }
+            let p = theme::palette(dark);
+            assert!(out.shapes.iter().any(
+                |sh| matches!(&sh.shape,Shape::Rect(r) if r.rect.width()>550. && r.fill==p.surface)
+            ));
+        }
+    }
+}
+
+#[test]
+fn panel_dismissal_reverses_and_reduced_motion_skips_it() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::Scope,
+        ..Default::default()
+    };
+    a.prefs.reduce_motion = false;
+    for _ in 0..15 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.panel = Panel::None;
+    let (out, cmd) = frame(&ctx, &mut a, vec![]);
+    assert!(cmd.is_none() && texts(&out).iter().any(|v| v == "Phạm vi"));
+    a.panel = Panel::Scope;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert_eq!(texts(&out).iter().filter(|v| *v == "Phạm vi").count(), 1);
+    a.prefs.reduce_motion = true;
+    a.panel = Panel::None;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert!(!texts(&out).iter().any(|v| v == "Phạm vi"));
+}
+
+#[test]
+fn last_file_reveals_only_the_newest_and_recent_resets_filter() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::FolderMenu,
+        filter: 2,
+        ..Default::default()
+    };
+    a.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert!(texts(&out).iter().any(|t| t == "Chưa có tệp vừa lưu"));
+    a.history = vec!["new.png".into(), "old.mp4".into()];
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let cmd = click_at(&ctx, &mut a, text_rect(&out, "Tệp vừa lưu").center());
+    assert!(matches!(cmd,Some(Command::Reveal(file)) if file==a.history[0]));
+    a.panel = Panel::FolderMenu;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    click_at(&ctx, &mut a, text_rect(&out, "Tệp gần đây").center());
+    assert_eq!((a.panel, a.filter), (Panel::Folders, 0));
+}
+
+#[test]
+#[allow(clippy::field_reassign_with_default)]
+fn auto_fold_requires_three_uninterrupted_idle_seconds() {
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    let mut s = State {
+        status: Some(ctl.snapshot()),
+        ..Default::default()
+    };
+    s.prefs.auto_fold = true;
+    s.update_fold(0., false);
+    s.update_fold(2.99, false);
+    assert!(!s.folded);
+    s.update_fold(3., true);
+    s.update_fold(4., false);
+    s.update_fold(6., false);
+    assert!(!s.folded);
+    s.update_fold(7., false);
+    assert!(s.folded);
+    s.folded = false;
+    for i in 0..4 {
+        s.prefs.pinned = i == 0;
+        s.selecting = i == 1;
+        s.panel = if i == 2 { Panel::Settings } else { Panel::None };
+        if i == 3 {
+            ctl.toggle();
+            s.status = Some(ctl.snapshot());
+        }
+        s.update_fold(10., false);
+        s.update_fold(15., false);
+        assert!(!s.folded);
+    }
+}

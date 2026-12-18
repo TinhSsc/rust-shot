@@ -1,0 +1,113 @@
+use super::*;
+use windows_sys::Win32::{Foundation::RECT, UI::WindowsAndMessaging::GetWindowRect};
+impl App {
+    pub(super) fn layout(
+        &mut self,
+        ctx: &egui::Context,
+        s: f32,
+    ) -> (egui::Rect, Option<egui::Rect>) {
+        let mut current = unsafe { std::mem::zeroed::<RECT>() };
+        unsafe {
+            GetWindowRect(self.shell.bus.hwnd as _, &mut current);
+        }
+        if self
+            .previous
+            .is_some_and(|p| p != (current.left, current.top))
+        {
+            self.pos = Some((current.left + self.offset.0, current.top + self.offset.1));
+            self.bar.prefs.position = self.pos.filter(|_| self.bar.prefs.remember_position);
+        }
+        let monitors = crate::platform::overlay::monitors();
+        let (x, y) = self.pos.unwrap_or_default();
+        let b = monitors
+            .iter()
+            .copied()
+            .find(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+            .or_else(|| monitors.first().copied())
+            .unwrap_or(self.overlay.screen);
+        self.bar.narrow = b.w as f32 / s < toolbar::MAX_WIDTH;
+        let (width, h) = self.bar.dimensions(ctx, b.w as f32 / s);
+        let px = |v: f32| (v * s).round() as i32;
+        let w = px(width).min(b.w);
+        let height = px(toolbar::HEIGHT);
+        let (x, y) = *self.pos.get_or_insert((b.x + (b.w - w) / 2, b.y + px(24.)));
+        let nav = Region {
+            x: x.clamp(b.x, b.x + b.w - w),
+            y: y.clamp(b.y, (b.y + b.h - height).max(b.y)),
+            w,
+            h: height,
+        };
+        let (pw, offset) = self.bar.panel_geometry(ctx, width);
+        let anchor = nav.x + px(offset);
+        let panel = (h > 0.).then(|| {
+            let w = px(pw).min(b.w);
+            let below = b.y + b.h - nav.y - height - px(6.);
+            let above = nav.y - b.y - px(6.);
+            let h = px(h).min(above.max(below)).max(1);
+            Region {
+                x: (anchor - w / 2).clamp(b.x, b.x + b.w - w),
+                y: if below >= h {
+                    nav.y + height + px(6.)
+                } else {
+                    nav.y - h - px(6.)
+                },
+                w,
+                h,
+            }
+        });
+        if self.hidden {
+            if let Some(mut r) = panel {
+                r.x = b.x + b.w - r.w - px(12.).min(b.w - r.w);
+                r.y = (b.y + b.h - r.h - px(62.)).max(b.y);
+                self.overlay.layout(
+                    Region {
+                        x: r.x,
+                        y: r.y,
+                        w: 0,
+                        h: 0,
+                    },
+                    Some(r),
+                    false,
+                    s,
+                );
+                self.previous = None;
+                return (
+                    egui::Rect::NOTHING,
+                    Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(r.w as f32 / s, r.h as f32 / s),
+                    )),
+                );
+            }
+        }
+        let left = panel.map_or(nav.x, |r| nav.x.min(r.x));
+        let top = panel.map_or(nav.y, |r| nav.y.min(r.y));
+        self.previous = Some((left, top));
+        self.offset = (nav.x - left, nav.y - top);
+        let select = !self.bar.moving_nav
+            && !self.hidden
+            && !self.bar.folded
+            && self.bar.selecting
+            && self.bar.panel == Panel::None
+            && self.jobs.pending.is_none()
+            && (self.jobs.video.is_none() || self.bar.mode == Mode::Photo);
+        self.overlay.layout(nav, panel, select, s);
+        self.paint_effects(ctx, select);
+        if select {
+            self.overlay.selection(self.bar.selection);
+        }
+        #[cfg(debug_assertions)]
+        crate::ui::toolbar::trace::overlay(select, self.overlay.published_selection());
+        self.overlay.hint(
+            select && self.bar.mode == Mode::Photo && self.anchor.is_some(),
+            self.bar.prefs.tr("Thả chuột để chụp", "Release to capture"),
+        );
+        let local = |r: Region| {
+            egui::Rect::from_min_size(
+                egui::pos2((r.x - left) as f32 / s, (r.y - top) as f32 / s),
+                egui::vec2(r.w as f32 / s, r.h as f32 / s),
+            )
+        };
+        (local(nav), panel.map(local))
+    }
+}

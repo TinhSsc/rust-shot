@@ -1,0 +1,8 @@
+# Build output
+/target/
+/dist/
+output/
+*.log
+
+# Environment
+.env

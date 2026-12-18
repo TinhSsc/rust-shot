@@ -1,0 +1,219 @@
+use super::*;
+use crate::core::export::resolve;
+use crate::platform::overlay::Drag;
+use crate::ui::toolbar::{Command, Panel};
+use shell::Action;
+impl App {
+    pub(super) fn stop_video(&mut self) {
+        if let Some(v) = &self.jobs.video {
+            if !v.control.snapshot().stopped {
+                self.bar.source = Some(v.area);
+                self.bar.restore_video();
+                self.anchor = None;
+                self.bar.folded = false;
+                self.bar.panel = Panel::None;
+                self.jobs.stop();
+            }
+        }
+    }
+    pub(super) fn execute(&mut self, c: Command) {
+        match c {
+            Command::OpenExport => self.open_export(),
+            Command::ExportPersist => {}
+            Command::ExportApply => self.apply_export(),
+            Command::ExportCancel => {
+                self.bar.prefs.export.discard();
+                self.bar.export.issues.clear();
+                self.bar.group = 2;
+                self.bar.panel = Panel::Settings;
+            }
+            Command::ExportCheck => self.check_export(),
+            Command::ExportPreview => self.preview_export(),
+            Command::RetryDeferred(session) => {
+                let bus = self.shell.bus.clone();
+                let t = *self.bar.prefs.lang.text();
+                std::thread::spawn(move || {
+                    let result = std::fs::read(recording::deferred::plan_path(&session))
+                        .map_err(|e| e.to_string())
+                        .and_then(|bytes| {
+                            serde_json::from_slice::<resolve::ResolvedPlan>(&bytes)
+                                .map_err(|e| e.to_string())
+                        })
+                        .and_then(|plan| recording::deferred::convert_all(&plan, t));
+                    match result {
+                        Ok(outputs) => bus.send(Action::Retried(session, outputs)),
+                        Err(e) => bus.send(Action::Error(e)),
+                    }
+                });
+            }
+            Command::CopyPath(path) => {
+                let bus = self.shell.bus.clone();
+                std::thread::spawn(move || {
+                    let result = arboard::Clipboard::new()
+                        .and_then(|mut c| c.set_text(path.display().to_string()))
+                        .map_err(|e| e.to_string());
+                    bus.send(Action::Copied(result));
+                });
+            }
+            Command::ExportImport => self.import_export(),
+            Command::ExportExportJson => self.export_json(),
+            Command::PickExportDir(index) => {
+                let bus = self.shell.bus.clone();
+                std::thread::spawn(move || {
+                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                        bus.send(Action::ExportDir(index, dir));
+                    }
+                });
+            }
+            Command::PickExportSource => self.pick_export_source(),
+            Command::PickExportBackground(index) => self.pick_export_background(index),
+            Command::GrabExportSource => self.grab_export_source(),
+            Command::Quit => self.event(Action::Quit),
+            Command::Snapshot => {
+                if let Some(area) = self.jobs.video.as_ref().map(|v| v.area).or(self.bar.source) {
+                    self.bar.mode = Mode::Photo;
+                    self.request(area);
+                }
+            }
+            Command::Toggle => self.event(Action::Toggle),
+            Command::Stop => self.event(Action::Stop),
+            Command::Hide | Command::StopAndHide => {
+                if matches!(c, Command::StopAndHide) {
+                    self.stop_video();
+                }
+                self.jobs.pending = None;
+                self.bar.countdown = None;
+                self.tray_hidden = true;
+                self.hide();
+            }
+            Command::Exit => {
+                self.stop_video();
+                self.bar.panel = Panel::None;
+                self.quitting = true;
+            }
+            Command::RecoverVideo => {
+                let Some(source) = self.bar.failed_video.clone() else {
+                    return;
+                };
+                if self.bar.recovering {
+                    return;
+                }
+                self.bar.recovering = true;
+                self.jobs.file_ops += 1;
+                let bus = self.shell.bus.clone();
+                let failure = self.bar.prefs.tr(
+                    "Không thể khôi phục video. Giữ nguyên tệp gốc.",
+                    "Could not recover video. Original kept.",
+                );
+                std::thread::spawn(move || {
+                    let result = if source.is_file() {
+                        rfd::FileDialog::new()
+                            .set_file_name("recovered.mp4")
+                            .add_filter("MP4", &["mp4"])
+                            .save_file()
+                            .map(|dest| {
+                                recording::recover(&source, &dest)
+                                    .then_some(dest)
+                                    .ok_or_else(|| failure.to_owned())
+                            })
+                    } else {
+                        Some(Err(failure.to_owned()))
+                    };
+                    bus.send(Action::Recovered(result));
+                });
+            }
+            Command::Cancel => {
+                self.jobs.pending = None;
+                self.bar.countdown = None;
+                self.bar.selecting = true;
+                self.bar.panel = Panel::None;
+            }
+            Command::Start => {
+                if self.bar.can_start() {
+                    self.bar.folded = false;
+                    self.request(self.bar.selection.unwrap())
+                }
+            }
+            Command::Select(r) => {
+                self.bar.folded = false;
+                self.bar.panel = Panel::None;
+                if self.jobs.video.is_some() {
+                    self.bar.mode = Mode::Photo
+                }
+                if self.bar.accept_region(r) {
+                    self.request(r);
+                }
+            }
+            Command::Reset => {
+                self.bar.folded = false;
+                self.bar.panel = Panel::None;
+                self.bar.selection = None;
+                self.bar.scope_kind = toolbar::ScopeKind::Region;
+                if self.bar.failed_video.is_some() {
+                    self.bar.mode = Mode::Photo;
+                }
+                self.bar.selecting = true;
+                if self.jobs.video.is_some() {
+                    self.bar.mode = Mode::Photo
+                }
+            }
+            other => self.files(other),
+        }
+    }
+    pub(super) fn drag(&mut self, scale: f32) {
+        let b = self.overlay.screen;
+        while let Ok(e) = self.overlay.rx.try_recv() {
+            let (x, y) = match e {
+                Drag::Start(x, y) => {
+                    self.feedback.snap = [None, None];
+                    if self.bar.prefs.effects.snap {
+                        self.feedback.edges = crate::platform::overlay::windows()
+                            .into_iter()
+                            .map(|(_, r)| r)
+                            .collect();
+                    }
+                    self.anchor = Some(((x + b.x, y + b.y), self.bar.selection));
+                    continue;
+                }
+                Drag::Cancel => {
+                    if let Some((_, old)) = self.anchor.take() {
+                        self.bar.selection = old;
+                    }
+                    self.bar.selecting = false;
+                    if self.jobs.video.is_some() && self.bar.mode == Mode::Photo {
+                        self.bar.restore_video();
+                    }
+                    continue;
+                }
+                Drag::Move(x, y) | Drag::End(x, y) => (x, y),
+            };
+            let Some((start, old)) = self.anchor else {
+                continue;
+            };
+            let end = (x.clamp(0, b.w) + b.x, y.clamp(0, b.h) + b.y);
+            let end = if self.bar.prefs.effects.snap && end != start {
+                let (x, y) = self.feedback.snap_point(end, scale);
+                (x.clamp(b.x, b.x + b.w), y.clamp(b.y, b.y + b.h))
+            } else {
+                end
+            };
+            self.bar.selection = if let Some(r) = old {
+                r.edit(start, end, b, (7. * scale) as i32)
+            } else {
+                Region::between(start, end)
+            };
+            if matches!(e, Drag::End(..)) {
+                self.anchor = None;
+                match self.bar.selection {
+                    Some(r) if start != end => {
+                        if self.bar.accept_region(r) {
+                            self.request(r);
+                            break;
+                        }
+                    }
+                    _ => self.bar.selection = old,
+                }
+            }
+        }
+    }
+}

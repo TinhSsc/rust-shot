@@ -1,0 +1,92 @@
+use super::*;
+use crate::i18n::Language;
+
+pub(crate) fn frame(
+    ctx: &Context,
+    state: &mut State,
+    events: Vec<Event>,
+) -> (FullOutput, Option<Command>) {
+    let mut action = None;
+    let out = ctx.run(
+        RawInput {
+            screen_rect: Some(rect(0., 0., 850., 480.)),
+            events,
+            ..Default::default()
+        },
+        |ctx| {
+            let (w, h) = state.dimensions(ctx, 850.);
+            action = render(
+                state,
+                ctx,
+                rect(0., 0., w, HEIGHT),
+                (h > 0.).then(|| rect(0., 60., state.panel_width(), h)),
+            );
+        },
+    );
+    (out, action)
+}
+
+pub(crate) fn click(ctx: &Context, s: &mut State, x: f32) -> Option<Command> {
+    click_at(ctx, s, pos2(x, HEIGHT / 2.))
+}
+
+pub(crate) fn click_at(ctx: &Context, s: &mut State, pos: Pos2) -> Option<Command> {
+    frame(ctx, s, vec![]);
+    frame(ctx, s, vec![Event::PointerMoved(pos)]);
+    let b = |pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    frame(ctx, s, vec![b(true)]);
+    frame(ctx, s, vec![b(false)]).1
+}
+
+pub(crate) fn text_rect(out: &FullOutput, want: &str) -> Rect {
+    for shape in &out.shapes {
+        if let Shape::Text(text) = &shape.shape {
+            let flat: String = text.galley.rows.iter().map(|r| r.text()).collect();
+            if flat == want {
+                return text.visual_bounding_rect();
+            }
+        }
+    }
+    panic!("text {want:?} not rendered");
+}
+
+pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
+    Notice {
+        rows: Vec::new(),
+        title: title.into(),
+        message: message.into(),
+        error,
+        path: None,
+        image: None,
+        until: std::time::Instant::now() + std::time::Duration::from_secs(5),
+        retry: None,
+        copy_failed: false,
+        save_failed: false,
+    }
+}
+
+pub(crate) fn texts(out: &FullOutput) -> Vec<String> {
+    out.shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            Shape::Text(text) => Some(
+                text.galley
+                    .rows
+                    .iter()
+                    .map(|r| r.text())
+                    .collect::<String>(),
+            ),
+            _ => None,
+        })
+        .collect()
+}
+
+mod capture_tests;
+mod nav_tests;
+mod recording_tests;
+mod settings_tests;

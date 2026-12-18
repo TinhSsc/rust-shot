@@ -1,0 +1,106 @@
+name: Release Beta
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & publish beta (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target/build-cache"
+
+      - name: Resolve build id
+        id: meta
+        shell: pwsh
+        run: |
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $id = "${{ github.ref_name }}"
+          } else {
+            $id = "beta-${{ github.run_number }}-$sha"
+          }
+          "build_id=$id" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build release
+        env:
+          RUST_SHOT_BUILD_ID: ${{ steps.meta.outputs.build_id }}
+        run: cargo build --locked --release
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $dist = "target/ci-dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          $exe = "target/build-cache/release/rust-shot.exe"
+          if (!(Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
+          Copy-Item -LiteralPath $exe -Destination "$dist/rust-shot.exe" -Force
+          Copy-Item -LiteralPath README.md,LICENSE -Destination $dist -Force
+          $zip = "$dist/rust-shot-beta-win64.zip"
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path "$dist/rust-shot.exe","$dist/README.md","$dist/LICENSE" -DestinationPath $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  rust-shot-beta-win64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          Write-Output "SHA256=$hash"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-shot-beta-win64
+          path: |
+            target/ci-dist/rust-shot-beta-win64.zip
+            target/ci-dist/rust-shot-beta-win64.zip.sha256
+          if-no-files-found: error
+
+      - name: Publish rolling beta release
+        if: github.ref_type != 'tag'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: beta
+          name: rust-shot beta (latest master)
+          prerelease: true
+          body: |
+            Automated beta build from `master` commit `${{ github.sha }}`.
+
+            Download `rust-shot-beta-win64.zip`, extract and run `rust-shot.exe`.
+            This project is still beta; expect breaking changes.
+          files: |
+            target/ci-dist/rust-shot-beta-win64.zip
+            target/ci-dist/rust-shot-beta-win64.zip.sha256
+
+      - name: Publish tagged beta release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: rust-shot ${{ github.ref_name }} (Beta)
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            target/ci-dist/rust-shot-beta-win64.zip
+            target/ci-dist/rust-shot-beta-win64.zip.sha256

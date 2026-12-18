@@ -1,0 +1,247 @@
+use super::*;
+use crate::core::export::resolve;
+use crate::features::recording::BranchState;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+pub struct Video {
+    pub id: u64,
+    pub area: Region,
+    pub control: recording::Control,
+    pub path: PathBuf,
+    pub plan: Option<resolve::ResolvedPlan>,
+    pub statuses: Option<Arc<Mutex<Vec<recording::BranchStatus>>>>,
+}
+#[derive(Default)]
+pub struct Jobs {
+    pub video: Option<Video>,
+    pub photos: HashMap<u64, Region>,
+    pub next: u64,
+    pub file_ops: usize,
+    pub pending: Option<(Mode, Region, Instant, Preferences)>,
+}
+impl Jobs {
+    pub fn status(&self) -> Option<recording::Snapshot> {
+        self.video.as_ref().map(|v| {
+            let mut s = v.control.snapshot();
+            if !v.control.ready() && !s.stopped {
+                s.elapsed = Duration::ZERO;
+                s.paused = false;
+            }
+            s
+        })
+    }
+    pub fn stop(&self) {
+        if let Some(v) = &self.video {
+            v.control.stop();
+        }
+    }
+    pub fn saving_progress(&self) -> Option<(usize, usize)> {
+        let statuses = self.video.as_ref()?.statuses.as_ref()?;
+        let all = statuses.lock().ok()?;
+        Some((
+            all.iter().filter(|s| s.state == BranchState::Saved).count(),
+            all.len(),
+        ))
+    }
+    pub fn busy(&self) -> bool {
+        self.video.is_some() || !self.photos.is_empty() || self.file_ops > 0
+    }
+}
+impl App {
+    pub(super) fn request(&mut self, r: Region) {
+        let mode = self.bar.mode;
+        if self.jobs.pending.is_some()
+            || mode == Mode::Photo && !self.jobs.photos.is_empty()
+            || mode == Mode::Video && self.jobs.video.is_some()
+        {
+            return;
+        }
+        if mode == Mode::Photo {
+            if self.bar.prefs.remember_area && self.jobs.video.is_none() {
+                self.bar.prefs.area = Some(r);
+            }
+            self.bar.selection = None;
+        }
+        let p = &self.bar.prefs;
+        let seconds = if mode == Mode::Photo
+            && (self.jobs.video.is_some() || self.bar.failed_video.is_some())
+        {
+            0
+        } else if mode == Mode::Video {
+            p.video.countdown_secs
+        } else {
+            p.delay
+        };
+        self.bar.panel = Panel::None;
+        self.bar.selecting = false;
+        self.anchor = None;
+        self.overlay.hide();
+        self.tips.dismiss();
+        if seconds == 0 {
+            self.start(mode, r, p.clone())
+        } else {
+            self.bar.folded = false;
+            self.bar.countdown = Some(seconds.into());
+            self.jobs.pending = Some((
+                mode,
+                r,
+                Instant::now() + Duration::from_secs(seconds.into()),
+                p.clone(),
+            ))
+        }
+    }
+    pub(super) fn start(&mut self, mode: Mode, r: Region, p: Preferences) {
+        let video = mode == Mode::Video;
+        if video && self.jobs.video.is_some() {
+            return;
+        }
+        if !video
+            && (self.jobs.photos.len()
+                + self
+                    .bar
+                    .notices
+                    .iter()
+                    .filter(|n| n.error && n.image.is_some())
+                    .count()
+                >= 4)
+        {
+            self.error(
+                self.bar
+                    .prefs
+                    .tr("Đang xử lý hoặc chờ lưu 4 ảnh", "Four pending images")
+                    .into(),
+            );
+            return;
+        }
+        let bus = self.shell.bus.clone();
+        self.jobs.next += 1;
+        let id = self.jobs.next;
+
+        let t = p.lang.text();
+        let path = p.path(mode, id);
+        let control = recording::Control::default();
+        let mut plan = None;
+        let mut statuses = None;
+        if video {
+            self.feedback.saved = None;
+            if let Some(set) = p.export.applied.clone() {
+                let session = format!("{}-{:x}", chrono::Local::now().format("%Y%m%d-%H%M%S"), id);
+                let input = resolve::PlanInput {
+                    source: r,
+                    source_fps: p.video.fps.max(30),
+                    dir: p.directories[1].clone(),
+                    prefix: p.prefix.clone(),
+                    session,
+                    probe: p.export.probe.clone(),
+                };
+                match resolve::resolve(&set, &input) {
+                    Ok(pl) => {
+                        statuses = Some(recording::multi::statuses(&pl));
+                        plan = Some(pl);
+                    }
+                    Err(issues) => {
+                        let vi = p.lang == crate::i18n::Language::Vi;
+                        let msg = issues
+                            .iter()
+                            .find(|i| i.is_error())
+                            .map(|i| i.code.text(vi))
+                            .unwrap_or_else(|| t.capture_fail.to_owned());
+                        self.error(msg);
+                        return;
+                    }
+                }
+            }
+            let primary = plan
+                .as_ref()
+                .map(|pl| pl.outputs[0].final_path.clone())
+                .unwrap_or_else(|| path.clone());
+            self.jobs.video = Some(Video {
+                id,
+                area: r,
+                path: primary,
+                control: control.clone(),
+                plan: plan.clone(),
+                statuses: statuses.clone(),
+            });
+            self.bar.folded = false;
+            self.bar.idle_since = None;
+        } else {
+            if self.bar.failed_video.is_some() {
+                self.bar.restore_video();
+            }
+            if let Some(v) = &self.jobs.video {
+                self.bar.source = Some(v.area);
+                self.bar.restore_video();
+            }
+            self.jobs.photos.insert(id, r);
+        }
+        if !self.overlay.excluded {
+            self.hide();
+        }
+        std::thread::spawn(move || {
+            unsafe {
+                windows_sys::Win32::Graphics::Dwm::DwmFlush();
+            }
+            if video {
+                match plan {
+                    Some(pl) => {
+                        let deferred = pl.mode == crate::features::export::RunMode::Deferred;
+                        let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
+                        let show_cursor = p.video.show_cursor;
+                        let out = if deferred {
+                            recording::deferred::record(pl, control, statuses, *t, |bmp| {
+                                recording::grab(bmp, r, show_cursor)
+                            })
+                        } else {
+                            recording::multi::run(pl, control, statuses, *t, |bmp| {
+                                recording::grab(bmp, r, show_cursor)
+                            })
+                        };
+                        bus.send(Action::Session(id, out));
+                    }
+                    None => {
+                        let result = recording::record(r, &path, control, &p.video, t);
+                        bus.send(Action::Video(id, result));
+                    }
+                }
+            } else {
+                let result = capture::screenshot(r, t).map(|img| {
+                    bus.send(Action::Captured(id, r));
+                    capture::Output::deliver(
+                        img,
+                        p.save_image.then_some(path.as_path()),
+                        p.copy,
+                        capture::copy,
+                    )
+                });
+                bus.send(Action::Photo(id, result));
+            }
+        });
+    }
+}
+
+#[test]
+fn independent_jobs() {
+    let area = Region::between((0, 0), (500, 300)).unwrap();
+    let mut jobs = Jobs {
+        video: Some(Video {
+            id: 1,
+            control: Default::default(),
+            area,
+            path: "test.mp4".into(),
+            plan: None,
+            statuses: None,
+        }),
+        ..Default::default()
+    };
+    jobs.photos
+        .insert(2, Region::between((20, 20), (120, 120)).unwrap());
+    jobs.stop();
+    jobs.stop();
+    assert!(jobs.status().unwrap().stopped);
+    assert!(jobs.photos.remove(&2).is_some());
+    assert!(jobs.busy());
+    assert_eq!(jobs.video.as_ref().unwrap().area, area);
+}

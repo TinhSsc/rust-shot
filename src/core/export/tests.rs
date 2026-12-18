@@ -1,0 +1,125 @@
+use super::*;
+
+#[test]
+fn config_roundtrip_and_apply() {
+    let mut c = ExportConfig::default();
+    c.draft.outputs[0].encode.video_kbps = 6000;
+    let json = serde_json::to_string(&c).unwrap();
+    let back: ExportConfig = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.draft.outputs[0].encode.video_kbps, 6000);
+    assert!(back.applied.is_none());
+
+    let mut multi = ExportSet::default();
+    multi.outputs.push(OutputDraft {
+        id: "b".into(),
+        name: "TikTok".into(),
+        file: FileDraft {
+            suffix: "tiktok".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    c.draft = multi;
+    assert!(c.apply().is_empty());
+    assert!(c.applied.is_some());
+    assert_eq!(c.applied_outputs(), 2);
+    c.draft.outputs[0].width = 1000;
+    c.discard();
+    assert_eq!(c.draft.outputs[0].width, 1920);
+}
+
+#[test]
+fn apply_keeps_old_set_on_error() {
+    let mut c = ExportConfig::default();
+    assert!(c.apply().is_empty());
+    let before = c.applied.clone();
+    c.draft.outputs[0].fps = 0;
+    assert!(!c.apply().is_empty());
+    assert_eq!(c.applied, before);
+}
+
+#[test]
+fn v1_config_migrates_placement_without_losing_it() {
+    let mut cover = OutputDraft {
+        fit: Fit::Cover,
+        anchor: [0.5, 0.5],
+        composition: None,
+        ..Default::default()
+    };
+    cover.migrate();
+    let c = cover.comp();
+    assert_eq!(c.layout, FrameLayout::Fill);
+    assert!(!c.background.is_transparent());
+
+    let mut blur = OutputDraft {
+        fit: Fit::Blur,
+        anchor: [0.5, 0.5],
+        composition: None,
+        ..Default::default()
+    };
+    blur.migrate();
+    assert_eq!(blur.comp().layout, FrameLayout::Contain);
+    assert!(matches!(blur.comp().background, Background::Blur { .. }));
+
+    let mut off = OutputDraft {
+        fit: Fit::Contain,
+        anchor: [1.0, 1.0],
+        composition: None,
+        ..Default::default()
+    };
+    off.migrate();
+    assert_eq!(off.comp().layout, FrameLayout::Free);
+    assert!(off.comp().offset[0] > 0.0 && off.comp().offset[1] > 0.0);
+
+    let mut keep = OutputDraft {
+        composition: Some(Composition {
+            layout: FrameLayout::Top,
+            ..Default::default()
+        }),
+        fit: Fit::Cover,
+        ..Default::default()
+    };
+    keep.migrate();
+    assert_eq!(keep.comp().layout, FrameLayout::Top);
+}
+
+#[test]
+fn quality_scales_with_pixels_and_maps_levels() {
+    let hd = Quality::High.kbps(1920, 1080, 30);
+    assert!(Quality::Saving.kbps(1920, 1080, 30) < hd);
+    assert!(hd < Quality::VeryHigh.kbps(1920, 1080, 30));
+    assert_eq!(Quality::from_level("low"), Quality::Saving);
+    assert_eq!(Quality::from_level("very-high"), Quality::VeryHigh);
+    assert_eq!(Quality::from_level("nope"), Quality::Custom);
+    assert_eq!(Quality::Saving.level(), "low");
+}
+
+#[test]
+fn env_lock_recovers_from_poison() {
+    let _ = std::panic::catch_unwind(|| {
+        let _g = ENV_LOCK.lock().unwrap();
+        panic!("simulated holder panic");
+    });
+    assert!(ENV_LOCK.is_poisoned());
+    let _guard = env_lock();
+    let dir = std::env::temp_dir();
+    let prev = std::env::var_os("RUST_SHOT_CONFIG");
+    {
+        let _cfg = set_config_dir(&dir);
+        assert_eq!(
+            std::env::var_os("RUST_SHOT_CONFIG"),
+            Some(dir.clone().into())
+        );
+    }
+    assert_eq!(std::env::var_os("RUST_SHOT_CONFIG"), prev);
+}
+
+#[test]
+fn container_codec_pairs() {
+    assert!(Container::Mp4.supports(Codec::H264));
+    assert!(Container::Mkv.supports(Codec::H264));
+    assert!(!Container::Mp4.supports(Codec::Vp9));
+    assert!(Container::Webm.supports(Codec::Vp9));
+    assert!(!Container::Webm.supports(Codec::H264));
+    assert_eq!(Container::Webm.audio_codec(), "libopus");
+}

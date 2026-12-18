@@ -1,0 +1,178 @@
+use crate::ui::toolbar::tests::{click_at, frame, notice, text_rect, texts};
+use crate::ui::toolbar::{setup, Command, Notice, NoticeRow, Panel, State, EXPORT_GROUP, WIDTH};
+use eframe::egui::*;
+use std::path::PathBuf;
+use std::time::Instant;
+
+#[test]
+fn result_card_sits_below_the_unchanged_nav() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.notices.push(notice(
+        "Đã chụp ảnh",
+        "1280 × 720 · PNG\nĐã lưu và sao chép vào clipboard.",
+        false,
+    ));
+    s.notices.last_mut().unwrap().path = Some(PathBuf::from("shot.png"));
+    let (out, cmd) = frame(&ctx, &mut s, vec![]);
+    assert!(cmd.is_none());
+    assert_eq!(s.panel_width(), WIDTH);
+    assert_eq!(s.dimensions(&ctx, 850.), (442., 74.));
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Đã chụp ảnh"));
+    assert!(all.iter().any(|t| t.contains("1280 × 720 · PNG")));
+    assert!(all.iter().any(|t| t.contains("clipboard")));
+    assert!(!all.iter().any(|t| t == "Hoàn tất"));
+
+    let cmd = click_at(&ctx, &mut s, pos2(397., 97.));
+    assert!(matches!(cmd, Some(Command::Open(_))));
+    click_at(&ctx, &mut s, pos2(478., 97.));
+    assert!(s.notices.is_empty());
+}
+
+#[test]
+fn multi_result_card_lists_every_file_and_grows() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.notices.push(Notice {
+        rows: vec![
+            NoticeRow {
+                label: "A · one.mp4".into(),
+                path: Some(std::path::PathBuf::from("one.mp4")),
+                error: None,
+                retry: None,
+            },
+            NoticeRow {
+                label: "B · two.mp4".into(),
+                path: None,
+                error: Some("disk full".into()),
+                retry: None,
+            },
+        ],
+        save_failed: false,
+        copy_failed: false,
+        title: "Đã lưu 1/2".into(),
+        message: "00:12".into(),
+        error: true,
+        path: None,
+        image: None,
+        until: Instant::now(),
+        retry: None,
+    });
+    let (_, h) = s.dimensions(&ctx, 850.);
+    assert_eq!(h, 98.);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(!out.shapes.is_empty());
+}
+
+#[test]
+fn export_panel_has_its_own_size_and_renders() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = crate::ui::toolbar::EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.export.issues = crate::features::export::validate::validate(&s.prefs.export.draft);
+    assert_eq!(s.panel_width(), 580.);
+    let (w, h) = s.dimensions(&ctx, 850.);
+    assert_eq!(h, 420.);
+    assert!(w <= 480.);
+    let (out, cmd) = frame(&ctx, &mut s, vec![]);
+    assert!(cmd.is_none());
+    assert!(out.shapes.len() > 20);
+}
+
+#[test]
+fn export_cancel_restores_the_applied_set() {
+    let mut s = State::default();
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    assert!(s.prefs.export.apply().is_empty());
+    s.prefs.export.draft.outputs[0].width = 1280;
+    s.prefs.export.discard();
+    assert_eq!(s.prefs.export.draft.outputs[0].width, 1920);
+}
+
+#[test]
+fn settings_opens_export_from_sidebar_without_starting_capture() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let pos = text_rect(&out, "Xuất video").center();
+    assert!(pos.y > text_rect(&out, "Quay video").center().y);
+    let _ = click_at(&ctx, &mut s, pos);
+    assert_eq!(s.group, crate::ui::toolbar::EXPORT_GROUP);
+    assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Basic);
+    assert!(!s.selecting && s.status.is_none());
+}
+
+#[test]
+fn export_editor_controls_stay_visible_and_edits_survive_switches() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    crate::features::export::adapter::open_editor(&mut s, 1);
+    let locate = |s: &mut State, labels: &[&str]| {
+        let (out, _) = frame(&ctx, s, vec![]);
+        out.shapes
+            .iter()
+            .find_map(|item| {
+                if let epaint::Shape::Text(t) = &item.shape {
+                    if labels.contains(&t.galley.text()) {
+                        let r = t.galley.rect.translate(t.pos.to_vec2());
+                        assert!(
+                            item.clip_rect.expand(1.).contains_rect(r),
+                            "{labels:?} {r:?} {:?}",
+                            item.clip_rect
+                        );
+                        return Some(r.center());
+                    }
+                }
+                None
+            })
+            .unwrap_or_else(|| panic!("missing {labels:?}"))
+    };
+    frame(&ctx, &mut s, vec![]);
+    for labels in [
+        ["Xong", "Done"],
+        ["Đặt lại", "Reset"],
+        ["Hủy", "Cancel"],
+        ["Chi tiết", "Detail"],
+    ] {
+        locate(&mut s, &labels);
+    }
+    let d = &mut s.export.editor.as_mut().unwrap().draft;
+    let mut c = d.comp();
+    c.layout = crate::features::export::FrameLayout::Free;
+    c.zoom = 1.73;
+    d.set_comp(c);
+    for name in ["YouTube", "TikTok"] {
+        let pos = locate(&mut s, &[name]);
+        click_at(&ctx, &mut s, pos);
+    }
+    assert_eq!(s.export.editor.as_ref().unwrap().draft.comp().zoom, 1.73);
+    let done = locate(&mut s, &["Xong", "Done"]);
+    click_at(&ctx, &mut s, done);
+    assert_eq!(s.prefs.export.draft.outputs[1].comp().zoom, 1.73);
+    crate::features::export::adapter::open_editor(&mut s, 1);
+    let cancel = locate(&mut s, &["Hủy", "Cancel"]);
+    click_at(&ctx, &mut s, cancel);
+    assert!(s.export.editor.is_none());
+    assert_eq!(s.prefs.export.draft.outputs[1].comp().zoom, 1.73);
+}

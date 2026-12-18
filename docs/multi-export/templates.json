@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "defaults": {
+    "container": "mp4",
+    "codec": "h264",
+    "rateControl": "vbr",
+    "gopFrames": "2*fps",
+    "directory": "video",
+    "file": "{session}-{suffix}.{ext}"
+  },
+  "templates": [
+    {
+      "name": "Một lần quay · Ba tỷ lệ",
+      "mode": "simultaneous",
+      "failure": "keep-others",
+      "outputs": [
+        {
+          "id": "youtube",
+          "preset": "youtube.high",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "youtube",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "tiktok",
+          "preset": "tiktok.high",
+          "fit": "blur",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "tiktok",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "square",
+          "preset": "custom",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "square",
+          "audio": "if-present",
+          "overrides": {
+            "width": 1080,
+            "height": 1080,
+            "fps": 30,
+            "videoKbps": 6000,
+            "audioKbps": 128,
+            "container": "mp4",
+            "codec": "h264",
+            "rateControl": "vbr",
+            "gopFrames": 60
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bài giảng · Chữ rõ",
+      "mode": "simultaneous",
+      "failure": "keep-others",
+      "outputs": [
+        {
+          "id": "lesson",
+          "preset": "youtube.high",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "lesson",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "linkedin",
+          "preset": "linkedin.high",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "linkedin",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "small",
+          "preset": "youtube.medium",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "small",
+          "audio": "if-present",
+          "overrides": {}
+        }
+      ]
+    },
+    {
+      "name": "Ba định dạng tệp",
+      "mode": "simultaneous",
+      "failure": "keep-others",
+      "outputs": [
+        {
+          "id": "archive",
+          "preset": "custom",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "archive",
+          "audio": "if-present",
+          "overrides": {
+            "width": 1920,
+            "height": 1080,
+            "fps": 30,
+            "videoKbps": 12000,
+            "audioKbps": 192,
+            "container": "mkv",
+            "codec": "h264",
+            "rateControl": "vbr",
+            "gopFrames": 60
+          }
+        },
+        {
+          "id": "social",
+          "preset": "instagram.high",
+          "fit": "blur",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "social",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "web",
+          "preset": "custom",
+          "fit": "contain",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "web",
+          "audio": "if-present",
+          "overrides": {
+            "width": 1280,
+            "height": 720,
+            "fps": 30,
+            "videoKbps": 3000,
+            "audioKbps": 128,
+            "container": "webm",
+            "codec": "vp9",
+            "rateControl": "vbr",
+            "gopFrames": 60
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dọc và bảng tin",
+      "mode": "simultaneous",
+      "failure": "keep-others",
+      "outputs": [
+        {
+          "id": "reels",
+          "preset": "instagram.high",
+          "fit": "cover",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "reels",
+          "audio": "if-present",
+          "overrides": {}
+        },
+        {
+          "id": "feed",
+          "preset": "instagram.medium",
+          "fit": "blur",
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "suffix": "feed",
+          "audio": "if-present",
+          "overrides": {}
+        }
+      ]
+    }
+  ]
+}

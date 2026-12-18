@@ -1,0 +1,91 @@
+#![windows_subsystem = "windows"]
+mod app;
+mod core;
+mod features;
+mod i18n;
+mod instance;
+mod logging;
+mod platform;
+mod settings;
+mod ui;
+use app::{region::Region, storage::folder, Mode};
+use eframe::egui;
+use std::time::Duration;
+use ui::toolbar;
+fn main() -> eframe::Result {
+    logging::init();
+    let prefs = settings::preferences::Preferences::load();
+    let autostart = launched_by_autostart(std::env::args());
+    if std::env::args().any(|a| a == "--help" || a == "-h") {
+        logging::event("EXIT", "help");
+        println!("rust-shot · {}", prefs.lang.text().help);
+        return Ok(());
+    }
+
+    let mine = instance::current();
+    if let Some((running, hwnd)) = instance::running() {
+        if instance::newer(&mine, &running) {
+            logging::event(
+                "SINGLE_INSTANCE",
+                &format!("upgrade pid={} build={}", running.pid, running.build),
+            );
+            let modern = instance::read().is_some_and(|info| info.pid == running.pid);
+            instance::request_upgrade(hwnd);
+            let exited = if modern {
+                instance::wait_exit(running.pid, Duration::from_secs(60))
+            } else {
+                let _ = instance::wait_exit(running.pid, Duration::from_secs(2));
+                if instance::alive(running.pid) {
+                    instance::close_window(hwnd);
+                }
+                instance::wait_exit(running.pid, Duration::from_secs(60))
+            };
+            if !exited {
+                logging::event("SINGLE_INSTANCE", "upgrade-timeout");
+                instance::activate(hwnd);
+                return Ok(());
+            }
+        } else {
+            logging::event("SINGLE_INSTANCE", "activate-existing");
+            instance::activate(hwnd);
+            return Ok(());
+        }
+    }
+    if !instance::acquire() {
+        logging::event("SINGLE_INSTANCE", "race-activate");
+        if let Some((_, hwnd)) = instance::running() {
+            instance::activate(hwnd);
+        }
+        return Ok(());
+    }
+    logging::event("SINGLE_INSTANCE", "first");
+    instance::write(&mine);
+
+    let viewport = egui::ViewportBuilder::default()
+        .with_inner_size([toolbar::INITIAL_WIDTH, toolbar::HEIGHT])
+        .with_title("rust-shot · 0.3")
+        .with_resizable(false)
+        .with_decorations(false)
+        .with_always_on_top()
+        .with_transparent(true)
+        .with_taskbar(false);
+    let result = eframe::run_native(
+        "rust-shot",
+        eframe::NativeOptions {
+            viewport,
+            ..Default::default()
+        },
+        Box::new(move |cc| Ok(Box::new(app::App::new(cc, prefs, autostart)?))),
+    );
+    instance::clear(std::process::id());
+    result
+}
+
+fn launched_by_autostart<I: IntoIterator<Item = String>>(args: I) -> bool {
+    args.into_iter().any(|a| a == "--autostart")
+}
+#[test]
+fn autostart_launch_is_detected() {
+    assert!(launched_by_autostart(["--autostart".to_owned()]));
+    assert!(!launched_by_autostart(["--help".to_owned()]));
+}
