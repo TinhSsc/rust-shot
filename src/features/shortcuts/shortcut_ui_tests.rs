@@ -37,6 +37,7 @@ fn open_shortcuts(ctx: &Context, s: &mut State) {
     s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
     s.panel = Panel::Settings;
     s.group = 4;
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     frame(ctx, s, vec![]);
 }

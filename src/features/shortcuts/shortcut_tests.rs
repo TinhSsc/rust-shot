@@ -49,6 +49,7 @@ fn open_shortcuts(ctx: &Context, s: &mut State) {
     s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
     s.panel = Panel::Settings;
     s.group = 4;
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     frame(ctx, s, vec![]);
 }
@@ -359,6 +360,7 @@ fn settings_group_shortcuts_keycaps_fit_in_both_themes() {
             shortcuts_page: Some(crate::features::shortcuts::adapter::page),
             ..Default::default()
         };
+        a.prefs.lang = crate::i18n::Language::Vi;
         a.prefs.reduce_motion = true;
         a.group = 4;
         let (out, _) = frame(&ctx, &mut a, vec![]);

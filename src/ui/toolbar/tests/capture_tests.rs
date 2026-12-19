@@ -171,6 +171,7 @@ fn recent_area_is_not_restored_as_active_selection_or_source() {
     setup(&ctx);
     let area = Region::between((10, 10), (310, 210)).unwrap();
     let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     s.prefs.remember_area = true;
     s.prefs.area = Some(area);
