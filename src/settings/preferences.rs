@@ -89,7 +89,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
-            lang: Language::Vi,
+            lang: Language::En,
             reduce_motion: false,
             motion: MotionLevel::System,
             enabled: [false; 4],
