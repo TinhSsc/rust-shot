@@ -14,6 +14,7 @@ impl App {
             unreachable!()
         };
         let hwnd = handle.hwnd.get();
+        crate::instance::attach_hwnd(hwnd);
         toolbar::setup(&cc.egui_ctx);
         let t = prefs.lang.text();
         let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, t).inspect_err(|e| {
@@ -72,10 +73,25 @@ impl App {
             launch,
             pending_save: None,
             focused: None,
+            window_visible: !autostart,
         };
         if !autostart {
             app.show_startup_notices(&prefs);
         }
+        if !autostart {
+            crate::features::recording::warm_encoder_probe();
+        }
+        let bus = app.shell.bus.clone();
+        std::thread::spawn(move || {
+            bus.send(Action::StartupData {
+                history: load_history(),
+                sessions: storage::load_sessions(),
+                pending: crate::features::recording::manifest::Manifest::pending_scan()
+                    .into_iter()
+                    .find(|m| !m.all_settled())
+                    .map(|m| (m.session_id, m.source_path)),
+            });
+        });
         Ok(app)
     }
     fn show_startup_notices(&mut self, prefs: &Preferences) {
@@ -89,31 +105,21 @@ impl App {
                 None,
             );
         }
-        let pending = crate::features::recording::manifest::Manifest::pending_scan();
-        if let Some(m) = pending.iter().find(|m| !m.all_settled()) {
-            let msg = format!("{} · {}", m.session_id, m.source_path.display());
-            self.notice_kind(
-                crate::ui::toolbar::NoticeKind::Pending,
-                prefs
-                    .tr("Phiên quay chưa hoàn tất", "Unfinished recording")
-                    .into(),
-                msg,
-                None,
-                None,
-            );
-        }
     }
 }
 
-fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::State {
-    let history = preferences::config()
+fn load_history() -> Vec<std::path::PathBuf> {
+    preferences::config()
         .ok()
         .and_then(|d| std::fs::read(d.join("history.json")).ok())
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::State {
     let mut bar = toolbar::State {
-        history,
-        sessions: storage::load_sessions(),
+        history: Vec::new(),
+        sessions: Vec::new(),
         sc_errors: shell.errors.clone(),
         shortcuts_page: Some(crate::features::shortcuts::adapter::page),
         export_page: Some(crate::features::export::adapter::page),
@@ -157,5 +163,29 @@ fn apply_topmost(hwnd: isize, always_on_top: bool) {
                 | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE
                 | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn startup_history_is_loaded_on_demand() {
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-startup-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _env = crate::core::export::env_lock();
+        let _cfg = crate::core::export::set_config_dir(&dir);
+        let path = std::path::PathBuf::from("C:/shots/a.png");
+        std::fs::write(
+            dir.join("history.json"),
+            serde_json::to_vec(&vec![path.clone()]).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(load_history(), vec![path]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -3,7 +3,7 @@ const SEARCH_ENTRIES: &[(usize, &str, &str, &str)] = &[
         0,
         "Chung",
         "General",
-        "ngôn ngữ khởi động đóng cửa sổ khi mở nhớ vị trí vùng chế độ",
+        "ngôn ngữ khởi động đóng cửa sổ khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng",
     ),
     (
         0,
@@ -12,6 +12,48 @@ const SEARCH_ENTRIES: &[(usize, &str, &str, &str)] = &[
         "startup khoi dong",
     ),
     (0, "Khi đóng cửa sổ", "When closing", "dong cua so khay an"),
+    (
+        0,
+        "Giao diện",
+        "Appearance",
+        "giao dien chu de theme loai chu font chuyen dong thong bao am bao",
+    ),
+    (
+        0,
+        "Chủ đề",
+        "Theme",
+        "chu de theme mau sac sang toi dem xanh giay am rung tuong phan cao",
+    ),
+    (
+        0,
+        "Loại chữ",
+        "Font",
+        "loai chu font chu arial tahoma verdana calibri georgia",
+    ),
+    (
+        0,
+        "Thông báo",
+        "Notifications",
+        "thong bao thoi gian hien thi gop thanh thoi gian bao hoan tat",
+    ),
+    (
+        0,
+        "Âm báo",
+        "Sounds",
+        "am bao am luong man trap canh bao loi",
+    ),
+    (
+        0,
+        "Chuyển động",
+        "Motion",
+        "chuyen dong giam chuyen dong theo windows",
+    ),
+    (
+        0,
+        "Hiệu ứng và âm báo",
+        "Effects and sounds",
+        "hieu ung loe sang vien vung quay chi tiet chuyen dong am thanh",
+    ),
     (
         1,
         "Chụp ảnh",
@@ -71,36 +113,6 @@ const SEARCH_ENTRIES: &[(usize, &str, &str, &str)] = &[
     (4, "Phím tắt", "Shortcuts", "phim tat shortcut to hop"),
     (
         5,
-        "Giao diện",
-        "Appearance",
-        "chu de theme kich thuoc nav tu thu gon chuyen dong thong bao am bao",
-    ),
-    (
-        5,
-        "Thông báo",
-        "Notifications",
-        "thong bao thoi gian hien thi gop thanh thoi gian",
-    ),
-    (
-        5,
-        "Âm báo",
-        "Sounds",
-        "am bao am luong man trap canh bao loi",
-    ),
-    (
-        5,
-        "Chuyển động",
-        "Motion",
-        "chuyen dong giam chuyen dong theo windows",
-    ),
-    (
-        5,
-        "Viền vùng quay",
-        "Recording border",
-        "vien vung quay kieu vien chuyen dong vien",
-    ),
-    (
-        6,
         "Giới thiệu",
         "About",
         "gioi thieu phien ban chay ngam thoat ung dung",
@@ -110,7 +122,7 @@ const SEARCH_ENTRIES: &[(usize, &str, &str, &str)] = &[
 use super::*;
 mod show;
 pub(super) use show::show;
-pub const PAGE_COUNT: usize = 7;
+pub const PAGE_COUNT: usize = 6;
 
 pub(super) fn group_items(a: &State) -> Vec<(Icon, String)> {
     let t = a.prefs.lang.text();
@@ -122,7 +134,6 @@ pub(super) fn group_items(a: &State) -> Vec<(Icon, String)> {
         (Icon::Video, tr("Quay video", "Record video").into()),
         (Icon::Folder, tr("Nơi lưu", "Storage").into()),
         (Icon::Keyboard, t.keys_short.into()),
-        (Icon::Palette, tr("Giao diện", "Appearance").into()),
         (Icon::Info, tr("Giới thiệu", "About").into()),
     ]
 }
@@ -134,8 +145,8 @@ pub(super) fn group_header(a: &State, group: usize) -> (&'static str, &'static s
         0 => (
             tr("Cài đặt chung", "General settings"),
             tr(
-                "Khởi động, đóng cửa sổ và ghi nhớ.",
-                "Startup, closing and memory.",
+                "Khởi động, đóng cửa sổ, giao diện và thông báo.",
+                "Startup, closing, appearance and notifications.",
             ),
         ),
         1 => (
@@ -164,13 +175,6 @@ pub(super) fn group_header(a: &State, group: usize) -> (&'static str, &'static s
             tr(
                 "Bật/tắt và đổi phím tắt toàn cục.",
                 "Enable and rebind global shortcuts.",
-            ),
-        ),
-        5 => (
-            tr("Giao diện", "Appearance"),
-            tr(
-                "Chủ đề, chuyển động, thanh NAV và thông báo.",
-                "Theme, motion, NAV bar and notifications.",
             ),
         ),
         _ => (

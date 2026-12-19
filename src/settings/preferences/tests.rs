@@ -229,6 +229,31 @@ fn migration_is_idempotent_and_maps_old_fields() {
 }
 
 #[test]
+fn theme_and_font_round_trip_and_invalid_values_fall_back() {
+    let saved = Preferences {
+        theme: 4,
+        font: 5,
+        ..Default::default()
+    };
+    let back: Preferences = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+    assert_eq!((back.theme, back.font), (4, 5));
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-theme-font-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"schema_version":2,"theme":99,"font":99}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let p = Preferences::load();
+    assert_eq!((p.theme, p.font), (0, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn default_photo_name_uses_template_and_dedupes() {
     let _env = crate::core::export::env_lock();
     let dir = std::env::temp_dir().join(format!(

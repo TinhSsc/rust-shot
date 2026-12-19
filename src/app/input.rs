@@ -173,7 +173,9 @@ impl App {
 
 impl App {
     fn escape_key(&mut self, _ctx: &egui::Context) {
-        if self.bar.panel == Panel::Settings && self.bar.group == 4 {
+        if self.bar.panel == Panel::Settings
+            && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP
+        {
             if self.bar.sc.capture.is_some() {
                 return;
             }

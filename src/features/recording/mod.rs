@@ -2,10 +2,19 @@ mod clock;
 pub mod deferred;
 mod desktop;
 mod encode;
+mod encoder;
+mod feed;
+mod pump;
+pub use desktop::Grabber;
+pub fn warm_encoder_probe() {
+    encoder::warm_after(std::time::Duration::from_millis(1500));
+}
 pub mod manifest;
 pub mod multi;
+#[cfg(test)]
+mod perf_tests;
 mod recover;
-use crate::{i18n::Text, platform::bitmap::Bitmap, settings::Settings, Region};
+use crate::{i18n::Text, settings::Settings, Region};
 pub use clock::{Control, Snapshot};
 use encode::encode;
 pub use encode::CANCELLED;
@@ -16,10 +25,6 @@ pub use recover::verify_decode;
 pub(crate) use recover::verify_video;
 use std::path::Path;
 
-pub(crate) fn grab(bitmap: &mut Bitmap, r: Region, cursor: bool) -> bool {
-    desktop::grab(bitmap, r, cursor)
-}
-
 pub fn record(
     mut r: Region,
     path: &Path,
@@ -29,8 +34,9 @@ pub fn record(
 ) -> Result<String, String> {
     r.w &= !1;
     r.h &= !1;
+    let grabber = Grabber::new();
     encode(r, path, control, settings, t, |frame| {
-        desktop::grab(frame, r, settings.show_cursor)
+        grabber.grab(frame, r, settings.show_cursor)
     })
 }
 

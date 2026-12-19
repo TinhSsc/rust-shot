@@ -1,10 +1,11 @@
 use super::run::set_status;
-use super::{publish::publish, BranchState, BranchStatus, OutputResult, Shared};
+use super::{publish::publish, BranchState, BranchStatus, OutputResult};
 use crate::core::export::OutputPlan;
-use crate::features::recording::{Control, Text};
+use crate::features::recording::feed::{due_frames, frame_delay, Feed};
+use crate::features::recording::{Control, Snapshot, Text};
 use std::{
     io::{BufRead, BufReader, Write},
-    process::Child,
+    process::{Child, ExitStatus},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -14,12 +15,14 @@ pub(super) fn branch(
     index: usize,
     output: OutputPlan,
     mut child: Child,
-    slot: Shared,
+    feed: Arc<Feed>,
     control: Control,
     statuses: Arc<Mutex<Vec<BranchStatus>>>,
     t: Text,
 ) -> OutputResult {
     let Some(mut pipe) = child.stdin.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
         return failed(output, index, &statuses, "stdin".into(), false);
     };
     let log = child.stderr.take().map(|err| {
@@ -31,135 +34,263 @@ pub(super) fn branch(
                 .unwrap_or_default()
         })
     });
-    let mut last: Option<Arc<Vec<u8>>> = None;
-    let mut seen = 0u64;
-    let mut written = 0u64;
-    let mut duplicated = 0u64;
-    let mut skipped = 0u64;
-    let fps = output.fps.max(1) as f64;
-    let catchup = (output.fps.max(1) as u64) * 3;
-    let mut broken = false;
     set_status(&statuses, index, |s| s.state = BranchState::Running);
+    let (counts, early) = pump_branch(
+        index, output.fps, &feed, &control, &statuses, &mut pipe, &mut child,
+    );
+    set_status(&statuses, index, |s| s.state = BranchState::Finalizing);
+    drop(pipe);
+    let exit = match early {
+        Some(status) => Ok(status.success()),
+        None => wait_status(&mut child, Duration::from_secs(15), &t),
+    };
+    let error = log.and_then(|h| h.join().ok()).unwrap_or_default();
+    finish_branch(&output, index, &statuses, counts, exit, error, &t)
+}
+
+struct Counts {
+    written: u64,
+    duplicated: u64,
+    skipped: u64,
+    broken: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pump_branch(
+    index: usize,
+    output_fps: u32,
+    feed: &Feed,
+    control: &Control,
+    statuses: &Arc<Mutex<Vec<BranchStatus>>>,
+    pipe: &mut impl Write,
+    child: &mut Child,
+) -> (Counts, Option<ExitStatus>) {
+    let mut last: Option<Arc<Vec<u8>>> = None;
+    let (mut seen, mut used_seq) = (0u64, 0u64);
+    let (mut written, mut duplicated, mut skipped) = (0u64, 0u64, 0u64);
+    let rate = output_fps.max(1);
+    let catchup = (rate as u64) * 3;
+    let (mut broken, mut early) = (false, None);
     loop {
-        if let Ok(slot) = slot.lock() {
-            if slot.seq > seen {
-                seen = slot.seq;
-                if let Some(frame) = slot.frame.clone() {
-                    last = Some(frame);
-                }
+        if let Ok(Some(status)) = child.try_wait() {
+            broken = true;
+            early = Some(status);
+            break;
+        }
+        let (seq, latest) = feed.latest();
+        if seq > seen {
+            seen = seq;
+            if let Some(frame) = latest {
+                last = Some(frame);
             }
         }
         let s = control.snapshot();
-        let due = (s.elapsed.as_secs_f64() * fps).ceil() as u64;
+        let due = due_frames(s.elapsed, rate);
         let Some(frame) = last.clone() else {
-            if s.stopped {
+            if s.stopped || feed.is_closed() {
                 break;
             }
-            thread::sleep(Duration::from_millis(2));
+            feed.wait_newer(seen, Duration::from_millis(20));
             continue;
         };
+        if s.stopped && written >= due {
+            break;
+        }
         if written == 0 {
             if pipe.write_all(&frame).is_err() {
                 broken = true;
                 break;
             }
             written = 1;
+            used_seq = seen;
         }
-        while written < due {
-            if due - written > catchup && written > 0 {
-                skipped += due - written - catchup;
-                written = due - catchup;
+        if written < due {
+            if !s.paused
+                && !s.stopped
+                && seen == used_seq
+                && feed.wait_newer(seen, Duration::from_millis(6))
+            {
+                continue;
             }
-            if pipe.write_all(&frame).is_err() {
-                broken = true;
-                break;
-            }
-            if written > 1 {
-                duplicated += 1;
-            }
-            written += 1;
+            let result = write_due(
+                pipe,
+                &frame,
+                due,
+                written,
+                seen,
+                used_seq,
+                catchup,
+                &mut duplicated,
+                &mut skipped,
+            );
+            written = result.written;
+            used_seq = result.used_seq;
+            broken = result.broken;
         }
-        set_status(&statuses, index, |s| {
-            s.state = if control.snapshot().paused {
-                BranchState::Paused
-            } else {
-                BranchState::Running
-            };
-            s.frames = written;
-            s.duplicated = duplicated;
-            s.skipped = skipped;
-        });
+        branch_status(index, statuses, control, written, duplicated, skipped);
         if broken || (s.stopped && written >= due) {
             break;
         }
-        thread::sleep(Duration::from_millis(if s.paused { 20 } else { 2 }));
+        if written >= due {
+            wait_branch(control, written, rate, s);
+        }
     }
-    set_status(&statuses, index, |s| s.state = BranchState::Finalizing);
-    drop(pipe);
-    let deadline = Instant::now() + Duration::from_secs(20);
-    let exit = loop {
+    (
+        Counts {
+            written,
+            duplicated,
+            skipped,
+            broken,
+        },
+        early,
+    )
+}
+fn wait_branch(control: &Control, written: u64, rate: u32, s: Snapshot) {
+    if s.stopped {
+        return;
+    }
+    if s.paused {
+        control.wait_until(Duration::from_millis(100), |s| s.paused && !s.stopped);
+    } else {
+        let delay = frame_delay(written, rate, s.elapsed);
+        control.wait_until(delay, |s| {
+            !s.paused && !s.stopped && due_frames(s.elapsed, rate) <= written
+        });
+    }
+}
+fn branch_status(
+    index: usize,
+    statuses: &Arc<Mutex<Vec<BranchStatus>>>,
+    control: &Control,
+    written: u64,
+    duplicated: u64,
+    skipped: u64,
+) {
+    set_status(statuses, index, |status| {
+        status.state = if control.snapshot().paused {
+            BranchState::Paused
+        } else {
+            BranchState::Running
+        };
+        status.frames = written;
+        status.duplicated = duplicated;
+        status.skipped = skipped;
+    });
+}
+
+struct DueResult {
+    written: u64,
+    used_seq: u64,
+    broken: bool,
+}
+#[allow(clippy::too_many_arguments)]
+fn write_due(
+    pipe: &mut impl Write,
+    frame: &[u8],
+    due: u64,
+    mut written: u64,
+    seen: u64,
+    mut used_seq: u64,
+    catchup: u64,
+    duplicated: &mut u64,
+    skipped: &mut u64,
+) -> DueResult {
+    let mut broken = false;
+    while written < due {
+        if due - written > catchup && written > 0 {
+            *skipped += due - written - catchup;
+            written = due - catchup;
+        }
+        if written > 0 && seen == used_seq {
+            *duplicated += 1;
+        } else if written > 0 {
+            used_seq = seen;
+        }
+        if pipe.write_all(frame).is_err() {
+            broken = true;
+            break;
+        }
+        written += 1;
+    }
+    DueResult {
+        written,
+        used_seq,
+        broken,
+    }
+}
+
+fn wait_status(child: &mut Child, timeout: Duration, t: &Text) -> Result<bool, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
         match child.try_wait() {
-            Ok(Some(status)) => break Ok(status),
+            Ok(Some(status)) => return Ok(status.success()),
             Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(30)),
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                break Err(t.timeout.to_owned());
+                return Err(t.timeout.to_owned());
             }
-            Err(e) => break Err(e.to_string()),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e.to_string());
+            }
         }
-    };
-    let error = log.and_then(|h| h.join().ok()).unwrap_or_default();
-    let valid = output_valid(!broken, &exit, written, &output);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_branch(
+    output: &OutputPlan,
+    index: usize,
+    statuses: &Arc<Mutex<Vec<BranchStatus>>>,
+    counts: Counts,
+    exit: Result<bool, String>,
+    error: String,
+    t: &Text,
+) -> OutputResult {
+    let valid = !counts.broken
+        && exit.as_ref().is_ok_and(|ok| *ok)
+        && counts.written > 0
+        && super::super::verify_video(&output.temp, output.container.ext())
+        && super::super::verify_decode(&output.temp);
     if !valid {
         let detail = if error.is_empty() {
             t.capture_fail.to_owned()
         } else {
             error
         };
-        let mut result = failed(output, index, &statuses, detail, true);
-        result.frames = written;
-        result.duplicated = duplicated;
-        result.skipped = skipped;
+        let mut result = failed(output.clone(), index, statuses, detail, true);
+        result.frames = counts.written;
+        result.duplicated = counts.duplicated;
+        result.skipped = counts.skipped;
         return result;
     }
     match publish(&output.temp, &output.final_path) {
         Ok(path) => {
-            set_status(&statuses, index, |s| {
+            set_status(statuses, index, |s| {
                 s.state = BranchState::Saved;
-                s.frames = written;
+                s.frames = counts.written;
             });
             OutputResult {
-                output_id: output.output_id,
+                output_id: output.output_id.clone(),
                 path,
                 state: BranchState::Saved,
-                frames: written,
-                duplicated,
-                skipped,
+                frames: counts.written,
+                duplicated: counts.duplicated,
+                skipped: counts.skipped,
                 error: None,
                 recoverable: false,
             }
         }
         Err(e) => {
-            let mut result = failed(output, index, &statuses, e, true);
-            result.frames = written;
-            result.duplicated = duplicated;
-            result.skipped = skipped;
+            let mut result = failed(output.clone(), index, statuses, e, true);
+            result.frames = counts.written;
+            result.duplicated = counts.duplicated;
+            result.skipped = counts.skipped;
             result
         }
     }
-}
-
-fn output_valid(
-    ok: bool,
-    exit: &Result<std::process::ExitStatus, String>,
-    written: u64,
-    output: &OutputPlan,
-) -> bool {
-    ok && exit.as_ref().is_ok_and(|s| s.success())
-        && written > 0
-        && super::super::verify_video(&output.temp, output.container.ext())
-        && super::super::verify_decode(&output.temp)
 }
 
 fn failed(
@@ -179,5 +310,78 @@ fn failed(
         skipped: 0,
         error: Some(error),
         recoverable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::recording::feed::Feed;
+    use crate::features::recording::Control;
+    use std::process::{Command, Stdio};
+    use std::sync::mpsc;
+    #[test]
+    fn write_due_skips_catchup_and_counts_duplicates() {
+        let mut pipe = Vec::new();
+        let mut duplicated = 0u64;
+        let mut skipped = 0u64;
+        let result = write_due(
+            &mut pipe,
+            &[7u8; 4],
+            100,
+            10,
+            1,
+            1,
+            30,
+            &mut duplicated,
+            &mut skipped,
+        );
+        assert_eq!(result.written, 100);
+        assert!(!result.broken);
+        assert_eq!(skipped, 60);
+        assert_eq!(pipe.len(), 30 * 4);
+        assert!(duplicated >= 29);
+    }
+    #[test]
+    fn pump_branch_stops_promptly_when_encoder_exits_while_paused() {
+        let mut child = Command::new("cmd")
+            .args(["/C", "exit", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let feed = Feed::new();
+        feed.publish(1, Arc::new(vec![1u8; 16]));
+        let control = Control::default();
+        control.begin();
+        control.toggle();
+        let statuses = Arc::new(Mutex::new(vec![BranchStatus {
+            state: BranchState::Running,
+            frames: 0,
+            duplicated: 0,
+            skipped: 0,
+        }]));
+        let (done, wait) = mpsc::channel();
+        let stopper = control.clone();
+        let guard = thread::spawn(move || {
+            if wait.recv_timeout(Duration::from_millis(1200)).is_err() {
+                stopper.stop();
+            }
+        });
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while child.try_wait().ok().flatten().is_none() {
+            assert!(Instant::now() < deadline, "child did not exit");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let mut pipe = Vec::<u8>::new();
+        let started = Instant::now();
+        let (counts, early) = pump_branch(0, 30, &feed, &control, &statuses, &mut pipe, &mut child);
+        let elapsed = started.elapsed();
+        let _ = done.send(());
+        guard.join().unwrap();
+        assert!(counts.broken);
+        assert!(early.is_some());
+        assert!(elapsed < Duration::from_millis(200));
     }
 }

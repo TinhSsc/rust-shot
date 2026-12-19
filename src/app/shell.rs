@@ -10,7 +10,10 @@ use eframe::egui;
 use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
 use std::{
     path::PathBuf,
-    sync::mpsc::{self, Receiver, Sender},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, Sender},
+    },
 };
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem},
@@ -41,6 +44,11 @@ pub enum Action {
     Recovered(Option<Result<PathBuf, String>>),
     Copied(Result<(), String>),
     Session(u64, crate::features::recording::SessionOutcome),
+    StartupData {
+        history: Vec<PathBuf>,
+        sessions: Vec<crate::core::session::SessionRecord>,
+        pending: Option<(String, PathBuf)>,
+    },
     ExportChecked(CheckReport, ProbeCache),
     ExportPreviewed(Vec<(String, image::RgbaImage)>),
     ExportImported(Result<ExportPayload, String>),
@@ -57,23 +65,28 @@ pub struct Bus {
     ctx: egui::Context,
     pub hwnd: isize,
 }
+fn focuses(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::Show | Action::Open(_) | Action::Settings | Action::Quit
+    )
+}
 impl Bus {
     pub fn send(&self, action: Action) {
-        let focus = matches!(
-            action,
-            Action::Show | Action::Open(_) | Action::Settings | Action::Quit
-        );
-        let show = !matches!(action, Action::Upgrade | Action::UpdateChecked(_));
+        let focus = focuses(&action);
         if self.tx.send(action).is_ok() {
-            unsafe {
-                if show {
-                    ShowWindowAsync(self.hwnd as _, SW_SHOWNOACTIVATE);
-                }
-                if focus {
+            if focus {
+                unsafe {
+                    ShowWindowAsync(self.hwnd as _, SW_SHOW);
                     SetForegroundWindow(self.hwnd as _);
                 }
             }
             self.ctx.request_repaint();
+        }
+    }
+    pub fn show_no_activate(&self) {
+        unsafe {
+            ShowWindowAsync(self.hwnd as _, SW_SHOWNOACTIVATE);
         }
     }
     pub fn hide(&self) {
@@ -82,8 +95,46 @@ impl Bus {
         }
     }
 }
+pub(super) struct DragSignals {
+    moved: AtomicBool,
+    ended: AtomicBool,
+}
+impl DragSignals {
+    fn new() -> Self {
+        Self {
+            moved: AtomicBool::new(false),
+            ended: AtomicBool::new(false),
+        }
+    }
+    pub(super) fn on_message(&self, msg: u32) -> bool {
+        match msg {
+            WM_MOVE | WM_WINDOWPOSCHANGED => {
+                self.moved.store(true, Ordering::Release);
+                true
+            }
+            WM_EXITSIZEMOVE => {
+                self.ended.store(true, Ordering::Release);
+                true
+            }
+            _ => false,
+        }
+    }
+    pub(super) fn take_ended(&self) -> bool {
+        self.ended.swap(false, Ordering::AcqRel)
+    }
+    pub(super) fn reset(&self) {
+        self.moved.store(false, Ordering::Release);
+        self.ended.store(false, Ordering::Release);
+    }
+}
+
+struct Wake {
+    bus: Bus,
+    signals: DragSignals,
+}
+
 pub struct Shell {
-    _wake: Box<Bus>,
+    wake: Box<Wake>,
     pub bus: Bus,
     pub rx: Receiver<Action>,
     tray: TrayIcon,
@@ -123,13 +174,23 @@ unsafe extern "system" fn wake(
     _: usize,
     data: usize,
 ) -> isize {
+    let wake = &*(data as *const Wake);
     if msg == WM_APP + 77 {
-        (&*(data as *const Bus)).send(Action::Show);
+        wake.bus.send(Action::Show);
         return 0;
     }
     if msg == crate::instance::UPGRADE {
-        (&*(data as *const Bus)).send(Action::Upgrade);
+        wake.bus.send(Action::Upgrade);
         return 0;
+    }
+    if msg == WM_SETTINGCHANGE || msg == WM_THEMECHANGED {
+        crate::platform::accessibility::refresh();
+        wake.bus.ctx.request_repaint();
+    } else if msg == WM_DISPLAYCHANGE {
+        crate::platform::overlay::invalidate_displays();
+        wake.bus.ctx.request_repaint();
+    } else if wake.signals.on_message(msg) {
+        wake.bus.ctx.request_repaint();
     }
     windows_sys::Win32::UI::Shell::DefSubclassProc(hwnd, msg, wp, lp)
 }
@@ -195,17 +256,20 @@ impl Shell {
                 b.send(Action::Key(event.id))
             }
         }));
-        let sink = Box::new(bus.clone());
+        let state = Box::new(Wake {
+            bus: bus.clone(),
+            signals: DragSignals::new(),
+        });
         unsafe {
             windows_sys::Win32::UI::Shell::SetWindowSubclass(
                 hwnd as _,
                 Some(wake),
                 7,
-                &*sink as *const _ as usize,
+                &*state as *const Wake as usize,
             );
         }
         Ok(Self {
-            _wake: sink,
+            wake: state,
             bus,
             rx,
             tray,
@@ -215,6 +279,12 @@ impl Shell {
             pause,
             labels: [photo, pictures, videos, settings, quit],
         })
+    }
+    pub(crate) fn take_drag_ended(&self) -> bool {
+        self.wake.signals.take_ended()
+    }
+    pub(crate) fn reset_drag_signals(&self) {
+        self.wake.signals.reset();
     }
     pub fn resolve(&self, id: u32) -> Option<Action> {
         Some(match self.registry.action(id)? {
@@ -271,5 +341,46 @@ impl Shell {
         } else {
             t.open
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn focus_raise_only_happens_for_explicit_user_actions() {
+        assert!(focuses(&Action::Show));
+        assert!(focuses(&Action::Open(crate::Mode::Photo)));
+        assert!(focuses(&Action::Settings));
+        assert!(focuses(&Action::Quit));
+        assert!(!focuses(&Action::Captured(1, crate::Region::default())));
+        assert!(!focuses(&Action::Copied(Ok(()))));
+        assert!(!focuses(&Action::StartupData {
+            history: vec![],
+            sessions: vec![],
+            pending: None,
+        }));
+        assert!(!focuses(&Action::UpdateChecked(Err(
+            crate::core::update::UpdateError::Network
+        ))));
+    }
+
+    #[test]
+    fn drag_signals_mark_move_and_end_without_sticking() {
+        let s = DragSignals::new();
+        assert!(!s.on_message(WM_MOUSEMOVE));
+        assert!(!s.take_ended());
+        assert!(s.on_message(WM_MOVE));
+        assert!(s.on_message(WM_WINDOWPOSCHANGED));
+        assert!(s.on_message(WM_EXITSIZEMOVE));
+        assert!(s.take_ended());
+        assert!(!s.take_ended());
+        s.reset();
+        assert!(s.on_message(WM_MOVE));
+        assert!(s.on_message(WM_EXITSIZEMOVE));
+        assert!(s.take_ended());
+        s.reset();
+        assert!(!s.take_ended());
     }
 }

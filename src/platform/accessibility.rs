@@ -1,3 +1,4 @@
+use std::sync::{OnceLock, RwLock};
 use windows_sys::Win32::UI::{
     Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
     WindowsAndMessaging::{
@@ -13,7 +14,7 @@ pub struct SystemAccessibility {
     pub font_scale: f32,
 }
 
-pub fn read() -> SystemAccessibility {
+fn system_read() -> SystemAccessibility {
     let mut animation = 1i32;
     let animation_ok = unsafe {
         SystemParametersInfoW(
@@ -55,6 +56,82 @@ pub fn read() -> SystemAccessibility {
     }
 }
 
+pub struct AccessibilityCache {
+    value: SystemAccessibility,
+}
+
+impl AccessibilityCache {
+    pub fn new() -> Self {
+        Self {
+            value: system_read(),
+        }
+    }
+    #[cfg(test)]
+    pub fn for_test(value: SystemAccessibility) -> Self {
+        Self { value }
+    }
+    pub fn current(&self) -> SystemAccessibility {
+        self.value
+    }
+    pub fn refresh_with(&mut self, fresh: SystemAccessibility) -> bool {
+        let changed = self.value != fresh;
+        self.value = fresh;
+        changed
+    }
+}
+
+fn cache() -> &'static RwLock<AccessibilityCache> {
+    static CACHE: OnceLock<RwLock<AccessibilityCache>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(AccessibilityCache::new()))
+}
+
+pub fn read() -> SystemAccessibility {
+    match cache().read() {
+        Ok(guard) => guard.current(),
+        Err(poisoned) => poisoned.into_inner().current(),
+    }
+}
+
+pub fn refresh() -> SystemAccessibility {
+    let fresh = system_read();
+    match cache().write() {
+        Ok(mut guard) => {
+            guard.refresh_with(fresh);
+            guard.current()
+        }
+        Err(poisoned) => {
+            let mut guard = poisoned.into_inner();
+            guard.refresh_with(fresh);
+            guard.current()
+        }
+    }
+}
+
 pub fn animations_enabled() -> bool {
     read().client_area_animation
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_keeps_value_until_refresh_and_reports_change() {
+        let a = SystemAccessibility {
+            client_area_animation: true,
+            high_contrast: false,
+            font_scale: 1.0,
+        };
+        let b = SystemAccessibility {
+            client_area_animation: false,
+            ..a
+        };
+        let mut c = AccessibilityCache::for_test(a);
+        assert_eq!(c.current(), a);
+        assert!(!c.refresh_with(a));
+        assert_eq!(c.current(), a);
+        assert!(c.refresh_with(b));
+        assert_eq!(c.current(), b);
+        assert!(!c.refresh_with(b));
+    }
 }

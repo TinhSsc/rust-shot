@@ -1,3 +1,7 @@
+#[cfg(test)]
+pub(crate) mod anim_metrics;
+#[cfg(test)]
+pub(crate) mod anim_report;
 pub mod clock;
 pub mod export;
 pub mod icons;

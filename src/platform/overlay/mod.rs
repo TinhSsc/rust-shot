@@ -1,8 +1,9 @@
 use crate::{
-    core::theme::native::{self, PILL, PILL_TEXT},
+    core::theme::native::{PILL, PILL_TEXT},
     Region,
 };
 use layer::{Events, Layer};
+use render::ActiveLayout;
 use std::sync::mpsc::Receiver;
 use windows_sys::Win32::{
     Foundation::HWND,
@@ -10,11 +11,21 @@ use windows_sys::Win32::{
     UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture},
 };
 mod effects;
+#[cfg(test)]
+mod effects_tests;
 mod layer;
 mod layout;
+#[cfg(test)]
+mod perf_tests;
+mod render;
+#[cfg(test)]
+mod render_tests;
 mod win32;
-pub use win32::{exclude, monitors, screen, windows};
+pub use win32::{
+    exclude, invalidate_displays, is_full_monitor, monitor_at_or_first, monitors, screen, windows,
+};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drag {
     Start(i32, i32),
     Move(i32, i32),
@@ -32,12 +43,49 @@ pub struct Effects {
     pub fade: Option<(Option<Region>, u8)>,
 }
 
+pub(super) struct PublishedActive {
+    selection: Option<Region>,
+    dragging: bool,
+    phase: usize,
+    opacity: u8,
+    hint_on: bool,
+    hint_text: String,
+    layout: ActiveLayout,
+}
+
+pub(super) struct PublishedPassive {
+    fx: Effects,
+    bounds: Region,
+}
+
+#[derive(Clone)]
+pub(super) struct PillCache {
+    pub w: i32,
+    pub h: i32,
+    pub font_px: i32,
+    pub text: (i32, i32),
+}
+
+#[derive(Clone)]
+pub(super) struct HintCache {
+    pub text: String,
+    pub font_px: i32,
+    pub size: (i32, i32),
+}
+
+#[derive(Clone)]
+pub(super) struct LabelCache {
+    pub text: String,
+    pub size: (i32, i32),
+}
+
 pub struct Overlay {
     passive: Layer,
     fx: Effects,
     passive_on: bool,
     input: Layer,
     canvas: super::bitmap::Bitmap,
+    passive_canvas: Option<super::bitmap::Bitmap>,
     scale: f32,
     _events: Box<Events>,
     pub rx: Receiver<Drag>,
@@ -46,8 +94,20 @@ pub struct Overlay {
     last: Option<Region>,
     layout: Option<(Region, Option<Region>, bool, Region)>,
     pub excluded: bool,
-    hint_on: bool,
-    hint_text: String,
+    wanted_hint_on: bool,
+    wanted_hint_text: String,
+    wanted_selection: Option<Region>,
+    visible: bool,
+    published_active: Option<PublishedActive>,
+    published_passive: Option<PublishedPassive>,
+    active_valid: bool,
+    passive_valid: bool,
+    text_buf: Vec<u16>,
+    hint_buf: Vec<u16>,
+    label_buf: Vec<u16>,
+    pill_cache: Option<PillCache>,
+    hint_cache: Option<HintCache>,
+    label_cache: Option<LabelCache>,
     font: HFONT,
     font_px: i32,
 }
@@ -72,5 +132,13 @@ impl Overlay {
 
         self.layout = None;
         self.last = None;
+        self.wanted_selection = None;
+        self.wanted_hint_on = false;
+        self.wanted_hint_text.clear();
+        self.visible = false;
+        self.published_active = None;
+        self.published_passive = None;
+        self.active_valid = false;
+        self.passive_valid = false;
     }
 }

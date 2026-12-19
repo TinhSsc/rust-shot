@@ -129,7 +129,7 @@ impl Nav<'_> {
         let angle = if self.reduce {
             0.
         } else {
-            self.ui.ctx().request_repaint();
+            crate::ui::repaint::now(self.ui.ctx());
             self.ui.input(|i| i.time.fract() as f32) * std::f32::consts::TAU
         };
         Icon::Loader.paint_rotated(self.ui, self.at(x), self.p.blue, 20., angle);

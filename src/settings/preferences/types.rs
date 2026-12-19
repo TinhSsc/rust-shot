@@ -177,6 +177,18 @@ impl Default for Effects {
     }
 }
 
+pub fn effective_reduced_motion(
+    motion: MotionLevel,
+    reduce_motion: bool,
+    animations_enabled: bool,
+) -> bool {
+    match motion {
+        MotionLevel::Off | MotionLevel::Reduced => true,
+        MotionLevel::Full => reduce_motion,
+        MotionLevel::System => reduce_motion || !animations_enabled,
+    }
+}
+
 pub fn unique_path(path: PathBuf) -> PathBuf {
     if !path.exists() {
         return path;
@@ -202,4 +214,21 @@ pub fn unique_path(path: PathBuf) -> PathBuf {
         }
     }
     path
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn effective_motion_follows_level_and_system_animation_flag() {
+        use MotionLevel::*;
+        assert!(effective_reduced_motion(System, false, false));
+        assert!(!effective_reduced_motion(System, false, true));
+        assert!(effective_reduced_motion(System, true, true));
+        assert!(!effective_reduced_motion(Full, false, false));
+        assert!(effective_reduced_motion(Full, true, false));
+        assert!(effective_reduced_motion(Reduced, false, true));
+        assert!(effective_reduced_motion(Off, false, true));
+    }
 }

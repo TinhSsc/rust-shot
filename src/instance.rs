@@ -10,8 +10,8 @@ use windows_sys::Win32::{
         PROCESS_QUERY_LIMITED_INFORMATION,
     },
     UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, PostMessageW,
-        ShowWindowAsync, SW_SHOW, WM_APP,
+        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+        PostMessageW, ShowWindowAsync, SW_SHOW, WM_APP,
     },
 };
 
@@ -28,6 +28,8 @@ pub struct Instance {
     pub build: String,
     pub started: u64,
     pub mtime: u64,
+    #[serde(default)]
+    pub hwnd: Option<isize>,
 }
 
 fn now_ms() -> u64 {
@@ -65,6 +67,7 @@ pub fn current() -> Instance {
         build: crate::logging::build_id().into(),
         started: now_ms(),
         mtime: file_mtime(&exe),
+        hwnd: None,
     }
 }
 
@@ -78,6 +81,22 @@ pub fn write(info: &Instance) {
         if let Ok(bytes) = serde_json::to_vec_pretty(info) {
             let _ = std::fs::write(path, bytes);
         }
+    }
+}
+
+pub fn attach_hwnd(hwnd: isize) {
+    let Some(path) = path() else {
+        return;
+    };
+    let Some(mut info) = read_at(&path) else {
+        return;
+    };
+    if info.pid != std::process::id() {
+        return;
+    }
+    info.hwnd = Some(hwnd);
+    if let Ok(bytes) = serde_json::to_vec_pretty(&info) {
+        let _ = std::fs::write(path, bytes);
     }
 }
 
@@ -155,26 +174,60 @@ unsafe extern "system" fn each_window(hwnd: HWND, data: isize) -> i32 {
 }
 
 pub fn running() -> Option<(Instance, HWND)> {
+    let cached = read();
+    if let Some(info) = &cached {
+        if let Some(hwnd) = info.hwnd {
+            let hwnd = hwnd as HWND;
+            if app_window(hwnd, info.pid) {
+                return Some((info.clone(), hwnd));
+            }
+        }
+    }
     let mut found: Option<(HWND, u32)> = None;
     unsafe {
         EnumWindows(Some(each_window), &mut found as *mut _ as isize);
     }
     let (hwnd, pid) = found?;
-    let mut info = read().filter(|info| info.pid == pid).unwrap_or_else(|| {
-        let exe = process_path(pid).unwrap_or_default();
-        Instance {
+    let exe = process_path(pid);
+    let mut info = cached
+        .filter(|info| info.pid == pid)
+        .unwrap_or_else(|| Instance {
             pid,
-            exe: exe.clone(),
+            exe: exe.clone().unwrap_or_default(),
             version: "0.0.0".into(),
             build: "dev".into(),
             started: 0,
-            mtime: file_mtime(Path::new(&exe)),
-        }
-    });
-    if let Some(exe) = process_path(pid) {
+            mtime: exe
+                .as_deref()
+                .map(|e| file_mtime(Path::new(e)))
+                .unwrap_or(0),
+            hwnd: Some(hwnd as isize),
+        });
+    if let Some(exe) = exe {
         info.exe = exe;
     }
     Some((info, hwnd))
+}
+
+fn app_window(hwnd: HWND, pid: u32) -> bool {
+    unsafe {
+        if IsWindow(hwnd) == 0 {
+            return false;
+        }
+        let mut owner = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut owner);
+        if owner != pid {
+            return false;
+        }
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
+        if n <= 0 || String::from_utf16_lossy(&class[..n as usize]) != "Window Class" {
+            return false;
+        }
+        let mut title = [0u16; 128];
+        let t = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
+        t > 0 && String::from_utf16_lossy(&title[..t as usize]).starts_with("rust-shot")
+    }
 }
 
 pub fn activate(hwnd: HWND) {
@@ -246,6 +299,7 @@ mod tests {
             build: build.into(),
             started: 0,
             mtime,
+            hwnd: None,
         }
     }
 
@@ -276,4 +330,27 @@ mod tests {
         assert!(newer(&at("0.3.0", "2026", 30), &at("0.3.0", "dev", 20)));
         assert!(!newer(&at("0.3.0", "2026", 10), &at("0.3.0", "dev", 20)));
     }
+}
+
+#[test]
+fn attach_hwnd_ignores_other_pid_and_updates_own_instance_file() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-inst-{}-{}",
+        std::process::id(),
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let _env = crate::core::export::env_lock();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let mut other = current();
+    other.pid = other.pid.wrapping_add(1);
+    write(&other);
+    attach_hwnd(77);
+    assert_eq!(read_at(&path().unwrap()).unwrap().hwnd, None);
+    let mine = current();
+    write(&mine);
+    attach_hwnd(77);
+    assert_eq!(read_at(&path().unwrap()).unwrap().hwnd, Some(77));
+    assert!(!app_window(std::ptr::null_mut(), std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
 }

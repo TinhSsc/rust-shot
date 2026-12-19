@@ -23,7 +23,7 @@ pub(crate) use kinds::*;
 #[cfg(test)]
 pub(crate) use paint::Tween;
 pub(crate) use paint::{hit, label, rect, slide, PanelPaint};
-pub(crate) use paint::{render, setup};
+pub(crate) use paint::{render, reset_animation, setup};
 pub(crate) use state::*;
 pub(crate) use std::{sync::Arc, time::Instant};
 

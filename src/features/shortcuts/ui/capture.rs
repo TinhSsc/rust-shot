@@ -112,7 +112,7 @@ fn capture_from_vk(a: &mut Ctx, ctx: &Context) {
         commit(a, id, Binding::new(mods, code));
         return;
     }
-    ctx.request_repaint_after(Duration::from_millis(16));
+    crate::ui::repaint::after(ctx, Duration::from_millis(16));
 }
 
 pub fn commit(a: &mut Ctx, id: Id, binding: Binding) {

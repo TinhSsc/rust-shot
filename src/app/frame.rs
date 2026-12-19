@@ -8,6 +8,7 @@ impl eframe::App for App {
         [0.0, 0.0, 0.0, 0.0]
     }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        crate::ui::repaint::begin(ctx);
         if ctx.input(|i| i.viewport().close_requested()) {
             if !self.jobs.busy() {
                 return;
@@ -15,7 +16,8 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.event(Action::Quit);
         }
-        let shortcuts_open = self.bar.panel == Panel::Settings && self.bar.group == 5;
+        let shortcuts_open = self.bar.panel == Panel::Settings
+            && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP;
         let capturing = shortcuts_open && self.bar.sc.capture.is_some();
         while let Ok(a) = self.shell.rx.try_recv() {
             if capturing && matches!(a, Action::Key(_)) {
@@ -27,28 +29,14 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        self.sync_window();
         self.tick_update(ctx);
         self.take_launch();
-        if self.hidden && !self.temp_open && self.jobs.pending.is_none() {
-            self.bar
-                .tick_notices(Instant::now(), self.bar.prefs.seconds, true);
-            self.shell.bus.hide();
+        if self.hidden_early_exit(ctx) {
             return;
         }
         self.tick_focus(ctx);
-        if let Some((_, _, until, _)) = self.jobs.pending.as_ref() {
-            let left = until.saturating_duration_since(Instant::now());
-            self.bar.countdown = Some(left.as_millis().div_ceil(1000) as u64);
-            if left.is_zero() {
-                self.bar.countdown = None;
-                let (mode, r, _, prefs) = self.jobs.pending.take().unwrap();
-                self.start(mode, r, prefs);
-            }
-        }
-        if self.hidden && self.jobs.pending.is_some() {
-            self.jobs.pending = None;
-            self.bar.countdown = None;
-        }
+        self.tick_pending(ctx);
         self.bar.status = self.jobs.status();
         self.bar.saving_progress = self.jobs.saving_progress();
         self.bar.source = self
@@ -67,7 +55,7 @@ impl eframe::App for App {
         }
         if shortcuts_open && self.bar.sc.capture.is_some() {
             crate::features::shortcuts::adapter::poll(&mut self.bar, ctx);
-            ctx.request_repaint();
+            crate::ui::repaint::now(ctx);
         } else if !self.hidden {
             self.keys(ctx);
         }
@@ -90,16 +78,17 @@ impl eframe::App for App {
             || self.hidden && self.bar.notices.is_empty()
         {
             self.shell.bus.hide();
+            self.window_visible = false;
+            if self.hidden {
+                self.stop_hidden_motion(ctx);
+            } else {
+                crate::ui::repaint::clear(ctx);
+            }
             return;
         }
-        if self.jobs.busy() || !self.bar.notices.is_empty() || self.jobs.pending.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(90));
-        }
-        ctx.set_theme(match self.bar.prefs.theme {
-            1 => egui::ThemePreference::Light,
-            2 => egui::ThemePreference::Dark,
-            _ => egui::ThemePreference::System,
-        });
+        self.schedule_repaint(ctx);
+        crate::core::theme::apply_theme(ctx, self.bar.prefs.theme);
+        crate::core::theme::apply_font(ctx, self.bar.prefs.font);
         let notices_enabled = self.bar.prefs.notices;
         self.bar
             .tick_notices(Instant::now(), self.bar.prefs.seconds, self.hidden);
@@ -108,6 +97,7 @@ impl eframe::App for App {
         }
         if self.hidden && self.bar.notices.is_empty() {
             self.hide();
+            self.stop_hidden_motion(ctx);
             return;
         }
         let scale = ctx.pixels_per_point();
@@ -139,12 +129,7 @@ impl eframe::App for App {
                         .any(|e| matches!(e, egui::Event::Key { .. })),
             )
         });
-        if self.bar.moving_nav {
-            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-            self.bar.moving_nav = unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } < 0;
-            self.bar.idle_since = None;
-            ctx.request_repaint_after(Duration::from_millis(16));
-        }
+        let was_moving = self.sync_nav_drag();
         self.bar.update_fold(now, interacting);
         let before = (
             self.bar.panel,
@@ -156,7 +141,7 @@ impl eframe::App for App {
         let (nav, panel) = self.layout(ctx, scale);
         if let Some(cmd) = toolbar::render(&mut self.bar, ctx, nav, panel) {
             self.execute(cmd);
-            ctx.request_repaint();
+            crate::ui::repaint::now(ctx);
         }
         if before
             != (
@@ -167,12 +152,13 @@ impl eframe::App for App {
                 self.bar.notices.len(),
             )
         {
-            ctx.request_repaint();
+            crate::ui::repaint::now(ctx);
         }
         if self.bar.moving_nav {
             self.tips.dismiss();
-            self.layout(ctx, scale);
-            ctx.request_repaint_after(Duration::from_millis(16));
+            if !was_moving {
+                self.layout(ctx, scale);
+            }
         }
         self.tips.sync(
             ctx,
@@ -191,11 +177,12 @@ impl eframe::App for App {
                 .filter(|_| self.bar.prefs.remember_area);
         }
         if crate::features::shortcuts::adapter::tick(&mut self.bar) {
-            ctx.request_repaint_after(Duration::from_millis(80));
+            crate::ui::repaint::after(ctx, Duration::from_millis(80));
         }
         if self.preferences() {
-            ctx.request_repaint();
+            crate::ui::repaint::now(ctx);
         }
+        crate::ui::repaint::flush(ctx, true);
     }
 }
 
@@ -203,7 +190,67 @@ fn focus_lost(previous: Option<bool>, current: Option<bool>) -> bool {
     previous == Some(true) && current == Some(false)
 }
 
+fn countdown_delay(left: Duration) -> Duration {
+    let ms = left.as_millis() as u64;
+    let secs = ms.div_ceil(1000).max(1);
+    Duration::from_millis(ms.saturating_sub((secs - 1) * 1000).max(1))
+}
+
 impl App {
+    fn sync_window(&mut self) {
+        if !self.hidden && !self.window_visible {
+            self.shell.bus.show_no_activate();
+            self.window_visible = true;
+        }
+    }
+    fn tick_pending(&mut self, ctx: &egui::Context) {
+        if let Some((_, _, until, _)) = self.jobs.pending.as_ref() {
+            let left = until.saturating_duration_since(Instant::now());
+            self.bar.countdown = Some(left.as_millis().div_ceil(1000) as u64);
+            if left.is_zero() {
+                self.bar.countdown = None;
+                let (mode, r, _, prefs) = self.jobs.pending.take().unwrap();
+                self.start(mode, r, prefs);
+            } else {
+                crate::ui::repaint::after(ctx, countdown_delay(left));
+            }
+        }
+        if self.hidden && self.jobs.pending.is_some() {
+            self.jobs.pending = None;
+            self.bar.countdown = None;
+        }
+    }
+    fn hidden_early_exit(&mut self, ctx: &egui::Context) -> bool {
+        if self.hidden && !self.temp_open && self.jobs.pending.is_none() {
+            self.bar
+                .tick_notices(Instant::now(), self.bar.prefs.seconds, true);
+            self.shell.bus.hide();
+            self.window_visible = false;
+            self.stop_hidden_motion(ctx);
+            true
+        } else {
+            false
+        }
+    }
+    fn sync_nav_drag(&mut self) -> bool {
+        let was_moving = self.bar.moving_nav;
+        if self.bar.moving_nav {
+            if self.shell.take_drag_ended() {
+                self.bar.moving_nav = false;
+            } else {
+                self.bar.idle_since = None;
+            }
+        } else {
+            self.shell.reset_drag_signals();
+        }
+        was_moving
+    }
+    fn stop_hidden_motion(&mut self, ctx: &egui::Context) {
+        toolbar::reset_animation(ctx);
+        self.feedback.stop_motion();
+        self.bar.flash = None;
+        crate::ui::repaint::clear(ctx);
+    }
     fn tick_focus(&mut self, ctx: &egui::Context) {
         let focused = ctx.input(|i| i.viewport().focused);
         if focus_lost(self.focused, focused)
@@ -216,6 +263,32 @@ impl App {
             self.anchor = None;
         }
         self.focused = focused;
+    }
+
+    fn schedule_repaint(&self, ctx: &egui::Context) {
+        let mut wait: Option<Duration> = None;
+        let mut add = |delay: Duration| {
+            wait = Some(wait.map_or(delay, |current| current.min(delay)));
+        };
+        if let Some(v) = &self.jobs.video {
+            let s = v.control.snapshot();
+            if !v.control.ready() || s.stopped {
+                add(Duration::from_millis(90));
+            } else if !s.paused {
+                let elapsed_ms = s.elapsed.as_millis() as u64;
+                add(Duration::from_millis(1000 - elapsed_ms % 1000));
+                let ui_now = ctx.input(|i| i.time);
+                if let Some(fold) = self.bar.fold_delay(ui_now) {
+                    add(fold);
+                }
+            }
+        }
+        if !self.bar.notices.is_empty() {
+            add(Duration::from_millis(90));
+        }
+        if let Some(delay) = wait {
+            crate::ui::repaint::after(ctx, delay);
+        }
     }
 
     fn update_busy(&self) -> bool {
@@ -293,5 +366,24 @@ mod tests {
         assert!(!focus_lost(None, Some(false)));
         assert!(!focus_lost(Some(true), Some(true)));
         assert!(!focus_lost(Some(false), Some(true)));
+    }
+    #[test]
+    fn countdown_delay_wakes_when_displayed_second_changes() {
+        assert_eq!(
+            countdown_delay(Duration::from_millis(3000)),
+            Duration::from_millis(1000)
+        );
+        assert_eq!(
+            countdown_delay(Duration::from_millis(2500)),
+            Duration::from_millis(500)
+        );
+        assert_eq!(
+            countdown_delay(Duration::from_millis(3999)),
+            Duration::from_millis(999)
+        );
+        assert_eq!(
+            countdown_delay(Duration::from_millis(1)),
+            Duration::from_millis(1)
+        );
     }
 }

@@ -1,5 +1,6 @@
-use super::{BranchState, BranchStatus, OutputResult, SessionOutcome, Shared, Slot};
+use super::{BranchState, BranchStatus, OutputResult, SessionOutcome};
 use crate::core::export::{OutputPlan, ResolvedPlan};
+use crate::features::recording::feed::{due_frames, frame_delay, Feed};
 use crate::features::recording::{Control, Text};
 use crate::platform::bitmap::Bitmap;
 use std::{
@@ -60,20 +61,12 @@ pub fn run(
             recoverable: false,
         })
         .collect();
-
+    let feed = Arc::new(Feed::new());
     let mut branches = Vec::new();
-    let mut slots = Vec::new();
     let mut failed_spawn = false;
     for (index, output) in plan.outputs.iter().enumerate() {
         match spawn(output, &t) {
-            Ok(child) => {
-                let slot: Shared = Arc::new(Mutex::new(Slot {
-                    seq: 0,
-                    frame: None,
-                }));
-                slots.push(slot.clone());
-                branches.push((index, output.clone(), child, slot));
-            }
+            Ok(child) => branches.push((index, output.clone(), child)),
             Err(e) => {
                 failed_spawn = true;
                 results[index].error = Some(e);
@@ -82,29 +75,29 @@ pub fn run(
         }
     }
     if failed_spawn || branches.is_empty() {
-        for (_, _, mut child, _) in branches {
+        for (_, _, mut child) in branches {
             let _ = child.kill();
             let _ = child.wait();
         }
-        for result in &mut results {
+        for (index, result) in results.iter_mut().enumerate() {
             result.state = BranchState::Failed;
             result.error.get_or_insert_with(|| t.capture_fail.into());
+            set_status(&statuses, index, |s| s.state = BranchState::Failed);
         }
         return finish(plan, results, started);
     }
-
     let handles: Vec<_> = branches
         .into_iter()
-        .map(|(index, output, child, slot)| {
+        .map(|(index, output, child)| {
             let ctl = control.clone();
             let statuses = statuses.clone();
+            let feed = feed.clone();
             let text = t;
             thread::spawn(move || {
-                super::branch::branch(index, output, child, slot, ctl, statuses, text)
+                super::branch::branch(index, output, child, feed, ctl, statuses, text)
             })
         })
         .collect();
-
     let mut bitmap = match Bitmap::new(sw, sh) {
         Ok(b) => b,
         Err(e) => {
@@ -113,24 +106,24 @@ pub fn run(
                 set_status(&statuses, index, |s| s.state = BranchState::Failed);
             }
             control.stop();
+            feed.close();
             for h in handles {
                 let _ = h.join();
             }
             return finish(plan, results, started);
         }
     };
-
     control.begin();
-    let mut seq = 0u64;
-    let mut grabbed = 0u64;
+    let mut produced = 0u64;
     let fps = plan.capture_fps.max(1);
+    let mut first_ready = false;
     loop {
         let s = control.snapshot();
         if s.stopped {
             break;
         }
-        let due = (s.elapsed.as_secs_f64() * fps as f64).ceil() as u64;
-        if grabbed < due {
+        let due = due_frames(s.elapsed, fps);
+        if due > produced {
             if !grab(&mut bitmap) {
                 for (index, result) in results.iter_mut().enumerate() {
                     result.error = Some(t.read_fail.into());
@@ -139,16 +132,9 @@ pub fn run(
                 control.stop();
                 break;
             }
-            let frame = Arc::new(bitmap.bytes().to_vec());
-            seq += 1;
-            grabbed += 1;
-            for slot in &slots {
-                if let Ok(mut slot) = slot.lock() {
-                    slot.seq = seq;
-                    slot.frame = Some(frame.clone());
-                }
-            }
-            if seq == 1 {
+            produced = due;
+            feed.publish(produced, Arc::new(bitmap.bytes().to_vec()));
+            if !first_ready {
                 let wait = Instant::now();
                 while wait.elapsed() < Duration::from_millis(600) {
                     let ready = statuses
@@ -158,20 +144,28 @@ pub fn run(
                                 .all(|b| b.frames > 0 || b.state == BranchState::Failed)
                         })
                         .unwrap_or(false);
-                    if ready {
+                    if ready || control.snapshot().stopped {
                         break;
                     }
                     thread::sleep(Duration::from_millis(5));
                 }
                 control.mark_ready();
+                first_ready = true;
             }
+            continue;
+        }
+        if s.paused {
+            control.wait_until(Duration::from_secs(1), |s| s.paused && !s.stopped);
         } else {
-            thread::sleep(Duration::from_millis(2));
+            let delay = frame_delay(produced, fps, s.elapsed);
+            control.wait_until(delay, |s| {
+                !s.paused && !s.stopped && due_frames(s.elapsed, fps) <= produced
+            });
         }
     }
     control.stop();
+    feed.close();
     drop(bitmap);
-
     for handle in handles {
         if let Ok(result) = handle.join() {
             if let Some(index) = plan

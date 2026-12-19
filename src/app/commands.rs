@@ -161,15 +161,16 @@ impl App {
     }
     pub(super) fn drag(&mut self, scale: f32) {
         let b = self.overlay.screen;
+        let mut batch = Vec::new();
         while let Ok(e) = self.overlay.rx.try_recv() {
+            batch.push(e);
+        }
+        for e in coalesce_drags(batch) {
             let (x, y) = match e {
                 Drag::Start(x, y) => {
                     self.feedback.snap = [None, None];
                     if self.bar.prefs.effects.snap {
-                        self.feedback.edges = crate::platform::overlay::windows()
-                            .into_iter()
-                            .map(|(_, r)| r)
-                            .collect();
+                        self.feedback.tick_snap(true);
                     }
                     self.anchor = Some(((x + b.x, y + b.y), self.bar.selection));
                     continue;
@@ -223,6 +224,23 @@ impl App {
     }
 }
 
+fn coalesce_drags(
+    events: Vec<crate::platform::overlay::Drag>,
+) -> Vec<crate::platform::overlay::Drag> {
+    let mut out: Vec<crate::platform::overlay::Drag> = Vec::with_capacity(events.len());
+    for event in events {
+        if let crate::platform::overlay::Drag::Move(nx, ny) = event {
+            if let Some(crate::platform::overlay::Drag::Move(x, y)) = out.last_mut() {
+                *x = nx;
+                *y = ny;
+                continue;
+            }
+        }
+        out.push(event);
+    }
+    out
+}
+
 impl App {
     fn retry_deferred(&mut self, session: String) {
         let bus = self.shell.bus.clone();
@@ -258,5 +276,33 @@ impl App {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::coalesce_drags;
+    use crate::platform::overlay::Drag;
+    #[test]
+    fn coalesce_drags_keeps_only_last_move_between_other_events() {
+        let events = coalesce_drags(vec![
+            Drag::Start(1, 2),
+            Drag::Move(3, 4),
+            Drag::Move(5, 6),
+            Drag::Move(7, 8),
+            Drag::End(9, 10),
+            Drag::Move(11, 12),
+            Drag::Cancel,
+        ]);
+        assert_eq!(
+            events,
+            vec![
+                Drag::Start(1, 2),
+                Drag::Move(7, 8),
+                Drag::End(9, 10),
+                Drag::Move(11, 12),
+                Drag::Cancel
+            ]
+        );
     }
 }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+  <title>Rust Shot</title>
+  <defs>
+    <linearGradient id="ember" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop stop-color="#FF782F"/>
+      <stop offset=".52" stop-color="#FC4C20"/>
+      <stop offset="1" stop-color="#E92D25"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ember)" d="M32 2C46 2 53 2 57.5 6.5S62 18 62 32 62 53 57.5 57.5 46 62 32 62 11 62 6.5 57.5 2 46 2 32 2 11 6.5 6.5 18 2 32 2Z"/>
+  <path d="M29 15H23C17.7 15 15 17.7 15 23V29M35 49H41C46.3 49 49 46.3 49 41V35"
+        fill="none" stroke="white" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="7.5" fill="white"/>
+</svg>

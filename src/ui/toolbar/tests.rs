@@ -97,6 +97,8 @@ pub(crate) fn texts(out: &FullOutput) -> Vec<String> {
         .collect()
 }
 
+mod anim_skill_tests;
+mod animation_tests;
 mod capture_tests;
 mod nav_tests;
 mod notify_tests;

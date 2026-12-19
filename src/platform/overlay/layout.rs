@@ -1,36 +1,32 @@
-use super::layer::mouse;
-use super::{exclude, screen, Effects, Events, Layer, Overlay};
+use super::Overlay;
 use crate::Region;
 use eframe::egui;
 use std::{ptr::null_mut, sync::mpsc};
-use windows_sys::{
-    core::w,
-    Win32::{
-        Foundation::*,
-        Graphics::Gdi::*,
-        UI::{Shell::SetWindowSubclass, WindowsAndMessaging::*},
-    },
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    UI::{Shell::SetWindowSubclass, WindowsAndMessaging::*},
 };
 impl Overlay {
     pub fn new(toolbar: HWND, ctx: egui::Context) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
-        let events = Box::new(Events { tx, ctx });
-        let bounds = screen();
+        let events = Box::new(super::layer::Events { tx, ctx });
+        let bounds = super::screen();
         let canvas = super::super::bitmap::Bitmap::new(bounds.w, bounds.h)?;
-        let input = Layer::new()?;
+        let input = super::layer::Layer::new()?;
         let input_hwnd = input.0;
-        let passive = Layer::new()?;
+        let passive = super::layer::Layer::new()?;
         unsafe {
             let style = GetWindowLongW(passive.0, GWL_EXSTYLE);
             SetWindowLongW(passive.0, GWL_EXSTYLE, style | WS_EX_TRANSPARENT as i32);
         }
-        let safe = exclude(passive.0);
+        let safe = super::exclude(passive.0);
         unsafe {
             if SetWindowSubclass(
                 input.0,
-                Some(mouse),
+                Some(super::layer::mouse),
                 1,
-                (&*events as *const Events) as usize,
+                (&*events as *const super::layer::Events) as usize,
             ) == 0
             {
                 return Err(std::io::Error::last_os_error());
@@ -39,12 +35,13 @@ impl Overlay {
         Ok(Self {
             input,
             passive,
-            fx: Effects {
+            fx: super::Effects {
                 opacity: 255,
                 ..Default::default()
             },
             passive_on: false,
             canvas,
+            passive_canvas: None,
             scale: 1.,
             _events: events,
             rx,
@@ -52,9 +49,21 @@ impl Overlay {
             screen: bounds,
             last: None,
             layout: None,
-            excluded: exclude(toolbar) && exclude(input_hwnd) && safe,
-            hint_on: false,
-            hint_text: String::new(),
+            excluded: super::exclude(toolbar) && super::exclude(input_hwnd) && safe,
+            wanted_hint_on: false,
+            wanted_hint_text: String::new(),
+            wanted_selection: None,
+            visible: false,
+            published_active: None,
+            published_passive: None,
+            active_valid: false,
+            passive_valid: false,
+            text_buf: Vec::new(),
+            hint_buf: Vec::new(),
+            label_buf: Vec::new(),
+            pill_cache: None,
+            hint_cache: None,
+            label_cache: None,
             font: null_mut(),
             font_px: 0,
         })
@@ -81,37 +90,37 @@ impl Overlay {
                     CLIP_DEFAULT_PRECIS as u32,
                     CLEARTYPE_QUALITY as u32,
                     DEFAULT_PITCH as u32,
-                    w!("Segoe UI"),
+                    windows_sys::core::w!("Segoe UI"),
                 );
                 self.font_px = px;
             }
         }
         self.font
     }
-    pub fn layout(&mut self, nav: Region, panel: Option<Region>, select: bool, scale: f32) {
-        let bounds = screen();
-        if self.screen != bounds {
-            if let Ok(canvas) = super::super::bitmap::Bitmap::new(bounds.w, bounds.h) {
-                self.screen = bounds;
-                self.canvas = canvas;
-                self.last = None;
-            } else {
-                return;
+    fn sync_surface(&mut self, bounds: Region) -> bool {
+        if self.screen == bounds {
+            return true;
+        }
+        if let Ok(canvas) = super::super::bitmap::Bitmap::new(bounds.w, bounds.h) {
+            self.screen = bounds;
+            self.canvas = canvas;
+            self.passive_canvas = None;
+            if self.passive_on {
+                self.passive.hide();
+                self.passive_on = false;
             }
+            self.last = None;
+            self.layout = None;
+            self.published_active = None;
+            self.published_passive = None;
+            self.active_valid = false;
+            self.passive_valid = false;
+            true
+        } else {
+            false
         }
-        let layout = (nav, panel, select, bounds);
-        if self.layout == Some(layout) && scale == self.scale {
-            return;
-        }
-        let redraw = self.layout.is_none_or(|l| !l.2 || l.3 != bounds) || scale != self.scale;
-        self.layout = Some(layout);
-        self.scale = scale;
-        let area = panel.map_or(nav, |r| Region {
-            x: r.x.min(nav.x),
-            y: r.y.min(nav.y),
-            w: (r.x + r.w).max(nav.x + nav.w) - r.x.min(nav.x),
-            h: (r.y + r.h).max(nav.y + nav.h) - r.y.min(nav.y),
-        });
+    }
+    fn place_toolbar(&mut self, nav: Region, panel: Option<Region>, area: Region, scale: f32) {
         unsafe {
             let rounded = |r: Region, d: i32| {
                 CreateRoundRectRgn(
@@ -152,6 +161,8 @@ impl Overlay {
                 SWP_NOACTIVATE,
             );
         }
+    }
+    fn show_input(&mut self, select: bool, bounds: Region, area: Region, redraw: bool) {
         if select {
             self.input.difference(
                 bounds,
@@ -161,12 +172,52 @@ impl Overlay {
                     ..area
                 },
             );
-            if redraw {
-                self.paint(None);
+            if redraw || !self.visible {
+                self.active_valid = false;
+                self.published_active = None;
+                self.last = None;
             }
+            self.visible = true;
             self.input.show(self.toolbar, bounds);
         } else {
+            if self.visible || self.published_active.is_some() {
+                self.active_valid = false;
+                self.published_active = None;
+                self.last = None;
+            }
+            self.visible = false;
             self.input.hide();
         }
+    }
+    pub fn layout(&mut self, nav: Region, panel: Option<Region>, select: bool, scale: f32) {
+        let bounds = super::screen();
+        if !self.sync_surface(bounds) {
+            return;
+        }
+        let layout = (nav, panel, select, bounds);
+        if self.layout == Some(layout) && scale == self.scale {
+            return;
+        }
+        let scale_changed = scale != self.scale;
+        let redraw = self.layout.is_none_or(|l| !l.2 || l.3 != bounds) || scale_changed;
+        self.layout = Some(layout);
+        self.scale = scale;
+        if scale_changed {
+            self.active_valid = false;
+            self.published_active = None;
+            self.last = None;
+            self.passive_valid = false;
+            self.published_passive = None;
+            self.pill_cache = None;
+            self.hint_cache = None;
+        }
+        let area = panel.map_or(nav, |r| Region {
+            x: r.x.min(nav.x),
+            y: r.y.min(nav.y),
+            w: (r.x + r.w).max(nav.x + nav.w) - r.x.min(nav.x),
+            h: (r.y + r.h).max(nav.y + nav.h) - r.y.min(nav.y),
+        });
+        self.place_toolbar(nav, panel, area, scale);
+        self.show_input(select, bounds, area, redraw);
     }
 }

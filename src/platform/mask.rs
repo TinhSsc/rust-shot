@@ -7,41 +7,82 @@ use crate::{
 };
 
 pub fn draw(pixels: &mut [u32], stride: usize, selection: Option<Region>, scale: f32) {
-    pixels.fill(DIM);
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: stride as i32,
+        h: (pixels.len() / stride) as i32,
+    };
+    draw_clipped(pixels, stride, selection, scale, full);
+}
+fn fill_abs(row: &mut [u32], start: usize, end: usize, value: u32, a: usize, b: usize) {
+    let s = start.max(a);
+    let e = end.min(b);
+    if s < e {
+        row[s..e].fill(value);
+    }
+}
+fn put_abs(row: &mut [u32], index: usize, value: u32, a: usize, b: usize) {
+    if index >= a && index < b {
+        row[index] = value;
+    }
+}
+pub fn draw_clipped(
+    pixels: &mut [u32],
+    stride: usize,
+    selection: Option<Region>,
+    scale: f32,
+    clip: Region,
+) {
+    let height = pixels.len() / stride;
+    let cx = clip.x.max(0).min(stride as i32) as usize;
+    let cy = clip.y.max(0).min(height as i32) as usize;
+    let cx2 = (clip.x + clip.w).clamp(0, stride as i32) as usize;
+    let cy2 = (clip.y + clip.h).clamp(0, height as i32) as usize;
+    if cx2 <= cx || cy2 <= cy {
+        return;
+    }
+    for y in cy..cy2 {
+        pixels[y * stride + cx..y * stride + cx2].fill(DIM);
+    }
     let Some(r) = selection else { return };
     let left = r.x.max(0) as usize;
     let right = ((r.x + r.w).max(0) as usize).min(stride);
     let top = r.y.max(0) as usize;
-    let bottom = ((r.y + r.h).max(0) as usize).min(pixels.len() / stride);
+    let bottom = ((r.y + r.h).max(0) as usize).min(height);
     if right <= left || bottom <= top {
         return;
     }
     let line = (scale * 0.75).round().max(1.) as usize;
     let grip = (7. * scale).round() as usize;
-    for y in top..bottom {
+    let w = right - left;
+    for y in top.max(cy)..bottom.min(cy2) {
         let row = &mut pixels[y * stride + left..y * stride + right];
+        let a = cx.saturating_sub(left);
+        let b = cx2.min(right).saturating_sub(left);
+        if a >= b {
+            continue;
+        }
         let dy = (y - top).min(bottom - 1 - y);
-        let w = row.len();
         if dy == 0 {
-            row.fill(KEYLINE);
+            row[a..b].fill(KEYLINE);
         } else if dy <= line {
-            row.fill(EDGE);
+            row[a..b].fill(EDGE);
         } else {
-            row.fill(CLEAR);
+            row[a..b].fill(CLEAR);
             let edge = (line + 1).min(w);
-            row[..edge].fill(EDGE);
-            row[w - edge..].fill(EDGE);
-            row[0] = KEYLINE;
-            row[w - 1] = KEYLINE;
+            fill_abs(row, 0, edge, EDGE, a, b);
+            fill_abs(row, w - edge, w, EDGE, a, b);
+            put_abs(row, 0, KEYLINE, a, b);
+            put_abs(row, w - 1, KEYLINE, a, b);
         }
         if dy < grip && w > grip * 3 && bottom - top > grip * 3 {
             let side = if dy < 3 * line { grip } else { 3 * line };
-            row[..side].fill(EDGE);
-            row[w - side..].fill(EDGE);
+            fill_abs(row, 0, side, EDGE, a, b);
+            fill_abs(row, w - side, w, EDGE, a, b);
         }
     }
     if has_room_for_handles(right - left, bottom - top, grip) {
-        let height = pixels.len() / stride;
         for x in [left, (left + right) / 2, right - 1] {
             for y in [top, (top + bottom) / 2, bottom - 1] {
                 if x == (left + right) / 2 && y == (top + bottom) / 2 {
@@ -50,6 +91,9 @@ pub fn draw(pixels: &mut [u32], stride: usize, selection: Option<Region>, scale:
                 let radius = (2 * line).max(2);
                 for v in y.saturating_sub(radius)..=(y + radius).min(height - 1) {
                     for u in x.saturating_sub(radius)..=(x + radius).min(stride - 1) {
+                        if u < cx || u >= cx2 || v < cy || v >= cy2 {
+                            continue;
+                        }
                         pixels[v * stride + u] = if u.abs_diff(x).max(v.abs_diff(y)) == radius {
                             MASK_HANDLE
                         } else {
@@ -93,11 +137,40 @@ pub fn outline(
     phase: Option<usize>,
     scale: f32,
 ) {
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: stride as i32,
+        h: (dst.len() / stride) as i32,
+    };
+    outline_clipped(dst, stride, r, color, phase, scale, full);
+}
+pub fn outline_clipped(
+    dst: &mut [u32],
+    stride: usize,
+    r: Region,
+    color: u32,
+    phase: Option<usize>,
+    scale: f32,
+    clip: Region,
+) {
     let width = (scale * 2.).round().max(1.) as i32;
     let length = (scale * 8.).round().max(2.) as usize;
     let height = (dst.len() / stride) as i32;
+    let cx = clip.x.max(0);
+    let cy = clip.y.max(0);
+    let cx2 = (clip.x + clip.w).min(stride as i32);
+    let cy2 = (clip.y + clip.h).min(height);
     let mut mark = |x: i32, y: i32, i: i32| {
-        if x >= 0 && x < stride as i32 && y >= 0 && y < height {
+        if x >= 0
+            && x < stride as i32
+            && y >= 0
+            && y < height
+            && x >= cx
+            && x < cx2
+            && y >= cy
+            && y < cy2
+        {
             dst[y as usize * stride + x as usize] =
                 if phase.is_none_or(|d| (i as usize + d) % (length * 2) < length) {
                     color
@@ -118,13 +191,24 @@ pub fn outline(
     }
 }
 pub fn flash(dst: &mut [u32], stride: usize, r: Region, alpha: u8) {
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: stride as i32,
+        h: (dst.len() / stride) as i32,
+    };
+    flash_clipped(dst, stride, r, alpha, full);
+}
+pub fn flash_clipped(dst: &mut [u32], stride: usize, r: Region, alpha: u8, clip: Region) {
     let height = (dst.len() / stride) as i32;
-    let l = r.x.clamp(0, stride as i32) as usize;
-    let right = (r.x + r.w).clamp(0, stride as i32) as usize;
+    let l = r.x.max(clip.x).max(0).min(stride as i32) as usize;
+    let right = (r.x + r.w).min(clip.x + clip.w).clamp(0, stride as i32) as usize;
     if right <= l {
         return;
     }
-    for y in r.y.max(0)..(r.y + r.h).min(height) {
+    let top = r.y.max(clip.y).max(0).min(height);
+    let bottom = (r.y + r.h).min(clip.y + clip.h).clamp(0, height);
+    for y in top..bottom {
         let offset = y as usize * stride;
         dst[offset + l..offset + right].fill(crate::core::theme::native::white(alpha));
     }

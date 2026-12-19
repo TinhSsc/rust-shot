@@ -1,4 +1,10 @@
 use eframe::egui::*;
+mod fonts;
+mod options;
+mod style;
+pub use fonts::apply_font;
+pub use options::{font_label, theme_is_dark, theme_label, FONT_COUNT, THEME_COUNT};
+pub use style::{strong, style_panel};
 
 pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
@@ -71,8 +77,121 @@ pub fn palette(dark: bool) -> Palette {
         }
     }
 }
+const ACTIVE_THEME: &str = "active-theme";
+const APPLIED_THEME: &str = "applied-theme";
+
+pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
+    let c = Color32::from_rgb;
+    match theme {
+        3 => Palette {
+            surface: c(24, 32, 48),
+            text: c(232, 239, 251),
+            muted: c(140, 155, 178),
+            muted_panel: c(140, 155, 178),
+            well: c(37, 48, 68),
+            blue: c(125, 183, 255),
+            edge: c(37, 48, 68),
+            divider: c(37, 48, 68),
+            tab_active: c(28, 62, 105),
+            danger: c(255, 107, 122),
+            warning: c(245, 194, 107),
+            pause: c(233, 152, 32),
+            on_danger: c(12, 20, 34),
+            stop_bg: c(76, 40, 54),
+            focus: c(76, 154, 255),
+            shadow: c(8, 12, 20),
+            toggle_knob: c(24, 32, 48),
+            on_accent: c(12, 20, 34),
+        },
+        4 => Palette {
+            surface: c(251, 244, 230),
+            text: c(62, 47, 28),
+            muted: c(138, 118, 90),
+            muted_panel: c(110, 90, 62),
+            well: c(239, 227, 205),
+            blue: c(162, 84, 27),
+            edge: c(228, 213, 185),
+            divider: c(228, 213, 185),
+            tab_active: c(243, 223, 192),
+            danger: c(179, 38, 30),
+            warning: c(154, 91, 0),
+            pause: c(199, 122, 18),
+            on_danger: c(255, 255, 255),
+            stop_bg: c(249, 218, 213),
+            focus: c(167, 85, 16),
+            shadow: c(216, 199, 170),
+            toggle_knob: c(255, 255, 255),
+            on_accent: c(255, 255, 255),
+        },
+        5 => Palette {
+            surface: c(24, 40, 32),
+            text: c(234, 245, 237),
+            muted: c(157, 179, 164),
+            muted_panel: c(157, 179, 164),
+            well: c(35, 56, 45),
+            blue: c(123, 216, 160),
+            edge: c(35, 56, 45),
+            divider: c(35, 56, 45),
+            tab_active: c(31, 74, 54),
+            danger: c(255, 122, 122),
+            warning: c(242, 193, 78),
+            pause: c(233, 162, 59),
+            on_danger: c(12, 28, 20),
+            stop_bg: c(74, 46, 51),
+            focus: c(92, 203, 142),
+            shadow: c(9, 18, 13),
+            toggle_knob: c(24, 40, 32),
+            on_accent: c(12, 28, 20),
+        },
+        6 => Palette {
+            surface: c(0, 0, 0),
+            text: c(255, 255, 255),
+            muted: c(200, 200, 200),
+            muted_panel: c(230, 230, 230),
+            well: c(26, 26, 26),
+            blue: c(255, 212, 0),
+            edge: c(255, 255, 255),
+            divider: c(160, 160, 160),
+            tab_active: c(51, 44, 0),
+            danger: c(255, 77, 77),
+            warning: c(255, 225, 77),
+            pause: c(255, 196, 0),
+            on_danger: c(0, 0, 0),
+            stop_bg: c(77, 0, 0),
+            focus: c(0, 229, 255),
+            shadow: c(0, 0, 0),
+            toggle_knob: c(0, 0, 0),
+            on_accent: c(0, 0, 0),
+        },
+        _ => palette(theme_is_dark(theme, system_dark)),
+    }
+}
+
+pub fn active(ctx: &Context) -> Palette {
+    let theme = ctx
+        .data(|d| d.get_temp::<u8>(Id::new(ACTIVE_THEME)))
+        .unwrap_or(0);
+    palette_for(theme, ctx.style().visuals.dark_mode)
+}
+
+pub fn apply_theme(ctx: &Context, theme: u8) {
+    let theme = if theme < THEME_COUNT { theme } else { 0 };
+    if ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))) == Some(theme) {
+        return;
+    }
+    ctx.data_mut(|d| {
+        d.insert_temp(Id::new(ACTIVE_THEME), theme);
+        d.insert_temp(Id::new(APPLIED_THEME), theme);
+    });
+    ctx.set_theme(match theme {
+        1 | 4 => ThemePreference::Light,
+        2 | 3 | 5 | 6 => ThemePreference::Dark,
+        _ => ThemePreference::System,
+    });
+}
+
 pub fn panels(ui: &Ui) -> Palette {
-    let mut p = palette(ui.visuals().dark_mode);
+    let mut p = active(ui.ctx());
     p.muted = p.muted_panel;
     p
 }
@@ -148,81 +267,9 @@ pub mod native {
     pub const MASK_HANDLE: u32 = 0xff2563eb;
 }
 
-pub fn style_panel(ui: &mut Ui, reduce: bool) {
-    let p = panels(ui);
-    let style = ui.style_mut();
-    style.animation_time = if reduce { 0. } else { 0.10 };
-    let v = &mut style.visuals;
-    v.selection.bg_fill = p.tab_active;
-    v.selection.stroke.color = p.blue;
-    v.override_text_color = Some(p.text);
-    v.error_fg_color = p.danger;
-    v.extreme_bg_color = p.surface;
-    v.faint_bg_color = p.well;
-    v.window_fill = p.surface;
-    v.window_stroke = Stroke::new(1_f32, p.edge);
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, p.divider);
-    v.widgets.noninteractive.fg_stroke.color = p.text;
-    for (w, fill, border) in [
-        (&mut v.widgets.inactive, p.well, p.edge),
-        (&mut v.widgets.hovered, p.tab_active, p.blue),
-        (&mut v.widgets.active, p.tab_active, p.blue),
-        (&mut v.widgets.open, p.tab_active, p.blue),
-    ] {
-        w.weak_bg_fill = fill;
-        w.bg_fill = fill;
-        w.bg_stroke = Stroke::new(1_f32, border);
-        w.fg_stroke.color = p.text;
-        w.corner_radius = CornerRadius::same(8);
-        w.expansion = 0.;
-    }
-    style.spacing.item_spacing = vec2(8., 6.);
-    style.spacing.interact_size.y = 28.;
-    style.spacing.button_padding = vec2(10., 5.);
-    style.spacing.scroll.bar_width = 6.;
-    style
-        .text_styles
-        .insert(TextStyle::Body, FontId::proportional(14.));
-    style.text_styles.insert(TextStyle::Button, strong(13.));
-    style.text_styles.insert(TextStyle::Heading, strong(17.));
-}
-pub fn strong(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name("Strong".into()))
-}
 pub fn install(ctx: &Context) {
-    let mut fonts = FontDefinitions::default();
-    let dir = std::env::var("WINDIR")
-        .ok()
-        .map(|r| std::path::Path::new(&r).join("Fonts"));
-    if let Some(dir) = &dir {
-        if let Ok(bytes) = std::fs::read(dir.join("segoeui.ttf")) {
-            fonts
-                .font_data
-                .insert("Segoe".into(), FontData::from_owned(bytes).into());
-            fonts
-                .families
-                .get_mut(&FontFamily::Proportional)
-                .unwrap()
-                .insert(0, "Segoe".into());
-        }
-    }
-    let mut strong = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
-    if let Some(dir) = &dir {
-        if let Ok(bytes) = std::fs::read(dir.join("seguisb.ttf")) {
-            fonts
-                .font_data
-                .insert("SegoeSemibold".into(), FontData::from_owned(bytes).into());
-            strong.insert(0, "SegoeSemibold".into());
-        }
-    }
-    fonts
-        .families
-        .insert(FontFamily::Name("Strong".into()), strong);
-    ctx.set_fonts(fonts);
+    fonts::install(ctx);
+    ctx.data_mut(|d| d.insert_temp(Id::new(ACTIVE_THEME), 0u8));
     ctx.set_theme(ThemePreference::Light);
 }
 
@@ -261,6 +308,50 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn themes_and_fonts_are_distinct_and_fall_back() {
+        use super::*;
+        let light = palette_for(0, false);
+        let dark = palette_for(0, true);
+        assert_eq!(palette_for(1, true).surface, light.surface);
+        assert_eq!(palette_for(2, false).surface, dark.surface);
+        assert_eq!(palette_for(3, false).surface, palette_for(3, true).surface);
+        assert_ne!(palette_for(3, false).surface, dark.surface);
+        assert_ne!(palette_for(4, true).surface, light.surface);
+        assert_ne!(palette_for(5, false).surface, dark.surface);
+        assert_ne!(palette_for(6, false).surface, dark.surface);
+        assert_eq!(palette_for(99, false).surface, light.surface);
+        assert_eq!(theme_label(1, true), "Sáng");
+        assert_eq!(theme_label(3, false), "Midnight");
+        assert_eq!(theme_label(0, true), "Theo Windows");
+        assert_eq!(font_label(1), "Arial");
+        assert_eq!(font_label(5), "Georgia");
+        assert_eq!(font_label(99), "Segoe UI");
+    }
+
+    #[test]
+    fn repeated_theme_apply_keeps_active_palette_and_switches_on_change() {
+        use super::*;
+        let ctx = eframe::egui::Context::default();
+        apply_theme(&ctx, 2);
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<u8>(Id::new(ACTIVE_THEME))),
+            Some(2)
+        );
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))),
+            Some(2)
+        );
+        apply_theme(&ctx, 2);
+        assert_eq!(active(&ctx).surface, palette_for(2, false).surface);
+        apply_theme(&ctx, 1);
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))),
+            Some(1)
+        );
+        let _ = palette_for(1, false);
     }
 
     #[test]

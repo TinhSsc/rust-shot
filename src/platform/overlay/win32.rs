@@ -1,5 +1,6 @@
 use crate::Region;
 use std::ptr::null_mut;
+use std::sync::{OnceLock, RwLock};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
 pub fn exclude(hwnd: HWND) -> bool {
     unsafe {
@@ -9,31 +10,82 @@ pub fn exclude(hwnd: HWND) -> bool {
             && value == WDA_EXCLUDEFROMCAPTURE
     }
 }
-pub fn screen() -> Region {
-    unsafe {
+#[derive(Clone)]
+struct Displays {
+    screen: Region,
+    monitors: Vec<Region>,
+}
+fn collect() -> Displays {
+    let screen = unsafe {
         Region {
             x: GetSystemMetrics(SM_XVIRTUALSCREEN),
             y: GetSystemMetrics(SM_YVIRTUALSCREEN),
             w: GetSystemMetrics(SM_CXVIRTUALSCREEN),
             h: GetSystemMetrics(SM_CYVIRTUALSCREEN),
         }
-    }
-}
-pub fn monitors() -> Vec<Region> {
+    };
+    let mut monitors = Vec::new();
     unsafe extern "system" fn add(_: HMONITOR, _: HDC, r: *mut RECT, data: LPARAM) -> BOOL {
         (*(data as *mut Vec<Region>)).push(from_rect(*r));
         1
     }
-    let mut result = Vec::new();
     unsafe {
         EnumDisplayMonitors(
             null_mut(),
             std::ptr::null(),
             Some(add),
-            &mut result as *mut _ as _,
+            &mut monitors as *mut _ as _,
         );
     }
-    result
+    Displays { screen, monitors }
+}
+fn displays() -> &'static RwLock<Displays> {
+    static CACHE: OnceLock<RwLock<Displays>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(collect()))
+}
+pub fn screen() -> Region {
+    displays()
+        .read()
+        .map(|d| d.screen)
+        .unwrap_or_else(|e| e.into_inner().screen)
+}
+pub fn monitors() -> Vec<Region> {
+    displays()
+        .read()
+        .map(|d| d.monitors.clone())
+        .unwrap_or_else(|e| e.into_inner().monitors.clone())
+}
+pub fn invalidate_displays() {
+    let fresh = collect();
+    match displays().write() {
+        Ok(mut d) => *d = fresh,
+        Err(e) => *e.into_inner() = fresh,
+    }
+}
+fn find_monitor(monitors: &[Region], x: i32, y: i32) -> Option<Region> {
+    monitors
+        .iter()
+        .copied()
+        .find(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+}
+pub fn monitor_at_or_first(x: i32, y: i32) -> Option<Region> {
+    match displays().read() {
+        Ok(d) => find_monitor(&d.monitors, x, y).or_else(|| d.monitors.first().copied()),
+        Err(e) => {
+            let d = e.into_inner();
+            find_monitor(&d.monitors, x, y).or_else(|| d.monitors.first().copied())
+        }
+    }
+}
+pub fn is_full_monitor(r: Region) -> bool {
+    match displays().read() {
+        Ok(d) => d.monitors.iter().any(|m| r.intersection(*m) == Some(*m)),
+        Err(e) => e
+            .into_inner()
+            .monitors
+            .iter()
+            .any(|m| r.intersection(*m) == Some(*m)),
+    }
 }
 pub(super) fn from_rect(r: RECT) -> Region {
     Region {
@@ -43,8 +95,13 @@ pub(super) fn from_rect(r: RECT) -> Region {
         h: r.bottom - r.top,
     }
 }
+struct Scan {
+    bounds: Region,
+    list: Vec<(String, Region)>,
+}
 pub fn windows() -> Vec<(String, Region)> {
     unsafe extern "system" fn add(hwnd: HWND, data: LPARAM) -> BOOL {
+        let scan = &mut *(data as *mut Scan);
         let mut rect = std::mem::zeroed();
         if IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 && GetWindowRect(hwnd, &mut rect) != 0
         {
@@ -58,17 +115,53 @@ pub fn windows() -> Vec<(String, Region)> {
                     return 1;
                 }
                 let r = from_rect(rect);
-                if let Some(area) = r.intersection(screen()) {
-                    (*(data as *mut Vec<(String, Region)>))
+                if let Some(area) = r.intersection(scan.bounds) {
+                    scan.list
                         .push((String::from_utf16_lossy(&title[..len as usize]), area));
                 }
             }
         }
         1
     }
-    let mut list = vec![];
+    let mut scan = Scan {
+        bounds: screen(),
+        list: vec![],
+    };
     unsafe {
-        EnumWindows(Some(add), &mut list as *mut _ as _);
+        EnumWindows(Some(add), &mut scan as *mut _ as _);
     }
-    list
+    scan.list
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn monitor_lookup_selects_containing_display_and_falls_back_to_first() {
+        let monitors = [
+            Region {
+                x: -1920,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            },
+            Region {
+                x: 0,
+                y: 0,
+                w: 2560,
+                h: 1440,
+            },
+        ];
+        assert_eq!(find_monitor(&monitors, -100, 10), Some(monitors[0]));
+        assert_eq!(find_monitor(&monitors, 100, 10), Some(monitors[1]));
+        assert_eq!(find_monitor(&monitors, 9999, 9999), None);
+    }
+    #[test]
+    fn cached_displays_stay_stable_until_invalidated() {
+        let a = monitors();
+        assert_eq!(a, monitors());
+        let s = screen();
+        assert_eq!(s, screen());
+        invalidate_displays();
+        assert_eq!(a.len(), monitors().len());
+    }
 }

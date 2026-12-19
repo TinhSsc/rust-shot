@@ -5,7 +5,10 @@ use crate::core::clock::Snapshot;
 use crate::settings::preferences::Preferences;
 use crate::{Mode, Region};
 use eframe::egui::*;
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 #[derive(Default)]
 pub struct State {
     pub prefs: Preferences,
@@ -61,6 +64,7 @@ pub struct State {
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
 pub const EXPORT_GROUP: usize = 7;
+pub const SHORTCUTS_GROUP: usize = 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Default,
@@ -282,8 +286,8 @@ impl State {
             }
         }
     }
-    pub fn update_fold(&mut self, now: f64, interacting: bool) {
-        let eligible = !self.moving_nav
+    fn fold_eligible(&self) -> bool {
+        !self.moving_nav
             && self.prefs.auto_fold
             && !self.prefs.pinned
             && !self.folded
@@ -292,13 +296,21 @@ impl State {
             && !self.selecting
             && !self.processing
             && self.panel == Panel::None
-            && !interacting;
-        if !eligible {
+    }
+    pub fn update_fold(&mut self, now: f64, interacting: bool) {
+        if !self.fold_eligible() || interacting {
             self.idle_since = None;
         } else if now - *self.idle_since.get_or_insert(now) >= 3. {
             self.folded = true;
             self.idle_since = None;
         }
+    }
+    pub fn fold_delay(&self, now: f64) -> Option<Duration> {
+        if !self.fold_eligible() {
+            return None;
+        }
+        let since = self.idle_since?;
+        Some(Duration::from_secs_f64((3. - (now - since)).clamp(0., 3.)))
     }
     pub(super) fn target_width(&self) -> f32 {
         CLOSE_SLOT

@@ -69,7 +69,7 @@ With the capture bar focused, use 1 for Photo, 2 for Video, Enter to start and E
 
 ## Settings, Files and Privacy
 
-Use Settings to search for language, appearance, motion, shortcuts and save locations. Review the confirmation before restoring defaults. The bar shows recent notifications and results.
+Use Settings to search for language, theme, font, motion, shortcuts and save locations. Review the confirmation before restoring defaults. The bar shows recent notifications and results.
 
 Set separate destinations for screenshots and recordings. If a name is already taken, the app selects a different name. Removing an item from history leaves the file in place. Review the confirmation before permanent deletion. Keep the preferences backup if you need to recover settings, and review captured content before sharing.
 

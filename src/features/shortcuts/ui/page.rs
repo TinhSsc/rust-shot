@@ -103,7 +103,7 @@ fn page_list(
                 let (r, cap, clear, reset, toggle) = row(ui, a, p, *id);
                 a.sc.row_rects.push((*id, r));
                 if a.sc.reveal == Some(*id) {
-                    let motion = if a.prefs.reduce_motion {
+                    let motion = if a.prefs.reduced_motion() {
                         eframe::egui::style::ScrollAnimation::none()
                     } else {
                         eframe::egui::style::ScrollAnimation::new(1000., Rangef::new(0.2, 0.25))

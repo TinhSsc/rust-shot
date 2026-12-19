@@ -98,6 +98,26 @@ impl App {
             Action::Error(e) => self.error(e),
             Action::UpdateChecked(result) => self.finish_update_check(result),
             Action::Session(id, out) => self.session_done(id, out),
+            Action::StartupData {
+                history,
+                sessions,
+                pending,
+            } => {
+                self.bar.history = history;
+                self.bar.sessions = sessions;
+                if let Some((session, path)) = pending {
+                    self.notice_kind(
+                        crate::ui::toolbar::NoticeKind::Pending,
+                        self.bar
+                            .prefs
+                            .tr("Phiên quay chưa hoàn tất", "Unfinished recording")
+                            .into(),
+                        format!("{session} · {}", path.display()),
+                        None,
+                        None,
+                    );
+                }
+            }
             Action::ExportChecked(report, cache) => {
                 self.bar.export.checking = false;
                 self.bar.export.check = Some(report);

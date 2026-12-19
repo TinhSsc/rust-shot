@@ -162,6 +162,36 @@ fn failed_spawn_marks_every_branch_and_returns() {
 }
 
 #[test]
+fn failed_spawn_marks_every_branch_status_failed() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-multi-status-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut plan = plan(&dir, set(&[("youtube.low", "one"), ("youtube.low", "two")]));
+    let blocker = dir.join("blocker");
+    std::fs::write(&blocker, b"x").unwrap();
+    plan.outputs[1].final_path = blocker.join("bad.mp4");
+    let control = Control::default();
+    let st = statuses(&plan);
+    let out = run(
+        plan,
+        control,
+        st.clone(),
+        *crate::i18n::Language::Vi.text(),
+        |_| true,
+    );
+    assert_eq!(out.saved(), 0);
+    assert!(out.outputs.iter().all(|o| o.state == BranchState::Failed));
+    assert!(st
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|s| s.state == BranchState::Failed));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 #[ignore]
 fn three_real_encoders_while_recording() {
     let dir = std::env::temp_dir().join(format!(
