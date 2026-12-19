@@ -392,7 +392,10 @@ fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
         "Kiến trúc",
         "Đường dẫn dữ liệu",
     ] {
-        assert!(all.iter().any(|t| t.contains(label)), "missing {label}: {all:?}");
+        assert!(
+            all.iter().any(|t| t.contains(label)),
+            "missing {label}: {all:?}"
+        );
     }
 }
 
