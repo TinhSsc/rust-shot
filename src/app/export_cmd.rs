@@ -72,14 +72,10 @@ impl App {
         self.bar.panel = Panel::Settings;
         self.bar.group = 2;
         let count = self.bar.prefs.export.applied_outputs();
-        let title = self
-            .bar
-            .prefs
-            .tr("Đã áp dụng bộ xuất", "Export set applied")
-            .to_owned();
+        let title = self.bar.prefs.lang.text().export_set_applied.to_owned();
         self.notice(
             title,
-            format!("{count} {}", self.bar.prefs.tr("đầu ra", "outputs")),
+            format!("{count} {}", self.bar.prefs.lang.text().outputs),
             false,
             None,
             None,
@@ -168,11 +164,7 @@ impl App {
         else {
             return;
         };
-        let invalid = self
-            .bar
-            .prefs
-            .tr("Không phải bộ xuất hợp lệ", "Not a valid export set")
-            .to_owned();
+        let invalid = self.bar.prefs.lang.text().invalid_export_set.to_owned();
         std::thread::spawn(move || {
             let _guard = guard;
             let Some(path) = dialog.add_filter("JSON", &["json"]).pick_file() else {
@@ -194,10 +186,7 @@ impl App {
             return;
         };
         self.bar.export.picking_source = true;
-        let cancelled = self
-            .bar
-            .prefs
-            .tr("Đã hủy chọn ảnh thử", "Test image selection cancelled");
+        let cancelled = self.bar.prefs.lang.text().test_image_cancelled;
         std::thread::spawn(move || {
             let _guard = guard;
             let result = dialog

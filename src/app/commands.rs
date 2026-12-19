@@ -87,10 +87,7 @@ impl App {
                 };
                 self.bar.recovering = true;
                 self.jobs.file_ops += 1;
-                let failure = self.bar.prefs.tr(
-                    "Không thể khôi phục video. Giữ nguyên tệp gốc.",
-                    "Could not recover video. Original kept.",
-                );
+                let failure = self.bar.prefs.lang.text().recover_video_failed;
                 std::thread::spawn(move || {
                     let _guard = guard;
                     let result = if source.is_file() {
@@ -266,11 +263,7 @@ impl App {
                 Ok(()) => {
                     self.bar.save_pending = false;
                     self.last_prefs = self.bar.prefs.clone();
-                    let title = self
-                        .bar
-                        .prefs
-                        .tr("Đã lưu thay đổi", "Changes saved")
-                        .to_owned();
+                    let title = self.bar.prefs.lang.text().changes_saved.to_owned();
                     self.notice(title, String::new(), false, None, None);
                 }
                 Err(e) => {

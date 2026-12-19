@@ -304,13 +304,6 @@ impl Preferences {
         out.enabled = enabled;
         write("preferences.json", &out)
     }
-    pub fn tr<'a>(&self, vi: &'a str, en: &'a str) -> &'a str {
-        if self.lang == Language::Vi {
-            vi
-        } else {
-            en
-        }
-    }
     pub fn reduced_motion(&self) -> bool {
         effective_reduced_motion(
             self.motion,

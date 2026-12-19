@@ -152,12 +152,7 @@ impl App {
                     .count()
                 >= 4)
         {
-            self.error(
-                self.bar
-                    .prefs
-                    .tr("Đang xử lý hoặc chờ lưu 4 ảnh", "Four pending images")
-                    .into(),
-            );
+            self.error(self.bar.prefs.lang.text().four_pending_images.into());
             return;
         }
         let bus = self.shell.bus.clone();

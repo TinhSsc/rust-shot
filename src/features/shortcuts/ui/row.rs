@@ -149,7 +149,7 @@ fn row_parts(ui: &mut Ui, a: &Ctx, id: Id, g: &RowGeom) -> RowParts {
             eframe::egui::Id::new(("sc-cap", id.key())),
             cap_sense,
         )
-        .on_hover_text(a.prefs.tr("Gán phím tắt", "Assign shortcut"));
+        .on_hover_text(a.prefs.lang.text().assign_shortcut);
     let item = a.prefs.shortcuts.get(id);
     let (clear_on, reset_on) = (item.key.is_some(), !a.prefs.shortcuts.is_default(id));
     let clear = action_button(
@@ -157,14 +157,14 @@ fn row_parts(ui: &mut Ui, a: &Ctx, id: Id, g: &RowGeom) -> RowParts {
         g.clear_rect,
         eframe::egui::Id::new(("sc-clear", id.key())),
         clear_on,
-        a.prefs.tr("Xóa phím tắt", "Clear shortcut"),
+        a.prefs.lang.text().clear_shortcut,
     );
     let reset = action_button(
         ui,
         g.reset_rect,
         eframe::egui::Id::new(("sc-reset", id.key())),
         reset_on,
-        a.prefs.tr("Khôi phục mặc định", "Restore default"),
+        a.prefs.lang.text().restore_default,
     );
     let tog = ui
         .interact(
@@ -172,7 +172,7 @@ fn row_parts(ui: &mut Ui, a: &Ctx, id: Id, g: &RowGeom) -> RowParts {
             eframe::egui::Id::new(("sc-toggle", id.key())),
             Sense::click(),
         )
-        .on_hover_text(a.prefs.tr("Bật/tắt phím tắt", "Enable/disable shortcut"));
+        .on_hover_text(a.prefs.lang.text().enable_disable_shortcut);
     RowParts {
         cap,
         clear,

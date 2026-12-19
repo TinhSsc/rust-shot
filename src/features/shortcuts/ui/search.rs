@@ -117,20 +117,8 @@ pub fn registration_error(a: &Ctx, id: Id) -> Option<String> {
     a.sc_errors[id.index()]
         .as_ref()
         .map(|failure| match failure {
-            Failure::Taken(_) => a
-                .prefs
-                .tr(
-                    "Không đăng ký được: tổ hợp đang bị Windows hoặc ứng dụng khác giữ.",
-                    "Cannot register: Windows or another app holds it.",
-                )
-                .to_owned(),
-            Failure::Unsupported(_) => a
-                .prefs
-                .tr(
-                    "Backend không hỗ trợ phím này.",
-                    "The backend does not support this key.",
-                )
-                .to_owned(),
+            Failure::Taken(_) => a.prefs.lang.text().register_blocked.to_owned(),
+            Failure::Unsupported(_) => a.prefs.lang.text().key_unsupported.to_owned(),
             Failure::Other(_, message) => message.clone(),
         })
 }
