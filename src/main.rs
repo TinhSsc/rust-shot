@@ -24,7 +24,10 @@ fn main() -> eframe::Result {
     }
 
     let mine = instance::current();
-    if let Some((running, hwnd)) = instance::running() {
+    let qa = core::qa::active();
+    if qa {
+        logging::event("QA", "isolated");
+    } else if let Some((running, hwnd)) = instance::running() {
         if instance::newer(&mine, &running) {
             logging::event(
                 "SINGLE_INSTANCE",
@@ -54,8 +57,10 @@ fn main() -> eframe::Result {
     }
     if !instance::acquire() {
         logging::event("SINGLE_INSTANCE", "race-activate");
-        if let Some((_, hwnd)) = instance::running() {
-            instance::activate(hwnd);
+        if !qa {
+            if let Some((_, hwnd)) = instance::running() {
+                instance::activate(hwnd);
+            }
         }
         return Ok(());
     }

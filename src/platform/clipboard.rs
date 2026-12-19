@@ -45,7 +45,7 @@ fn set_flag(format: &str) -> bool {
 }
 
 fn qa_blocked() -> bool {
-    crate::instance::qa_active()
+    crate::core::qa::active()
 }
 
 pub fn protect_formats() -> Result<(), String> {
@@ -84,25 +84,6 @@ fn clear_clipboard() {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn qa_mode_blocks_clipboard_before_touching_system() {
-        let _env = crate::core::export::env_lock();
-        let prev = std::env::var_os("RUST_SHOT_QA");
-        std::env::set_var("RUST_SHOT_QA", "clipboard-test");
-        let img = image::RgbaImage::new(1, 1);
-        let copy = super::copy_image(&img, false);
-        let protect = super::protect_formats();
-        match prev {
-            Some(v) => std::env::set_var("RUST_SHOT_QA", v),
-            None => std::env::remove_var("RUST_SHOT_QA"),
-        }
-        assert!(copy.is_err());
-        assert!(protect.is_err());
-    }
-}
-
 pub fn copy_image(img: &RgbaImage, protect: bool) -> Result<(), String> {
     if qa_blocked() {
         return Err("clipboard disabled in QA".into());
@@ -133,4 +114,23 @@ pub fn copy_image(img: &RgbaImage, protect: bool) -> Result<(), String> {
         }
     }
     Err(last)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn qa_mode_blocks_clipboard_before_touching_system() {
+        let _env = crate::core::export::env_lock();
+        let prev = std::env::var_os("RUST_SHOT_QA");
+        std::env::set_var("RUST_SHOT_QA", "clipboard-test");
+        let img = image::RgbaImage::new(1, 1);
+        let copy = super::copy_image(&img, false);
+        let protect = super::protect_formats();
+        match prev {
+            Some(v) => std::env::set_var("RUST_SHOT_QA", v),
+            None => std::env::remove_var("RUST_SHOT_QA"),
+        }
+        assert!(copy.is_err());
+        assert!(protect.is_err());
+    }
 }

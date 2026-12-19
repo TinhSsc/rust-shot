@@ -29,15 +29,7 @@ impl App {
             Command::ExportCheck => self.check_export(),
             Command::ExportPreview => self.preview_export(),
             Command::RetryDeferred(session) => self.retry_deferred(session),
-            Command::CopyPath(path) => {
-                let bus = self.shell.bus.clone();
-                std::thread::spawn(move || {
-                    let result = arboard::Clipboard::new()
-                        .and_then(|mut c| c.set_text(path.display().to_string()))
-                        .map_err(|e| e.to_string());
-                    bus.send(Action::Copied(result));
-                });
-            }
+            Command::CopyPath(path) => copy_path(self.shell.bus.clone(), path),
             Command::ExportImport => self.import_export(),
             Command::ExportExportJson => self.export_json(),
             Command::PickExportDir(index) => {
@@ -277,6 +269,19 @@ impl App {
             }
         }
     }
+}
+
+fn copy_path(bus: super::shell::Bus, path: std::path::PathBuf) {
+    std::thread::spawn(move || {
+        let result = if crate::core::qa::active() {
+            Err("clipboard disabled in QA".to_string())
+        } else {
+            arboard::Clipboard::new()
+                .and_then(|mut c| c.set_text(path.display().to_string()))
+                .map_err(|e| e.to_string())
+        };
+        bus.send(Action::Copied(result));
+    });
 }
 
 #[cfg(test)]

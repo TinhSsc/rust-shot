@@ -18,18 +18,29 @@ impl Failure {
 }
 
 pub struct Registry {
-    manager: GlobalHotKeyManager,
+    manager: Option<GlobalHotKeyManager>,
     bound: Vec<(Id, HotKey)>,
     errors: [Option<Failure>; crate::core::shortcuts::COUNT],
 }
 
 impl Registry {
     pub fn new() -> Result<Self, Error> {
+        if crate::core::qa::active() {
+            return Ok(Self::disabled());
+        }
         Ok(Self {
-            manager: GlobalHotKeyManager::new()?,
+            manager: Some(GlobalHotKeyManager::new()?),
             bound: Vec::new(),
             errors: Default::default(),
         })
+    }
+
+    pub fn disabled() -> Self {
+        Self {
+            manager: None,
+            bound: Vec::new(),
+            errors: Default::default(),
+        }
     }
 
     pub fn errors(&self) -> [Option<Failure>; crate::core::shortcuts::COUNT] {
@@ -52,19 +63,25 @@ impl Registry {
     }
 
     pub fn sync(&mut self, set: &Shortcuts) {
+        if self.manager.is_none() {
+            self.bound.clear();
+            self.errors = Default::default();
+            return;
+        }
+        let manager = self.manager.as_ref().expect("checked above");
         let want = Self::wanted(set);
         self.errors = Default::default();
-        self.bound.retain(|(id, hotkey)| {
+        let old = std::mem::take(&mut self.bound);
+        for (id, hotkey) in old {
             if want
                 .iter()
-                .any(|(want_id, want_key)| want_id == id && want_key == hotkey)
+                .any(|(want_id, want_key)| want_id == &id && want_key == &hotkey)
             {
-                true
+                self.bound.push((id, hotkey));
             } else {
-                let _ = self.manager.unregister(*hotkey);
-                false
+                let _ = manager.unregister(hotkey);
             }
-        });
+        }
         for (id, hotkey) in want {
             if self
                 .bound
@@ -73,7 +90,7 @@ impl Registry {
             {
                 continue;
             }
-            match self.manager.register(hotkey) {
+            match manager.register(hotkey) {
                 Ok(()) => self.bound.push((id, hotkey)),
                 Err(error) => {
                     self.errors[id.index()] = Some(match error {
@@ -87,17 +104,25 @@ impl Registry {
     }
 
     fn restore(&mut self, snapshot: &[(Id, HotKey)]) {
-        for (_, hotkey) in self.bound.drain(..) {
-            let _ = self.manager.unregister(hotkey);
+        let Some(manager) = self.manager.as_ref() else {
+            self.bound.clear();
+            return;
+        };
+        let old = std::mem::take(&mut self.bound);
+        for (_, hotkey) in old {
+            let _ = manager.unregister(hotkey);
         }
         for (id, hotkey) in snapshot {
-            if self.manager.register(*hotkey).is_ok() {
+            if manager.register(*hotkey).is_ok() {
                 self.bound.push((*id, *hotkey));
             }
         }
     }
 
     pub fn apply(&mut self, before: &Shortcuts, after: &Shortcuts) -> Result<(), Failure> {
+        if self.manager.is_none() {
+            return Ok(());
+        }
         let snapshot = self.bound.clone();
         self.sync(after);
         if let Some(failure) = self.errors.iter().flatten().next().cloned() {
@@ -106,5 +131,21 @@ impl Registry {
             return Err(failure);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_registry_never_registers_hotkeys() {
+        let mut registry = Registry::disabled();
+        let before = Shortcuts::default();
+        let after = Shortcuts::default();
+        registry.sync(&before);
+        assert!(registry.errors().iter().all(Option::is_none));
+        assert!(registry.action(0).is_none());
+        assert!(registry.apply(&before, &after).is_ok());
     }
 }

@@ -30,7 +30,12 @@ impl App {
             &format!("screen={}x{}", overlay.screen.w, overlay.screen.h),
         );
         let mut prefs = prefs;
-        storage::migrate_packaged_startup(&mut prefs);
+        if crate::core::qa::active() {
+            prefs.copy = false;
+            prefs.startup = false;
+        } else {
+            storage::migrate_packaged_startup(&mut prefs);
+        }
         prefs
             .export
             .apply_default_template_lang(prefs.lang == crate::i18n::Language::Vi);

@@ -53,6 +53,9 @@ fn remove_legacy_run() {
 }
 
 pub fn startup(on: bool) -> Result<(), String> {
+    if crate::core::qa::active() {
+        return Err("startup disabled in QA".into());
+    }
     if crate::platform::package::is_packaged() {
         let result = crate::platform::package::set_startup(on).map(|_| ());
         remove_legacy_run();
@@ -270,7 +273,9 @@ impl App {
 
     fn copy_path(bus: super::shell::Bus, path: std::path::PathBuf) {
         std::thread::spawn(move || {
-            let result = if path.extension().is_some_and(|e| e == "mp4") {
+            let result = if crate::core::qa::active() {
+                Err("clipboard disabled in QA".to_string())
+            } else if path.extension().is_some_and(|e| e == "mp4") {
                 arboard::Clipboard::new()
                     .and_then(|mut c| c.set().file_list(&[path]))
                     .map_err(|e| e.to_string())
