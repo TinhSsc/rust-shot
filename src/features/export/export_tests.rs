@@ -114,6 +114,7 @@ fn settings_opens_export_from_sidebar_without_starting_capture() {
         panel: Panel::Settings,
         ..Default::default()
     };
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let pos = text_rect(&out, "Quay video").center();

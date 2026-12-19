@@ -5,6 +5,7 @@ fn settings_menu_drills_in_and_back() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     let (out, _) = frame(&ctx, &mut s, vec![]);
@@ -24,6 +25,7 @@ fn settings_header_title_omits_app_name() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     let (out, _) = frame(&ctx, &mut s, vec![]);
@@ -37,6 +39,7 @@ fn settings_search_keeps_sidebar_visible() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     s.settings_search = "chủ đề".into();
@@ -52,6 +55,7 @@ fn settings_menu_order_matches_spec5() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     let (out, _) = frame(&ctx, &mut s, vec![]);
@@ -144,6 +148,7 @@ fn selection_scope_states_match_spec2() {
         selection: Region::between((0, 0), (340, 250)),
         ..Default::default()
     };
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.dragging = true;
     let (out, cmd) = frame(&ctx, &mut s, vec![]);
@@ -182,6 +187,7 @@ fn recent_scope_row_selects_last_area() {
     setup(&ctx);
     let area = Region::between((10, 10), (310, 210)).unwrap();
     let mut s = State::default();
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.prefs.area = Some(area);
     s.panel(Panel::Scope);
@@ -191,6 +197,7 @@ fn recent_scope_row_selects_last_area() {
     assert!(matches!(cmd, Some(Command::Select(r)) if r == area));
     assert_eq!(s.scope_kind, ScopeKind::Recent);
     let mut s2 = State::default();
+    s2.prefs.lang = Language::Vi;
     s2.prefs.reduce_motion = true;
     s2.panel(Panel::Scope);
     let (out, _) = frame(&ctx, &mut s2, vec![]);
@@ -248,6 +255,7 @@ fn window_list_preserves_scope_until_commit_and_handles_empty() {
         panel: Panel::Scope,
         ..Default::default()
     };
+    a.prefs.lang = Language::Vi;
     a.prefs.reduce_motion = true;
     let (out, _) = frame(&ctx, &mut a, vec![]);
     click_at(&ctx, &mut a, text_rect(&out, "Cửa sổ").center());
@@ -360,6 +368,7 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
             panel: Panel::Settings,
             ..Default::default()
         };
+        a.prefs.lang = Language::Vi;
         a.prefs.reduce_motion = true;
         for group in 0..options::PAGE_COUNT {
             a.group = group;
@@ -394,6 +403,7 @@ fn panel_dismissal_reverses_and_reduced_motion_skips_it() {
         panel: Panel::Scope,
         ..Default::default()
     };
+    a.prefs.lang = Language::Vi;
     a.prefs.reduce_motion = false;
     a.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     for _ in 0..15 {
@@ -420,6 +430,7 @@ fn last_file_reveals_only_the_newest_and_recent_resets_filter() {
         filter: 2,
         ..Default::default()
     };
+    a.prefs.lang = Language::Vi;
     a.prefs.reduce_motion = true;
     let (out, _) = frame(&ctx, &mut a, vec![]);
     assert!(texts(&out).iter().any(|t| t == "Chưa có tệp vừa lưu"));

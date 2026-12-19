@@ -179,10 +179,13 @@ fn keyboard_tab_focuses_buttons() {
 }
 
 #[test]
-fn labelled_tab_has_active_background() {
+fn labelled_tab_has_active_background_only_while_selecting() {
     let ctx = Context::default();
     setup(&ctx);
-    let mut s = State::default();
+    let mut s = State {
+        selecting: true,
+        ..Default::default()
+    };
     s.prefs.reduce_motion = true;
     let bg = theme::palette(false).tab_active;
     let has_bg = |out: &FullOutput, x: f32| {
@@ -201,6 +204,16 @@ fn labelled_tab_has_active_background() {
     let (out, _) = frame(&ctx, &mut s, vec![]);
     assert!(has_bg(&out, 140.), "video tab carries the active wash");
     assert!(!has_bg(&out, 20.), "photo tab loses the wash");
+    s.selecting = false;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(!has_bg(&out, 20.), "idle photo tab loses the wash");
+    assert!(!has_bg(&out, 140.), "idle video tab loses the wash");
+    let text = theme::palette(false).text;
+    assert!(out
+        .shapes
+        .iter()
+        .any(|sh| matches!(&sh.shape, Shape::Text(t)
+        if t.galley.text().contains("Video") && t.fallback_color == text)));
 }
 
 #[test]
@@ -211,6 +224,7 @@ fn rapid_tab_switches_keep_the_action_and_tabs_in_place() {
         selection: Region::between((0, 0), (600, 400)),
         ..Default::default()
     };
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = false;
     for i in 0..20 {
         s.mode = if i % 2 == 0 { Mode::Photo } else { Mode::Video };

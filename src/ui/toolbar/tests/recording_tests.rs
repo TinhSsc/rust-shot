@@ -98,6 +98,7 @@ fn only_one_control_row_is_painted_on_every_recording_transition() {
         mode: Mode::Video,
         ..Default::default()
     };
+    s.prefs.lang = crate::i18n::Language::Vi;
     for f in 0..90 {
         let live = matches!(f,10..=39|45..=47|50..=61);
         let saving = matches!(f,30..=39|59..=61);
@@ -197,6 +198,7 @@ fn failed_video_preserves_tools_and_offers_recovery() {
         mode: Mode::Video,
         ..Default::default()
     };
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     assert_eq!(s.target_width(), 434.);
     assert!(texts(&frame(&ctx, &mut s, vec![]).0)
