@@ -2,11 +2,11 @@
 
 pub(crate) use crate::core::shortcuts::{self as sc, Binding, Id, Problem};
 pub(crate) use crate::core::{icons::Icon, theme};
-pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use crate::features::shortcuts::{conflict, ops};
 pub(crate) use crate::i18n::Language;
 pub(crate) use crate::platform::hotkeys::Failure;
 pub(crate) use crate::settings::preferences::Preferences;
+pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use eframe::egui::*;
 pub(crate) use std::time::{Duration, Instant};
 
