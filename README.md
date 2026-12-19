@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/rust-shot-v2.png" alt="Rust Shot logo" width="128" height="128">
+
 # Rust Shot
 
 Capture screenshots and record your screen on Windows.
