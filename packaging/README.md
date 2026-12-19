@@ -2,8 +2,10 @@
 
 Rust Shot is released as a signed x64 MSIX package and updated through Windows App Installer using two channels in `packaging/channels.json`:
 
-- `beta`: rolling builds from `master` / `main`, feed `https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller`.
+- `beta`: builds from `master` / `main` or any branch when the Release workflow is dispatched manually, feed `https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller`.
 - `tag`: builds from `v*` tags, feed `https://tinhssc.github.io/rust-shot/RustShot.appinstaller`.
+
+The Release workflow does not run on regular branch pushes; it is triggered only by `v*` tags or `workflow_dispatch`. Regular verification and the Windows release EXE artifact are handled by the separate `CI` workflow.
 
 ## Required GitHub configuration
 
@@ -28,4 +30,4 @@ In addition to the MSIX package, the release workflow builds standalone Windows 
 - `rust-shot-win-Portable.zip`: portable ZIP containing `rust-shot.exe`.
 - `RELEASES`, `releases.win.json`, `assets.win.json`, and `*-full.nupkg`: Velopack release metadata used for future EXE update packaging.
 
-The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to a separate rolling GitHub Release (`beta-exe`), while the MSIX stays in the `beta` release. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.
+The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to the same rolling beta release as the MSIX. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.

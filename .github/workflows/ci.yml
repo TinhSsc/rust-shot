@@ -2,8 +2,26 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: ["**"]
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "LICENSE"
+      - "imp/**"
+      - "spec/**"
+      - "docs_no_show/**"
+      - "review/**"
+      - "packaging/README.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "LICENSE"
+      - "imp/**"
+      - "spec/**"
+      - "docs_no_show/**"
+      - "review/**"
+      - "packaging/README.md"
   workflow_dispatch:
 
 permissions:
@@ -15,8 +33,9 @@ concurrency:
 
 jobs:
   windows:
-    name: Check & build (Windows)
+    name: Verify & build (Windows)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +78,19 @@ jobs:
           cargo test --release --locked features::recording::perf_tests -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath perf-recording.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Build release
+        env:
+          RUST_SHOT_BUILD_ID: ci-${{ github.run_number }}-${{ github.sha }}
+        run: cargo build --locked --release
+
+      - name: Upload release EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-shot-windows-x64
+          path: target/build-cache/release/rust-shot.exe
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload synthetic performance logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,8 +98,3 @@ jobs:
           name: synthetic-performance-logs
           path: perf-*.log
           if-no-files-found: ignore
-
-      - name: Build release
-        env:
-          RUST_SHOT_BUILD_ID: ci-${{ github.run_number }}-${{ github.sha }}
-        run: cargo build --locked --release
