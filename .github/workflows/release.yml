@@ -172,17 +172,10 @@ jobs:
             Build: ${{ steps.meta.outputs.build_id }}
 
             Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
-            Or download the standalone Windows EXE build: rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
             This project is still beta; expect breaking changes.
           files: |
             target/ci-dist/${{ steps.msix.outputs.msix_name }}
             target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
-            target/velopack/Releases/*-Setup.exe
-            target/velopack/Releases/*-Portable.zip
-            target/velopack/Releases/RELEASES
-            target/velopack/Releases/releases.win.json
-            target/velopack/Releases/assets.win.json
-            target/velopack/Releases/*-full.nupkg
 
       - name: Publish tagged beta release
         if: github.ref_type == 'tag'
@@ -201,10 +194,53 @@ jobs:
             Build: ${{ steps.meta.outputs.build_id }}
 
             Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
-            Or download the standalone Windows EXE build: rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
           files: |
             target/ci-dist/${{ steps.msix.outputs.msix_name }}
             target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
+
+      - name: Publish EXE build (rolling)
+        if: github.ref_type != 'tag'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: beta-exe
+          name: rust-shot EXE (latest master)
+          prerelease: true
+          body: |
+            Standalone Windows EXE build (Velopack) from master commit ${{ github.sha }}.
+
+            Version: ${{ steps.meta.outputs.version }}-beta.${{ github.run_number }}
+            Build: ${{ steps.meta.outputs.build_id }}
+
+            Download rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
+            The MSIX beta channel is published separately at ${{ steps.meta.outputs.feed_url }}.
+          files: |
+            target/velopack/Releases/*-Setup.exe
+            target/velopack/Releases/*-Portable.zip
+            target/velopack/Releases/RELEASES
+            target/velopack/Releases/releases.win.json
+            target/velopack/Releases/assets.win.json
+            target/velopack/Releases/*-full.nupkg
+
+      - name: Publish EXE build (tagged)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}-exe
+          name: ${{ steps.meta.outputs.release_name }} (EXE)
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            Standalone Windows EXE build (Velopack) for tag ${{ steps.meta.outputs.tag }}.
+
+            Version: ${{ steps.meta.outputs.version }}
+            Build: ${{ steps.meta.outputs.build_id }}
+
+            Download rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
+          files: |
             target/velopack/Releases/*-Setup.exe
             target/velopack/Releases/*-Portable.zip
             target/velopack/Releases/RELEASES
