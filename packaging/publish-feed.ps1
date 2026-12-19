@@ -48,10 +48,13 @@ try {
     }
     if ($sha) { $payload.sha = $sha }
     Invoke-RestMethod -Uri $uri -Headers $headers -Method Put -Body ($payload | ConvertTo-Json -Depth 5) -ContentType 'application/json' | Out-Null
-    $deadline = (Get-Date).AddMinutes(5)
+    $deadline = (Get-Date).AddMinutes(15)
     $verified = $false
     $lastReason = 'no response yet'
+    $delay = 5
     while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds $delay
+        $delay = 10
         try {
             $request = [System.Net.HttpWebRequest]::Create($feedUrl)
             $request.AllowAutoRedirect = $false
@@ -91,6 +94,7 @@ try {
                     $code = [int]$errResp.StatusCode
                     if ($code -ge 300 -and $code -lt 400) { throw "Feed URL redirects (HTTP $code)" }
                     $lastReason = "HTTP $code"
+                    if ($code -eq 429) { $delay = 60 }
                 } else {
                     $lastReason = $_.Exception.Message
                 }
@@ -101,7 +105,6 @@ try {
             if ($_.Exception.Message -match 'redirects|HTML|identity|MIME') { throw }
             $lastReason = $_.Exception.Message
         }
-        Start-Sleep -Seconds 10
     }
     if (-not $verified) { throw "Published feed was not verified at $feedUrl ($lastReason)" }
 }

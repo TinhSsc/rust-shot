@@ -177,9 +177,11 @@ fn remember_flag_migrates_to_split_switches() {
     let dir = std::env::temp_dir().join(format!("rust-shot-recall-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("preferences.json"), "{\"remember\":false}").unwrap();
-    std::env::set_var("RUST_SHOT_CONFIG", &dir);
+    let _env = crate::core::export::env_lock();
+    let _cfg = crate::core::export::set_config_dir(&dir);
     let p = Preferences::load();
-    std::env::remove_var("RUST_SHOT_CONFIG");
+    drop(_cfg);
+    drop(_env);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!p.remember_position && !p.remember_area);
 }
