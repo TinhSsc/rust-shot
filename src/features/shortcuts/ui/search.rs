@@ -1,39 +1,30 @@
 use super::*;
 
-pub fn action_name_vi(id: Id) -> &'static str {
-    match id {
-        Id::Shot => "Chụp vùng",
-        Id::Record => "Bắt đầu quay",
-        Id::Pause => "Tạm dừng",
-        Id::Stop => "Dừng quay",
-        Id::Show => "Mở rust-shot",
-        Id::AddSession => "Thêm phiên quay",
-        Id::ToggleShow => "Hiện/ẩn rust-shot",
-        Id::Collapse => "Thu gọn thanh NAV",
-        Id::Expand => "Mở rộng thanh NAV",
-    }
-}
-
-pub fn action_name_en(id: Id) -> &'static str {
-    match id {
-        Id::Shot => "Capture area",
-        Id::Record => "Start recording",
-        Id::Pause => "Pause",
-        Id::Stop => "Stop recording",
-        Id::Show => "Show rust-shot",
-        Id::AddSession => "Add recording session",
-        Id::ToggleShow => "Show/hide rust-shot",
-        Id::Collapse => "Collapse NAV bar",
-        Id::Expand => "Expand NAV bar",
+pub fn action_name_label(id: Id, vi: bool) -> &'static str {
+    match (id, vi) {
+        (Id::Shot, true) => "Chụp vùng",
+        (Id::Shot, false) => "Capture area",
+        (Id::Record, true) => "Bắt đầu quay",
+        (Id::Record, false) => "Start recording",
+        (Id::Pause, true) => "Tạm dừng",
+        (Id::Pause, false) => "Pause",
+        (Id::Stop, true) => "Dừng quay",
+        (Id::Stop, false) => "Stop recording",
+        (Id::Show, true) => "Mở rust-shot",
+        (Id::Show, false) => "Show rust-shot",
+        (Id::AddSession, true) => "Thêm phiên quay",
+        (Id::AddSession, false) => "Add recording session",
+        (Id::ToggleShow, true) => "Hiện/ẩn rust-shot",
+        (Id::ToggleShow, false) => "Show/hide rust-shot",
+        (Id::Collapse, true) => "Thu gọn thanh NAV",
+        (Id::Collapse, false) => "Collapse NAV bar",
+        (Id::Expand, true) => "Mở rộng thanh NAV",
+        (Id::Expand, false) => "Expand NAV bar",
     }
 }
 
 pub fn action_name(a: &Ctx, id: Id) -> &'static str {
-    if a.prefs.lang == Language::Vi {
-        action_name_vi(id)
-    } else {
-        action_name_en(id)
-    }
+    action_name_label(id, a.prefs.lang == Language::Vi)
 }
 
 pub fn action_icon(id: Id) -> Icon {
@@ -75,9 +66,9 @@ pub(crate) fn fold(text: &str) -> String {
 
 pub(crate) fn search_text(id: Id, b: Option<Binding>) -> String {
     let mut text = String::new();
-    text.push_str(action_name_vi(id));
+    text.push_str(action_name_label(id, true));
     text.push(' ');
-    text.push_str(action_name_en(id));
+    text.push_str(action_name_label(id, false));
     if let Some(b) = b {
         text.push(' ');
         text.push_str(&b.text());
@@ -123,24 +114,23 @@ pub fn conflict_count(a: &Ctx) -> usize {
 
 pub fn registration_error(a: &Ctx, id: Id) -> Option<String> {
     use crate::platform::hotkeys::Failure;
-    let vi = a.prefs.lang == Language::Vi;
     a.sc_errors[id.index()]
         .as_ref()
         .map(|failure| match failure {
-            Failure::Taken(_) => {
-                if vi {
-                    "Không đăng ký được: tổ hợp đang bị Windows hoặc ứng dụng khác giữ.".to_owned()
-                } else {
-                    "Cannot register: Windows or another app holds it.".to_owned()
-                }
-            }
-            Failure::Unsupported(_) => {
-                if vi {
-                    "Backend không hỗ trợ phím này.".to_owned()
-                } else {
-                    "The backend does not support this key.".to_owned()
-                }
-            }
+            Failure::Taken(_) => a
+                .prefs
+                .tr(
+                    "Không đăng ký được: tổ hợp đang bị Windows hoặc ứng dụng khác giữ.",
+                    "Cannot register: Windows or another app holds it.",
+                )
+                .to_owned(),
+            Failure::Unsupported(_) => a
+                .prefs
+                .tr(
+                    "Backend không hỗ trợ phím này.",
+                    "The backend does not support this key.",
+                )
+                .to_owned(),
             Failure::Other(_, message) => message.clone(),
         })
 }

@@ -3,7 +3,7 @@ name = "rust-shot"
 version = "0.3.0"
 edition = "2021"
 description = "Công cụ chụp ảnh và quay video màn hình tương tự Snipping Tool (Windows)"
-license = "MIT"
+license = "GPL-3.0-only"
 
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
@@ -12,8 +12,10 @@ global-hotkey = "0.7"
 arboard = { version = "3.4", default-features = false, features = ["image-data"] }
 image = { version = "0.25", default-features = false, features = ["png","jpeg","webp"] }
 directories = "6"
-windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_UI_HiDpi","Win32_UI_Shell","Win32_UI_Controls","Win32_UI_Input_KeyboardAndMouse","Win32_Graphics_Dwm","Win32_System_Threading","Win32_System_SystemInformation","Win32_Security","Win32_Storage_FileSystem","Win32_System_DataExchange","Win32_System_Memory","Win32_UI_Accessibility"] }
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_UI_HiDpi","Win32_UI_Shell","Win32_UI_Controls","Win32_UI_Input_KeyboardAndMouse","Win32_Graphics_Dwm","Win32_System_Threading","Win32_System_SystemInformation","Win32_Security","Win32_Storage_FileSystem","Win32_System_DataExchange","Win32_System_Memory","Win32_UI_Accessibility","Win32_Networking_WinHttp"] }
 raw-window-handle = "0.6"
+roxmltree = "0.20"
+windows = { version = "0.61.3", features = ["ApplicationModel"] }
 
 resvg = { version = "0.45", default-features = false }
 

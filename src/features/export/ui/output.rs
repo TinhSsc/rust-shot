@@ -80,7 +80,7 @@ pub(crate) fn select_platform(a: &mut Ctx, index: usize, key: &str) {
     let preset = catalog::preset_id(key, level)
         .or_else(|| catalog::preset_id(key, "high"))
         .unwrap_or("youtube.high");
-    if let Some(mut draft) = catalog::draft_from_preset(preset, &id, &suffix) {
+    if let Some(mut draft) = catalog::draft_from_preset(preset, &id, &suffix, vi(a)) {
         if key == "custom" {
             draft.name = tr(a, "Tuỳ chỉnh", "Custom").to_owned();
             draft.preset = "custom".into();
@@ -99,7 +99,7 @@ pub(crate) fn select_platform(a: &mut Ctx, index: usize, key: &str) {
 fn pick_grid(ui: &mut Ui, a: &Ctx, p: &theme::Palette, index: usize) -> Option<String> {
     let mut picked: Option<String> = None;
     ui.horizontal_wrapped(|ui| {
-        for (key, name) in platform_names() {
+        for (key, name) in platform_names(vi(a)) {
             let sel = a
                 .prefs
                 .export

@@ -120,16 +120,18 @@ pub(super) fn group_0(
     ui.horizontal(|ui| {
         ui.label(tr("Ngôn ngữ", "Language"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let vi_lang = Language::Vi.text().lang_vi;
+            let en_lang = Language::En.text().lang_en;
             ComboBox::from_id_salt("lang")
                 .selected_text(if p.lang == Language::Vi {
-                    "Tiếng Việt"
+                    vi_lang
                 } else {
-                    "English"
+                    en_lang
                 })
                 .width(140.)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut p.lang, Language::Vi, "Tiếng Việt");
-                    ui.selectable_value(&mut p.lang, Language::En, "English");
+                    ui.selectable_value(&mut p.lang, Language::Vi, vi_lang);
+                    ui.selectable_value(&mut p.lang, Language::En, en_lang);
                 });
         });
     });

@@ -32,7 +32,24 @@ pub fn folder(mode: Mode) -> PathBuf {
 use super::{preferences, Action, App, Command};
 use crate::features::recording;
 use std::{os::windows::process::CommandExt, process::Command as Process};
+fn remove_legacy_run() {
+    let mut reg = Process::new("reg.exe");
+    reg.creation_flags(0x08000000).args([
+        "delete",
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+        "/v",
+        "RustShot",
+        "/f",
+    ]);
+    let _ = reg.output();
+}
+
 pub fn startup(on: bool) -> Result<(), String> {
+    if crate::platform::package::is_packaged() {
+        let result = crate::platform::package::set_startup(on).map(|_| ());
+        remove_legacy_run();
+        return result;
+    }
     let mut reg = Process::new("reg.exe");
     reg.creation_flags(0x08000000).args([
         if on { "add" } else { "delete" },
@@ -54,6 +71,27 @@ pub fn startup(on: bool) -> Result<(), String> {
         Ok(())
     } else {
         Err(String::from_utf8_lossy(&out.stderr).into())
+    }
+}
+
+pub fn migrate_packaged_startup(prefs: &mut crate::settings::preferences::Preferences) {
+    if !crate::platform::package::is_packaged() {
+        return;
+    }
+    remove_legacy_run();
+    if !prefs.startup {
+        return;
+    }
+    match crate::platform::package::startup_state() {
+        Some(true) => {}
+        state => {
+            if let Err(error) = crate::platform::package::set_startup(true) {
+                crate::logging::event("STARTUP", &error);
+                if state.is_some() {
+                    prefs.startup = false;
+                }
+            }
+        }
     }
 }
 impl App {

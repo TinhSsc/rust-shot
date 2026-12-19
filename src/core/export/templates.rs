@@ -94,22 +94,28 @@ fn container_from(value: Option<&str>) -> Container {
     }
 }
 
-fn display_name(output_id: &str, preset_id: &str) -> String {
+fn display_name(output_id: &str, preset_id: &str, vi: bool) -> String {
     let platform = preset_id.split('.').next().unwrap_or(preset_id);
     if platform != "custom" {
-        return platform_label(platform).to_owned();
+        return platform_label(platform, vi).to_owned();
     }
-    match output_id {
-        "square" => "Vuông".into(),
-        "archive" => "Lưu trữ".into(),
-        "social" => "Mạng xã hội".into(),
-        "web" => "Web".into(),
-        "reels" => "Reels".into(),
-        "feed" => "Bảng tin".into(),
-        "lesson" => "Bài giảng".into(),
-        "small" => "Bản nhỏ".into(),
-        "main" => "Video".into(),
-        other => {
+    match (output_id, vi) {
+        ("square", true) => "Vuông".into(),
+        ("square", false) => "Square".into(),
+        ("archive", true) => "Lưu trữ".into(),
+        ("archive", false) => "Archive".into(),
+        ("social", true) => "Mạng xã hội".into(),
+        ("social", false) => "Social".into(),
+        ("web", _) => "Web".into(),
+        ("reels", _) => "Reels".into(),
+        ("feed", true) => "Bảng tin".into(),
+        ("feed", false) => "Feed".into(),
+        ("lesson", true) => "Bài giảng".into(),
+        ("lesson", false) => "Lesson".into(),
+        ("small", true) => "Bản nhỏ".into(),
+        ("small", false) => "Small".into(),
+        ("main", _) => "Video".into(),
+        (other, _) => {
             let mut chars = other.chars();
             match chars.next() {
                 Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
@@ -117,6 +123,48 @@ fn display_name(output_id: &str, preset_id: &str) -> String {
             }
         }
     }
+}
+
+pub fn template_label(name: &str, vi: bool) -> &str {
+    match name {
+        "Một lần quay · Ba tỷ lệ" => {
+            if vi {
+                "Một lần quay · Ba tỷ lệ"
+            } else {
+                "One recording · Three ratios"
+            }
+        }
+        "Bài giảng · Chữ rõ" => {
+            if vi {
+                "Bài giảng · Chữ rõ"
+            } else {
+                "Lecture · Clear text"
+            }
+        }
+        "Ba định dạng tệp" => {
+            if vi {
+                "Ba định dạng tệp"
+            } else {
+                "Three file formats"
+            }
+        }
+        "Dọc và bảng tin" => {
+            if vi {
+                "Dọc và bảng tin"
+            } else {
+                "Vertical and feed"
+            }
+        }
+        other => other,
+    }
+}
+
+pub fn localize_template(set: &ExportSet, vi: bool) -> ExportSet {
+    let mut out = set.clone();
+    for output in &mut out.outputs {
+        output.name = display_name(&output.id, &output.preset, vi);
+    }
+    out
 }
 
 struct TemplateSpec {
@@ -178,6 +226,7 @@ fn template_output(
     index: usize,
     base: &Preset,
     spec: TemplateSpec,
+    vi: bool,
 ) -> OutputDraft {
     OutputDraft {
         id: if out.id.is_empty() {
@@ -186,7 +235,7 @@ fn template_output(
             out.id.clone()
         },
         enabled: true,
-        name: display_name(&out.id, &out.preset),
+        name: display_name(&out.id, &out.preset, vi),
         preset: out.preset.clone(),
         level: base.level().to_owned(),
         fit: fit_from(&out.fit),
@@ -228,7 +277,7 @@ fn template_output(
     }
 }
 
-fn template_set(def: &TemplateDef) -> ExportSet {
+fn template_set(def: &TemplateDef, vi: bool) -> ExportSet {
     let mut set = ExportSet {
         template: def.name.clone(),
         mode: if def.mode == "deferred" {
@@ -241,7 +290,8 @@ fn template_set(def: &TemplateDef) -> ExportSet {
     for (index, out) in def.outputs.iter().enumerate() {
         let base = template_base(out);
         let spec = template_spec(out, &base);
-        set.outputs.push(template_output(out, index, &base, spec));
+        set.outputs
+            .push(template_output(out, index, &base, spec, vi));
     }
     set
 }
@@ -253,9 +303,16 @@ pub fn builtin_templates() -> &'static [ExportSet] {
             .expect("embedded templates.json is valid")
             .templates
             .iter()
-            .map(template_set)
+            .map(|def| template_set(def, true))
             .collect()
     })
+}
+
+pub fn builtin_templates_localized(vi: bool) -> Vec<ExportSet> {
+    builtin_templates()
+        .iter()
+        .map(|set| localize_template(set, vi))
+        .collect()
 }
 
 #[allow(dead_code)]

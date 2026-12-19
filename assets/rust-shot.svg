@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+  <title>Rust Shot</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#F44318"/>
+  <path d="M28 14H18Q14 14 14 18V28M36 50H46Q50 50 50 46V36"
+        fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="7" fill="white"/>
+</svg>

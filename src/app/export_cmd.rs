@@ -31,6 +31,7 @@ impl App {
                 probe: self.bar.prefs.export.probe.clone(),
                 source_mode: self.bar.prefs.sources,
                 merge_layout: self.bar.prefs.merge_layout,
+                vi: self.bar.prefs.lang == crate::i18n::Language::Vi,
             },
         )
     }
@@ -163,7 +164,11 @@ impl App {
     }
     pub(super) fn import_export(&mut self) {
         let bus = self.shell.bus.clone();
-        let vi = self.bar.prefs.lang == crate::i18n::Language::Vi;
+        let invalid = self
+            .bar
+            .prefs
+            .tr("Không phải bộ xuất hợp lệ", "Not a valid export set")
+            .to_owned();
         std::thread::spawn(move || {
             let Some(path) = rfd::FileDialog::new()
                 .add_filter("JSON", &["json"])
@@ -173,7 +178,7 @@ impl App {
             };
             let result = std::fs::read(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|bytes| parse_export(&bytes, vi));
+                .and_then(|bytes| parse_export(&bytes, &invalid));
             bus.send(Action::ExportImported(result));
         });
     }
@@ -259,7 +264,7 @@ impl App {
     }
 }
 
-fn parse_export(bytes: &[u8], vi: bool) -> Result<ExportPayload, String> {
+fn parse_export(bytes: &[u8], invalid: &str) -> Result<ExportPayload, String> {
     let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     if value.get("templates").is_some() {
         if let Ok(cfg) = serde_json::from_value::<export::ExportConfig>(value.clone()) {
@@ -275,10 +280,5 @@ fn parse_export(bytes: &[u8], vi: bool) -> Result<ExportPayload, String> {
         let set: ExportSet = serde_json::from_value(value).map_err(|e| e.to_string())?;
         return Ok(ExportPayload::Set(set));
     }
-    Err(if vi {
-        "Không phải bộ xuất hợp lệ"
-    } else {
-        "Not a valid export set"
-    }
-    .into())
+    Err(invalid.to_owned())
 }

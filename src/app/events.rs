@@ -96,6 +96,7 @@ impl App {
             Action::Video(id, r) => self.video_done(id, r),
             Action::Directory(i, p) => self.bar.prefs.directories[i] = p,
             Action::Error(e) => self.error(e),
+            Action::UpdateChecked(result) => self.finish_update_check(result),
             Action::Session(id, out) => self.session_done(id, out),
             Action::ExportChecked(report, cache) => {
                 self.bar.export.checking = false;
@@ -111,36 +112,7 @@ impl App {
                         .collect(),
                 );
             }
-            Action::ExportImported(result) => match result {
-                Ok(ExportPayload::Set(set)) => {
-                    self.bar.prefs.export.draft = set;
-                    self.bar.export.import_error = None;
-                    self.bar.export.view = ExportView::Basic;
-                    self.refresh_export_issues();
-                }
-                Ok(ExportPayload::Templates(list)) => {
-                    for t in list {
-                        if let Some(existing) = self
-                            .bar
-                            .prefs
-                            .export
-                            .templates
-                            .iter_mut()
-                            .find(|e| e.name == t.name)
-                        {
-                            *existing = t;
-                        } else {
-                            self.bar.prefs.export.templates.push(t);
-                        }
-                    }
-                    self.bar.export.import_error = None;
-                    self.bar.export.view = ExportView::Library;
-                }
-                Err(e) => {
-                    self.bar.export.import_error = Some(e);
-                    self.bar.export.view = ExportView::Library;
-                }
-            },
+            Action::ExportImported(result) => self.apply_export_import(result),
             Action::Retried(session, outputs) => {
                 let saved = outputs
                     .iter()
@@ -252,6 +224,47 @@ impl App {
 }
 
 impl App {
+    fn finish_update_check(
+        &mut self,
+        result: Result<crate::core::update::CheckResult, crate::core::update::UpdateError>,
+    ) {
+        self.bar.update.finish(result, Instant::now());
+        crate::logging::event("UPDATE", self.bar.update.status.code());
+    }
+
+    fn apply_export_import(&mut self, result: Result<ExportPayload, String>) {
+        match result {
+            Ok(ExportPayload::Set(set)) => {
+                self.bar.prefs.export.draft = set;
+                self.bar.export.import_error = None;
+                self.bar.export.view = ExportView::Basic;
+                self.refresh_export_issues();
+            }
+            Ok(ExportPayload::Templates(list)) => {
+                for t in list {
+                    if let Some(existing) = self
+                        .bar
+                        .prefs
+                        .export
+                        .templates
+                        .iter_mut()
+                        .find(|e| e.name == t.name)
+                    {
+                        *existing = t;
+                    } else {
+                        self.bar.prefs.export.templates.push(t);
+                    }
+                }
+                self.bar.export.import_error = None;
+                self.bar.export.view = ExportView::Library;
+            }
+            Err(e) => {
+                self.bar.export.import_error = Some(e);
+                self.bar.export.view = ExportView::Library;
+            }
+        }
+    }
+
     fn nav_shortcut(&mut self, a: Action) {
         match a {
             Action::ToggleShow => {

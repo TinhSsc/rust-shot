@@ -151,6 +151,39 @@ fn startup_opens_the_saved_mode_ready_to_pick_an_area() {
 }
 
 #[test]
+fn hiding_clears_active_selection_but_keeps_recent_area() {
+    let area = Region::between((10, 10), (310, 210)).unwrap();
+    let mut s = State::default();
+    s.prefs.remember_area = true;
+    s.selection = Some(area);
+    s.source = Some(area);
+    s.photo_draft = Some(area);
+    s.clear_selection(false);
+    assert!(s.selection.is_none());
+    assert!(s.source.is_none());
+    assert!(s.photo_draft.is_none());
+    assert_eq!(s.prefs.area, Some(area));
+}
+
+#[test]
+fn recent_area_is_not_restored_as_active_selection_or_source() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let area = Region::between((10, 10), (310, 210)).unwrap();
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.remember_area = true;
+    s.prefs.area = Some(area);
+    assert!(s.selection.is_none());
+    assert_eq!(s.bar_source(), None);
+    s.panel(Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let row = text_rect(&out, "Vùng gần nhất").center();
+    let cmd = click_at(&ctx, &mut s, row);
+    assert!(matches!(cmd, Some(Command::Select(r)) if r == area));
+}
+
+#[test]
 fn reactivation_opens_overlay_without_restoring_a_border_or_changing_mode() {
     for mode in [Mode::Photo, Mode::Video] {
         let area = Region::between((4, 6), (200, 300));

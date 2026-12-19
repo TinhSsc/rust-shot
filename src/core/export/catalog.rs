@@ -43,7 +43,7 @@ pub fn preset(id: &str) -> Option<&'static Preset> {
     presets().iter().find(|p| p.id == id)
 }
 
-pub fn platform_label(platform: &str) -> &'static str {
+pub fn platform_label(platform: &str, vi: bool) -> &'static str {
     match platform {
         "youtube" => "YouTube",
         "tiktok" => "TikTok",
@@ -53,7 +53,13 @@ pub fn platform_label(platform: &str) -> &'static str {
         "x" => "X",
         "vimeo" => "Vimeo",
         "twitch" => "Twitch",
-        _ => "Tuỳ chỉnh",
+        _ => {
+            if vi {
+                "Tuỳ chỉnh"
+            } else {
+                "Custom"
+            }
+        }
     }
 }
 
@@ -107,9 +113,9 @@ fn gcd(a: u32, b: u32) -> u32 {
     }
 }
 
-pub fn draft_from_preset(id: &str, keep_id: &str, suffix: &str) -> Option<OutputDraft> {
+pub fn draft_from_preset(id: &str, keep_id: &str, suffix: &str, vi: bool) -> Option<OutputDraft> {
     let p = preset(id)?;
-    let platform = platform_label(p.platform());
+    let platform = platform_label(p.platform(), vi);
     Some(OutputDraft {
         id: keep_id.into(),
         name: platform.into(),

@@ -10,6 +10,8 @@ impl App {
             .notices
             .retain(|n| !n.kind.is_success() && n.kind != NoticeKind::Decision);
         self.bar.selecting = false;
+        let keep_source = self.jobs.video.is_some() || self.bar.failed_video.is_some();
+        self.bar.clear_selection(keep_source);
         self.hidden = true;
         self.anchor = None;
         self.tips.dismiss();

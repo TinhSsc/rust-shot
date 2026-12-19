@@ -2,15 +2,17 @@ use super::*;
 
 pub(crate) fn external_message(vi: bool, all: bool) -> &'static str {
     if all {
-        if vi {
-            "Khôi phục toàn bộ chưa xong: tổ hợp mặc định này đang bị Windows hoặc ứng dụng khác giữ. Đi tới phím tắt để tắt hoặc đổi, hoặc chọn phím khác."
-        } else {
-            "Restore all is incomplete: this default is held by Windows or another app. Go to the shortcut to turn it off or change it, or pick another key."
-        }
-    } else if vi {
-        "Tổ hợp có thể đang được Windows hoặc ứng dụng khác sử dụng."
+        tr(
+            vi,
+            "Khôi phục toàn bộ chưa xong: tổ hợp mặc định này đang bị Windows hoặc ứng dụng khác giữ. Đi tới phím tắt để tắt hoặc đổi, hoặc chọn phím khác.",
+            "Restore all is incomplete: this default is held by Windows or another app. Go to the shortcut to turn it off or change it, or pick another key.",
+        )
     } else {
-        "Windows or another application may already use this combination."
+        tr(
+            vi,
+            "Tổ hợp có thể đang được Windows hoặc ứng dụng khác sử dụng.",
+            "Windows or another application may already use this combination.",
+        )
     }
 }
 

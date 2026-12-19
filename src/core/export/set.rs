@@ -43,6 +43,14 @@ pub struct UserTemplate {
     pub set: ExportSet,
 }
 
+fn duplicate_suffix(vi: bool) -> &'static str {
+    if vi {
+        "bản sao"
+    } else {
+        "copy"
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProbeCache {
@@ -149,8 +157,11 @@ impl ExportConfig {
         true
     }
     pub fn duplicate_template(&mut self, name: &str) -> Option<String> {
+        self.duplicate_template_lang(name, true)
+    }
+    pub fn duplicate_template_lang(&mut self, name: &str, vi: bool) -> Option<String> {
         let t = self.templates.iter().find(|t| t.name == name)?.clone();
-        let mut candidate = format!("{name} (copy)");
+        let mut candidate = format!("{name} ({})", duplicate_suffix(vi));
         let mut n = 2;
         while self.template_exists(&candidate) {
             candidate = format!("{name} ({n})");
@@ -171,6 +182,9 @@ impl ExportConfig {
         }
     }
     pub fn apply_default_template(&mut self) {
+        self.apply_default_template_lang(true);
+    }
+    pub fn apply_default_template_lang(&mut self, vi: bool) {
         if self.applied.is_some() || self.default_template.is_empty() {
             return;
         }
@@ -180,7 +194,7 @@ impl ExportConfig {
             return;
         }
         if let Some(set) = crate::core::export::catalog::template_by_name(&name) {
-            self.draft = set;
+            self.draft = crate::core::export::catalog::localize_template(&set, vi);
         }
     }
     pub fn invalidate_probe(&mut self) {

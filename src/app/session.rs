@@ -119,6 +119,7 @@ impl App {
             probe: p.export.probe.clone(),
             source_mode: p.sources,
             merge_layout: p.merge_layout,
+            vi: p.lang == crate::i18n::Language::Vi,
         };
         match resolve::resolve(set, &input) {
             Ok(pl) => {

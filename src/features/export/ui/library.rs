@@ -70,14 +70,14 @@ fn library_header(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
 }
 
 fn library_builtin(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, cmd: &mut Option<Action>) {
-    let sets = catalog::builtin_templates();
+    let sets = catalog::builtin_templates_localized(vi(a));
     let mut chosen: Option<usize> = None;
     let (tex, src) = source_texture(ui, a);
     ScrollArea::vertical()
         .id_salt("export-library")
         .max_height((ui.available_height() - 82.).max(90.))
         .show(ui, |ui| {
-            library_sets(ui, a, p, sets, &tex, src, &mut chosen);
+            library_sets(ui, a, p, &sets, &tex, src, &mut chosen);
             if let Some(i) = chosen {
                 a.export.confirm_template = Some(sets[i].template.clone());
             }
@@ -94,17 +94,19 @@ fn library_sets(
     src: (u32, u32),
     chosen: &mut Option<usize>,
 ) {
+    let vi = vi(a);
     for (i, set) in sets.iter().enumerate() {
         let sel = a.export.confirm_template.as_deref() == Some(set.template.as_str());
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 42.), Sense::click());
         if sel || resp.hovered() {
             ui.painter().rect_filled(r, 6, p.tab_active);
         }
+        let label = catalog::template_label(&set.template, vi);
         let title = Rect::from_min_max(r.min, pos2(r.right() - 126., r.bottom()));
         ui.painter().with_clip_rect(title).text(
             title.left_center() + vec2(5., 0.),
             Align2::LEFT_CENTER,
-            &set.template,
+            label,
             theme::strong(13.),
             if sel { p.blue } else { p.text },
         );
@@ -130,7 +132,7 @@ fn library_sets(
                 false,
             );
         }
-        if resp.on_hover_text(&set.template).clicked() {
+        if resp.on_hover_text(label).clicked() {
             *chosen = Some(i);
         }
     }
@@ -172,14 +174,17 @@ fn library_personal(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, cmd: &mut Opti
 }
 
 pub(crate) fn apply_template(a: &mut Ctx, name: &str) {
-    let set = catalog::template_by_name(name).or_else(|| {
-        a.prefs
-            .export
-            .templates
-            .iter()
-            .find(|t| t.name == name)
-            .map(|t| t.set.clone())
-    });
+    let is_vi = vi(a);
+    let set = catalog::template_by_name(name)
+        .map(|set| catalog::localize_template(&set, is_vi))
+        .or_else(|| {
+            a.prefs
+                .export
+                .templates
+                .iter()
+                .find(|t| t.name == name)
+                .map(|t| t.set.clone())
+        });
     if let Some(set) = set {
         a.prefs.export.draft = set;
         a.prefs.export.draft.template = name.to_owned();
@@ -189,7 +194,8 @@ pub(crate) fn apply_template(a: &mut Ctx, name: &str) {
     }
 }
 
-pub(crate) fn platform_names() -> [(&'static str, &'static str); 9] {
+pub(crate) fn platform_names(vi: bool) -> [(&'static str, &'static str); 9] {
+    let custom = if vi { "Tuỳ chỉnh" } else { "Custom" };
     [
         ("youtube", "YouTube"),
         ("tiktok", "TikTok"),
@@ -199,6 +205,6 @@ pub(crate) fn platform_names() -> [(&'static str, &'static str); 9] {
         ("x", "X"),
         ("vimeo", "Vimeo"),
         ("twitch", "Twitch"),
-        ("custom", "Tuỳ chỉnh"),
+        ("custom", custom),
     ]
 }

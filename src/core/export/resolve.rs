@@ -230,6 +230,14 @@ fn build_plan(
         sources: group,
     }
 }
+fn merged_name(name: &str, vi: bool) -> String {
+    if vi {
+        format!("{name} (gộp)")
+    } else {
+        format!("{name} (merged)")
+    }
+}
+
 fn build_specs(
     set: &ExportSet,
     sources: &[Region],
@@ -263,7 +271,7 @@ fn build_specs(
             for (index, draft) in enabled.iter().enumerate() {
                 let mut d = (*draft).clone();
                 d.id = format!("{}-merged", draft.id);
-                d.name = format!("{} (gộp)", draft.name);
+                d.name = merged_name(&draft.name, input.vi);
                 let suffix = format!("{}-merged", draft.sample_suffix(index));
                 specs.push((d, Some(sources.to_vec()), suffix));
             }

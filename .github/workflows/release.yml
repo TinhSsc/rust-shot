@@ -10,12 +10,16 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-publish
   cancel-in-progress: false
+
+env:
+  WINDOWS_SDK_VERSION: "10.0.26100.0"
+  PAGES_BRANCH: "master"
 
 jobs:
   build:
-    name: Build & publish beta (Windows)
+    name: Build MSIX & publish (Windows)
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -41,52 +45,83 @@ jobs:
           $sha = "${{ github.sha }}".Substring(0, 7)
           if ("${{ github.ref_type }}" -eq "tag") {
             $tag = "${{ github.ref_name }}"
-            $id = $tag
+            $channel = "tag"
+            $id = "tag-$tag-$sha"
             $name = "rust-shot $tag (Beta)"
-            $asset = "rust-shot-$tag-win64"
+            $releaseTag = $tag
           } else {
             $tag = "beta"
+            $channel = "beta"
             $id = "beta-${{ github.run_number }}-$sha"
             $name = "rust-shot v$version-beta (latest master)"
-            $asset = "rust-shot-v$version-beta-win64"
+            $releaseTag = "beta"
           }
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "build_id=$id" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "release_name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "asset=$asset" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $ErrorActionPreference = 'Stop'
+          $pkgVersion = & ./packaging/next-version.ps1 -Channel $channel -CargoVersion $version -Tag $tag -Root .
+          $pkgVersion = [string]($pkgVersion | Select-Object -Last 1)
+          $pkgVersion = $pkgVersion.Trim()
+          if (-not $pkgVersion) { throw "Empty package version" }
+          $channels = Get-Content packaging/channels.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $def = $channels.PSObject.Properties[$channel].Value
+          $pairs = @(
+            @("version", $version),
+            @("channel", $channel),
+            @("tag", $tag),
+            @("release_tag", $releaseTag),
+            @("package_version", $pkgVersion),
+            @("build_id", $id),
+            @("release_name", $name),
+            @("publisher", [string]$def.publisher),
+            @("feed_url", [string]$def.feed_url),
+            @("feed_file", [string]$def.feed_file)
+          )
+          foreach ($pair in $pairs) { "$($pair[0])=$($pair[1])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8 }
+
+      - name: Guard duplicate release asset
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+          $url = "https://api.github.com/repos/${{ github.repository }}/releases/tags/${{ steps.meta.outputs.release_tag }}"
+          $asset = "rust-shot-${{ steps.meta.outputs.package_version }}-${{ steps.meta.outputs.channel }}-x64.msix"
+          try {
+            $release = Invoke-RestMethod -Uri $url -Headers $headers -Method Get
+            $same = @($release.assets | Where-Object { $_.name -eq $asset })
+            if ($same.Count -gt 0) { throw "Release already has asset $asset" }
+            if ("${{ steps.meta.outputs.channel }}" -eq "tag") {
+              $msix = @($release.assets | Where-Object { $_.name -like '*.msix' })
+              if ($msix.Count -gt 0) { throw "Tagged release already has a published MSIX: ${{ steps.meta.outputs.release_tag }}" }
+            }
+          } catch {
+            if ($_.Exception.Message -match 'already has') { throw }
+            if (-not $_.Exception.Response) { throw }
+            $status = [int]$_.Exception.Response.StatusCode
+            if ($status -ne 404) { throw }
+          }
 
       - name: Build release
         env:
           RUST_SHOT_BUILD_ID: ${{ steps.meta.outputs.build_id }}
         run: cargo build --locked --release
 
-      - name: Package portable zip
+      - name: Build and sign MSIX
+        id: msix
         shell: pwsh
         env:
-          ASSET_NAME: ${{ steps.meta.outputs.asset }}
+          MSIX_CERT_PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
+          MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
         run: |
-          $dist = "target/ci-dist"
-          New-Item -ItemType Directory -Force -Path $dist | Out-Null
-          $exe = "target/build-cache/release/rust-shot.exe"
-          if (!(Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
-          Copy-Item -LiteralPath $exe -Destination "$dist/rust-shot.exe" -Force
-          Copy-Item -LiteralPath README.md,LICENSE -Destination $dist -Force
-          $zipName = "$env:ASSET_NAME.zip"
-          $zip = Join-Path $dist $zipName
-          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-          Compress-Archive -Path "$dist/rust-shot.exe","$dist/README.md","$dist/LICENSE" -DestinationPath $zip
-          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $zipName" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
-          Write-Output "SHA256=$hash"
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/build-msix.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -Exe "target/build-cache/release/rust-shot.exe" -OutDir "target/ci-dist" -SdkVersion "$env:WINDOWS_SDK_VERSION"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.meta.outputs.asset }}
+          name: rust-shot-${{ steps.meta.outputs.package_version }}-${{ steps.meta.outputs.channel }}-x64
           path: |
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
           if-no-files-found: error
 
       - name: Publish rolling beta release
@@ -95,20 +130,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
+          tag_name: ${{ steps.meta.outputs.release_tag }}
           name: ${{ steps.meta.outputs.release_name }}
           prerelease: true
           body: |
-            Automated beta build from `master` commit `${{ github.sha }}`.
+            Automated beta MSIX build from master commit ${{ github.sha }}.
 
-            Version: `v${{ steps.meta.outputs.version }}` (beta)
-            Build: `${{ steps.meta.outputs.build_id }}`
+            Version: ${{ steps.meta.outputs.package_version }} (beta)
+            Build: ${{ steps.meta.outputs.build_id }}
 
-            Download `${{ steps.meta.outputs.asset }}.zip`, extract and run `rust-shot.exe`.
+            Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
             This project is still beta; expect breaking changes.
           files: |
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
 
       - name: Publish tagged beta release
         if: github.ref_type == 'tag'
@@ -116,10 +151,36 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
+          tag_name: ${{ steps.meta.outputs.release_tag }}
           name: ${{ steps.meta.outputs.release_name }}
           prerelease: true
           generate_release_notes: true
+          body: |
+            Tagged beta MSIX build ${{ steps.meta.outputs.tag }}.
+
+            Version: ${{ steps.meta.outputs.package_version }} (tag)
+            Build: ${{ steps.meta.outputs.build_id }}
+
+            Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
           files: |
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip
-            target/ci-dist/${{ steps.meta.outputs.asset }}.zip.sha256
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}
+            target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
+
+      - name: Verify published MSIX anonymously
+        shell: pwsh
+        env:
+          MSIX_CERT_PFX_BASE64: ${{ secrets.MSIX_CERT_PFX_BASE64 }}
+          MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.release_tag }}/${{ steps.msix.outputs.msix_name }}"
+          & ./packaging/verify-download.ps1 -Url $url -Sha256 "${{ steps.msix.outputs.sha256 }}" -Publisher "${{ steps.meta.outputs.publisher }}" -ExpectedThumbprint "${{ steps.msix.outputs.thumbprint }}" -SdkVersion "$env:WINDOWS_SDK_VERSION"
+
+      - name: Publish appinstaller feed on GitHub Pages
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msixUrl = "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.release_tag }}/${{ steps.msix.outputs.msix_name }}"
+          & ./packaging/publish-feed.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -MsixUrl $msixUrl -Branch "$env:PAGES_BRANCH" -Root .

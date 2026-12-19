@@ -16,6 +16,8 @@ pub static TEXT: Text = Text {
     open: "Mở thanh chụp",
     stop: "Dừng và lưu",
     active: "Đang quay · Nhấp để mở",
+    lang_vi: "Tiếng Việt",
+    lang_en: "English",
 
     screen: "Toàn màn hình",
     scope_region: "Chọn vùng",

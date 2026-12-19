@@ -187,3 +187,77 @@ fn export_editor_controls_stay_visible_and_edits_survive_switches() {
     assert!(s.export.editor.is_none());
     assert_eq!(s.prefs.export.draft.outputs[1].comp().zoom, 1.73);
 }
+
+#[test]
+fn i18n_export_editor_ratio_labels_follow_language() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = crate::i18n::Language::En;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.prefs.export.draft.outputs[0].follow_source = true;
+    s.prefs.export.draft.outputs[0].ratio = "source".into();
+    crate::features::export::adapter::open_editor(&mut s, 0);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Source"), "{all:?}");
+    assert!(!all.iter().any(|t| t.contains("Theo nguồn")), "{all:?}");
+}
+
+#[test]
+fn i18n_export_pick_custom_platform_follows_language() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = crate::i18n::Language::En;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.export.view = crate::ui::toolbar::ExportView::Pick;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Custom"), "{all:?}");
+    assert!(!all.iter().any(|t| t.contains("Tuỳ chỉnh")), "{all:?}");
+}
+
+#[test]
+fn i18n_export_builtin_template_labels_follow_language() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = crate::i18n::Language::En;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.export.view = crate::ui::toolbar::ExportView::Library;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t.contains("One recording")), "{all:?}");
+    assert!(!all.iter().any(|t| t.contains("Một lần quay")), "{all:?}");
+}
+
+#[test]
+fn i18n_export_applied_template_output_names_follow_language() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::En;
+    let source_fps = s.source_fps();
+    let bar_source = s.bar_source();
+    let mut a = crate::features::export::ui::Ctx {
+        prefs: &mut s.prefs,
+        export: &mut s.export,
+        source_fps,
+        bar_source,
+    };
+    crate::features::export::ui::apply_template(&mut a, "Một lần quay · Ba tỷ lệ");
+    assert_eq!(s.prefs.export.draft.outputs[2].name, "Square");
+}

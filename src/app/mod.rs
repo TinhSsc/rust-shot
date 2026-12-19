@@ -54,4 +54,5 @@ pub struct App {
     temp_open: bool,
     launch: Option<Mode>,
     pending_save: Option<Preferences>,
+    focused: Option<bool>,
 }

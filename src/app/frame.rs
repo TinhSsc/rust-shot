@@ -27,6 +27,7 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        self.tick_update(ctx);
         self.take_launch();
         if self.hidden && !self.temp_open && self.jobs.pending.is_none() {
             self.bar
@@ -34,6 +35,7 @@ impl eframe::App for App {
             self.shell.bus.hide();
             return;
         }
+        self.tick_focus(ctx);
         if let Some((_, _, until, _)) = self.jobs.pending.as_ref() {
             let left = until.saturating_duration_since(Instant::now());
             self.bar.countdown = Some(left.as_millis().div_ceil(1000) as u64);
@@ -197,7 +199,79 @@ impl eframe::App for App {
     }
 }
 
+fn focus_lost(previous: Option<bool>, current: Option<bool>) -> bool {
+    previous == Some(true) && current == Some(false)
+}
+
 impl App {
+    fn tick_focus(&mut self, ctx: &egui::Context) {
+        let focused = ctx.input(|i| i.viewport().focused);
+        if focus_lost(self.focused, focused)
+            && self.jobs.video.is_none()
+            && self.jobs.pending.is_none()
+            && self.bar.failed_video.is_none()
+            && self.jobs.photos.is_empty()
+        {
+            self.bar.clear_selection(false);
+            self.anchor = None;
+        }
+        self.focused = focused;
+    }
+
+    fn update_busy(&self) -> bool {
+        self.jobs.video.is_some()
+            || !self.jobs.photos.is_empty()
+            || self.jobs.pending.is_some()
+            || self.jobs.file_ops > 0
+            || self.bar.export.checking
+            || self.bar.export.previewing
+    }
+
+    pub(super) fn install_update(&mut self) {
+        if !self.bar.update.queue_install(self.update_busy()) {
+            return;
+        }
+        self.open_update_feed();
+    }
+
+    fn open_update_feed(&mut self) {
+        let url = self.bar.update.feed_url();
+        let ok = crate::platform::open::uri(url);
+        self.bar.update.note_install_failed(!ok);
+    }
+
+    fn tick_update(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        let busy = self.update_busy();
+        if self.bar.update.take_pending_install(busy) {
+            self.open_update_feed();
+        }
+        if self.bar.update.pending_install {
+            ctx.request_repaint_after(Duration::from_secs(5));
+        }
+        if !self.bar.update.due(now) {
+            if let Some(due) = self.bar.update.next_due {
+                ctx.request_repaint_after(due.saturating_duration_since(now));
+            }
+            return;
+        }
+        if busy {
+            ctx.request_repaint_after(Duration::from_secs(5));
+            return;
+        }
+        let (Some(pkg), Some(channel)) =
+            (self.bar.update.installed.clone(), self.bar.update.channel)
+        else {
+            return;
+        };
+        self.bar.update.begin_check();
+        let bus = self.shell.bus.clone();
+        std::thread::spawn(move || {
+            let result = crate::features::update::check(&pkg, channel);
+            bus.send(shell::Action::UpdateChecked(result));
+        });
+    }
+
     fn take_launch(&mut self) {
         if let Some(mode) = self.launch.take() {
             if let Some(r) = self.bar.prefs.area.filter(|r| {
@@ -207,5 +281,17 @@ impl App {
                 self.request(r);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn focus_loss_only_on_focused_to_unfocused_transition() {
+        assert!(focus_lost(Some(true), Some(false)));
+        assert!(!focus_lost(None, Some(false)));
+        assert!(!focus_lost(Some(true), Some(true)));
+        assert!(!focus_lost(Some(false), Some(true)));
     }
 }

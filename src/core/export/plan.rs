@@ -177,6 +177,7 @@ pub struct PlanInput {
     pub probe: ProbeCache,
     pub source_mode: crate::core::source::SourceMode,
     pub merge_layout: crate::core::source::MergeLayout,
+    pub vi: bool,
 }
 
 impl PlanInput {

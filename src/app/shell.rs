@@ -48,6 +48,7 @@ pub enum Action {
     ExportSource(Result<(std::sync::Arc<image::RgbaImage>, String), String>),
     ExportBackground(usize, PathBuf),
     Retried(String, Vec<crate::features::recording::OutputResult>),
+    UpdateChecked(Result<crate::core::update::CheckResult, crate::core::update::UpdateError>),
     Error(String),
 }
 #[derive(Clone)]
@@ -62,7 +63,7 @@ impl Bus {
             action,
             Action::Show | Action::Open(_) | Action::Settings | Action::Quit
         );
-        let show = !matches!(action, Action::Upgrade);
+        let show = !matches!(action, Action::Upgrade | Action::UpdateChecked(_));
         if self.tx.send(action).is_ok() {
             unsafe {
                 if show {

@@ -238,6 +238,7 @@ fn load_file(dir: &std::path::Path, name: &str) -> io::Result<(Preferences, Opti
 
 impl Preferences {
     pub fn load() -> Self {
+        migrate::migrate_portable_config();
         let mut p = Self::default();
         let Ok(dir) = config() else {
             return p;

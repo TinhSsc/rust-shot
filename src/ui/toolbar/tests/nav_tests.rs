@@ -23,6 +23,24 @@ fn tabs_preserve_region_and_panel() {
 }
 
 #[test]
+fn settings_button_keeps_behavior_when_update_arrow_is_visible() {
+    use crate::core::update::{UpdateStatus, UpdateUi, Version4};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.update = UpdateUi {
+        status: UpdateStatus::Available(Version4::parse("0.3.0.5").unwrap()),
+        ..Default::default()
+    };
+    let (_, cmd) = frame(&ctx, &mut s, vec![]);
+    assert!(cmd.is_none());
+    let cmd = click(&ctx, &mut s, 348.);
+    assert!(cmd.is_none());
+    assert_eq!(s.panel, Panel::Settings);
+}
+
+#[test]
 fn folded_idle_camera_video_chevron() {
     let ctx = Context::default();
     setup(&ctx);

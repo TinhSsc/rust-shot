@@ -16,6 +16,8 @@ pub static TEXT: Text = Text {
     open: "Open capture bar",
     stop: "Stop and save",
     active: "Recording · Click to open",
+    lang_vi: "Tiếng Việt",
+    lang_en: "English",
 
     screen: "Full screen",
     scope_region: "Select area",

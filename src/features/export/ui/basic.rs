@@ -47,11 +47,11 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let (card, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.), Sense::click());
     ui.painter().rect_filled(card, 10, p.well);
     Icon::Grid.paint(ui, pos2(card.left() + 20., card.center().y), p.blue, 18.);
-    let name = a.prefs.export.draft.template.clone();
-    let name = if name.trim().is_empty() {
+    let stored = a.prefs.export.draft.template.clone();
+    let name = if stored.trim().is_empty() {
         tr(a, "Bộ tuỳ chỉnh", "Custom set").to_owned()
     } else {
-        name
+        catalog::template_label(&stored, vi(a)).to_owned()
     };
     ui.painter().text(
         pos2(card.left() + 40., card.center().y - 8.),

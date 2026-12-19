@@ -152,6 +152,32 @@ fn export_template_management_renames_duplicates_and_applies_default() {
 }
 
 #[test]
+fn i18n_duplicate_template_suffix_follows_language() {
+    let mut c = ExportConfig::default();
+    c.save_template("Mine");
+    assert_eq!(
+        c.duplicate_template_lang("Mine", false).unwrap(),
+        "Mine (copy)"
+    );
+    assert_eq!(
+        c.duplicate_template_lang("Mine", true).unwrap(),
+        "Mine (bản sao)"
+    );
+    let mut d = ExportConfig::default();
+    d.save_template("Mine");
+    assert_eq!(d.duplicate_template("Mine").unwrap(), "Mine (bản sao)");
+}
+
+#[test]
+fn i18n_default_template_applies_localized_output_names() {
+    let mut c = ExportConfig::default();
+    c.default_template = "Một lần quay · Ba tỷ lệ".into();
+    c.apply_default_template_lang(false);
+    assert_eq!(c.draft.outputs[2].name, "Square");
+    assert_eq!(c.draft.template, "Một lần quay · Ba tỷ lệ");
+}
+
+#[test]
 fn quick_quality_uses_verified_table_and_reports_missing_combinations() {
     assert!(Quality::High
         .verified_kbps(1920, 1080, 30, Codec::H264, "libx264")

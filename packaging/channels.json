@@ -1,0 +1,24 @@
+{
+  "beta": {
+    "package_name": "TinhSsc.RustShot.Beta",
+    "display_name": "Rust Shot Beta",
+    "publisher": "CN=TinhSsc",
+    "publisher_display_name": "TinhSsc",
+    "architecture": "x64",
+    "feed_url": "https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller",
+    "feed_file": "docs/RustShot-beta.appinstaller",
+    "startup_task": "RustShotStartup",
+    "release_tag": "beta"
+  },
+  "tag": {
+    "package_name": "TinhSsc.RustShot",
+    "display_name": "Rust Shot",
+    "publisher": "CN=TinhSsc",
+    "publisher_display_name": "TinhSsc",
+    "architecture": "x64",
+    "feed_url": "https://tinhssc.github.io/rust-shot/RustShot.appinstaller",
+    "feed_file": "docs/RustShot.appinstaller",
+    "startup_task": "RustShotStartup",
+    "release_tag": null
+  }
+}

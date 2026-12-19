@@ -18,7 +18,7 @@ fn paint(bitmap: &mut Bitmap, tick: u32) {
 }
 
 fn make_plan(dir: &std::path::Path, suffix: &str, mode: RunMode) -> ResolvedPlan {
-    let mut a = catalog::draft_from_preset("youtube.low", "a", "one").unwrap();
+    let mut a = catalog::draft_from_preset("youtube.low", "a", "one", true).unwrap();
     a.follow_source = true;
     a.fps = 30;
     a.fps_source = false;
@@ -57,6 +57,7 @@ fn make_plan(dir: &std::path::Path, suffix: &str, mode: RunMode) -> ResolvedPlan
             probe: ProbeCache::default(),
             source_mode: crate::core::source::SourceMode::Auto,
             merge_layout: crate::core::source::MergeLayout::Grid,
+            vi: true,
         },
     )
     .unwrap()

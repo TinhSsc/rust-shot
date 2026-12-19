@@ -24,9 +24,23 @@ pub(crate) fn ratio_size(key: &str) -> (u32, u32) {
     }
 }
 
-pub(crate) fn ratio_text(draft: &OutputDraft) -> String {
+pub(crate) fn ratio_key(draft: &OutputDraft) -> String {
     if draft.follow_source {
-        "Theo nguồn".into()
+        "source".into()
+    } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
+        draft.ratio.clone()
+    } else {
+        catalog::ratio_label(draft.width, draft.height)
+    }
+}
+
+pub(crate) fn ratio_text(draft: &OutputDraft, vi: bool) -> String {
+    if draft.follow_source {
+        if vi {
+            "Theo nguồn".into()
+        } else {
+            "Source".into()
+        }
     } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
         draft.ratio.clone()
     } else {

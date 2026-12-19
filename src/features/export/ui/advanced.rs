@@ -10,16 +10,14 @@ pub(crate) fn advanced(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         a.export.editing = i;
     }
     ui.spacing_mut().item_spacing.y = 3.;
+    let groups = [
+        (AdvGroup::Encode, tr(a, "Mã hóa", "Encode")),
+        (AdvGroup::Audio, tr(a, "Âm thanh", "Audio")),
+        (AdvGroup::File, tr(a, "Tệp lưu", "File")),
+    ];
     ui.horizontal_wrapped(|ui| {
-        for (group, label_vi, label_en) in [
-            (AdvGroup::Encode, "Mã hóa", "Encode"),
-            (AdvGroup::Audio, "Âm thanh", "Audio"),
-            (AdvGroup::File, "Tệp lưu", "File"),
-        ] {
-            if ui
-                .selectable_label(a.export.adv == group, tr(a, label_vi, label_en))
-                .clicked()
-            {
+        for (group, label) in groups {
+            if ui.selectable_label(a.export.adv == group, label).clicked() {
                 a.export.adv = group;
             }
         }

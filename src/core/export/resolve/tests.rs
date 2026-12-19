@@ -17,19 +17,21 @@ fn input(dir: &Path) -> PlanInput {
         probe: ProbeCache::default(),
         source_mode: crate::core::source::SourceMode::Auto,
         merge_layout: crate::core::source::MergeLayout::Grid,
+        vi: true,
     }
 }
 
 fn set3() -> ExportSet {
     let mut a =
-        crate::core::export::catalog::draft_from_preset("youtube.high", "youtube", "youtube")
+        crate::core::export::catalog::draft_from_preset("youtube.high", "youtube", "youtube", true)
             .unwrap();
     a.set_comp(Composition {
         layout: FrameLayout::Contain,
         ..Default::default()
     });
     let mut b =
-        crate::core::export::catalog::draft_from_preset("tiktok.high", "tiktok", "tiktok").unwrap();
+        crate::core::export::catalog::draft_from_preset("tiktok.high", "tiktok", "tiktok", true)
+            .unwrap();
     b.set_comp(Composition {
         layout: FrameLayout::Contain,
         background: Background::Blur { amount: 12. },
@@ -234,6 +236,28 @@ fn multi_source_over_limit_reports_too_many_outputs() {
     assert!(err
         .iter()
         .any(|i| i.code == validate::IssueCode::TooManyOutputs));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn i18n_merged_output_name_follows_language() {
+    use crate::core::source::SourceMode;
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-i18n-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut set = set3();
+    set.outputs.truncate(1);
+    let mut inp = input(&dir);
+    inp.sources = vec![source(100, 80), source(120, 90)];
+    inp.source_mode = SourceMode::Auto;
+    inp.vi = false;
+    let plan = resolve(&set, &inp).unwrap();
+    assert_eq!(plan.outputs[0].name, "YouTube (merged)");
+    inp.vi = true;
+    let plan = resolve(&set, &inp).unwrap();
+    assert_eq!(plan.outputs[0].name, "YouTube (gộp)");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

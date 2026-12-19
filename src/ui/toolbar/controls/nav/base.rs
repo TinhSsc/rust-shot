@@ -168,6 +168,14 @@ impl Nav<'_> {
             if self.tool(x + dx, icon, tip, a.panel == panel, true) {
                 a.panel(panel);
             }
+            if panel == Panel::Settings && a.update.has_update() {
+                Icon::Download.paint(
+                    self.ui,
+                    self.at(x + dx + 9.) + vec2(0., -9.),
+                    self.p.blue,
+                    10.,
+                );
+            }
         }
     }
 }

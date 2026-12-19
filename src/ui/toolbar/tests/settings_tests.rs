@@ -175,6 +175,75 @@ fn window_list_preserves_scope_until_commit_and_handles_empty() {
 }
 
 #[test]
+fn about_shows_installed_version_update_status_and_install_link() {
+    use crate::core::update::{PackageIdentity, UpdateStatus, UpdateUi, Version4};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 6;
+    s.update = UpdateUi {
+        channel: Some(crate::core::update::ChannelKind::Beta),
+        installed: Some(PackageIdentity {
+            name: "TinhSsc.RustShot.Beta".into(),
+            version: Version4::parse("0.3.0.4").unwrap(),
+            architecture: "x64".into(),
+        }),
+        status: UpdateStatus::Available(Version4::parse("0.3.0.5").unwrap()),
+        ..Default::default()
+    };
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "v0.3.0.4"), "{all:?}");
+    assert!(
+        all.iter().any(|t| t.contains("Update available: 0.3.0.5")),
+        "{all:?}"
+    );
+    let link = text_rect(&out, "Install version 0.3.0.5 (.appinstaller)").center();
+    let cmd = click_at(&ctx, &mut s, link);
+    assert!(matches!(cmd, Some(Command::InstallUpdate)));
+}
+
+#[test]
+fn about_shows_check_error_separately_and_deferred_install_state() {
+    use crate::core::update::{UpdateError, UpdateStatus, UpdateUi};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 6;
+    s.update = UpdateUi {
+        status: UpdateStatus::Failed(UpdateError::Network),
+        pending_install: true,
+        ..Default::default()
+    };
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Could not check for updates (network)")),
+        "{all:?}"
+    );
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Updates are managed by Windows App Installer.")),
+        "{all:?}"
+    );
+    assert!(
+        all.iter()
+            .any(|t| t.contains("The update will open after recording or export finishes.")),
+        "{all:?}"
+    );
+    let link = text_rect(&out, "Open update (.appinstaller)").center();
+    let cmd = click_at(&ctx, &mut s, link);
+    assert!(matches!(cmd, Some(Command::InstallUpdate)));
+}
+
+#[test]
 fn settings_groups_and_keyboard_fields_follow_both_themes() {
     for dark in [false, true] {
         let ctx = Context::default();

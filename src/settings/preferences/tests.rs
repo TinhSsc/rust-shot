@@ -101,6 +101,32 @@ fn mode_defaults_to_photo_and_round_trips() {
 }
 
 #[test]
+fn portable_config_migrates_without_deleting_old_files() {
+    let dir = std::env::temp_dir().join(format!("rust-shot-migrate-{}", std::process::id()));
+    let legacy = dir.join("legacy");
+    let current = dir.join("current");
+    std::fs::create_dir_all(&legacy).unwrap();
+    std::fs::create_dir_all(&current).unwrap();
+    std::fs::write(legacy.join("preferences.json"), "legacy").unwrap();
+    std::fs::write(legacy.join("history.json"), "[]").unwrap();
+    std::fs::write(current.join("history.json"), "keep").unwrap();
+    super::migrate::migrate_files_from(&legacy, &current);
+    assert_eq!(
+        std::fs::read_to_string(current.join("preferences.json")).unwrap(),
+        "legacy"
+    );
+    assert_eq!(
+        std::fs::read_to_string(current.join("history.json")).unwrap(),
+        "keep"
+    );
+    assert_eq!(
+        std::fs::read_to_string(legacy.join("preferences.json")).unwrap(),
+        "legacy"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn schema_version_and_unknown_fields_roundtrip() {
     let _env = crate::core::export::env_lock();
     let dir = std::env::temp_dir().join(format!(

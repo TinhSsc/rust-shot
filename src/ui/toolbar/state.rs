@@ -26,6 +26,7 @@ pub struct State {
     pub status: Option<Snapshot>,
     pub source: Option<Region>,
     pub export: ExportUi,
+    pub update: crate::core::update::UpdateUi,
     pub saving_progress: Option<(usize, usize)>,
     pub history: Vec<PathBuf>,
     pub sessions: Vec<crate::core::session::SessionRecord>,
@@ -73,7 +74,20 @@ pub enum Phase {
 }
 impl State {
     pub fn bar_source(&self) -> Option<Region> {
-        self.selection.or(self.source).or(self.prefs.area)
+        self.selection.or(self.source)
+    }
+    pub fn clear_selection(&mut self, keep_source: bool) {
+        if self.prefs.remember_area {
+            if let Some(area) = self.selection.or(self.source) {
+                self.prefs.area = Some(area);
+            }
+        }
+        self.selection = None;
+        self.photo_draft = None;
+        self.dragging = false;
+        if !keep_source {
+            self.source = None;
+        }
     }
     pub fn export_large(&self) -> bool {
         self.panel == Panel::Settings

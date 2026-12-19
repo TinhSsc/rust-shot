@@ -174,27 +174,31 @@ pub(crate) fn editor_layout_row(
 }
 
 fn editor_ratio_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
-    let mut ratio = ratio_text(&ed.draft);
+    let selected = ratio_text(&ed.draft, vi(a));
+    let current = ratio_key(&ed.draft);
+    let source_label = tr(a, "Theo nguồn", "Source");
+    let custom_label = tr(a, "Tuỳ chỉnh", "Custom");
+    let mut picked: Option<&'static str> = None;
     ComboBox::from_id_salt("ed-ratio")
-        .selected_text(ratio.clone())
+        .selected_text(selected)
         .width(86.)
         .show_ui(ui, |ui| {
             for (key, label) in [
-                ("source", "Theo nguồn"),
+                ("source", source_label),
                 ("16:9", "16:9"),
                 ("9:16", "9:16"),
                 ("1:1", "1:1"),
                 ("4:5", "4:5"),
                 ("21:9", "21:9"),
-                ("custom", "Tuỳ chỉnh"),
+                ("custom", custom_label),
             ] {
-                if ui.selectable_label(ratio == label, label).clicked() {
-                    ratio = key.to_owned();
+                if ui.selectable_label(current == key, label).clicked() {
+                    picked = Some(key);
                 }
             }
         });
-    if ratio != ratio_text(&ed.draft) {
-        apply_ratio(ed, &ratio, a);
+    if let Some(key) = picked {
+        apply_ratio(ed, key, a);
     }
 }
 

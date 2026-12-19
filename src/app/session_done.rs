@@ -97,7 +97,8 @@ impl App {
         if !self.bar.selecting {
             self.bar.mode = Mode::Video;
             let partial = out.saved() != out.outputs.len();
-            self.bar.selection = (self.bar.prefs.remember_area || partial).then_some(v.area);
+            let keep = partial || out.interrupted;
+            self.bar.selection = keep_video_selection(v.area, keep);
         }
         if self.bar.confirm_open() {
             self.bar.panel = Panel::None;
@@ -181,7 +182,11 @@ impl App {
         outputs: &[recording::OutputResult],
         retry: Option<&str>,
     ) -> Vec<toolbar::NoticeRow> {
-        let vi = self.bar.prefs.lang == crate::i18n::Language::Vi;
+        let unknown = self
+            .bar
+            .prefs
+            .tr("lỗi không rõ", "unknown error")
+            .to_owned();
         outputs
             .iter()
             .enumerate()
@@ -204,13 +209,7 @@ impl App {
                     toolbar::NoticeRow {
                         label,
                         path: None,
-                        error: Some(o.error.clone().unwrap_or_else(|| {
-                            if vi {
-                                "lỗi không rõ".into()
-                            } else {
-                                "unknown error".into()
-                            }
-                        })),
+                        error: Some(o.error.clone().unwrap_or_else(|| unknown.clone())),
                         retry: retry.filter(|_| o.recoverable).map(str::to_owned),
                     }
                 }
@@ -241,8 +240,7 @@ impl App {
         self.bar.idle_since = None;
         if !self.bar.selecting {
             self.bar.mode = Mode::Video;
-            self.bar.selection =
-                (self.bar.prefs.remember_area || result.is_err()).then_some(v.area);
+            self.bar.selection = keep_video_selection(v.area, result.is_err());
         }
         if self.bar.confirm_open() {
             self.bar.panel = Panel::None;
@@ -285,6 +283,10 @@ impl App {
             }
         }
     }
+}
+
+fn keep_video_selection(area: Region, keep: bool) -> Option<Region> {
+    keep.then_some(area)
 }
 
 impl App {
@@ -339,5 +341,16 @@ impl App {
                 notice.error = false;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn video_success_clears_selection_even_when_remember_area_is_on() {
+        let area = Region::between((10, 10), (110, 110)).unwrap();
+        assert_eq!(keep_video_selection(area, false), None);
+        assert_eq!(keep_video_selection(area, true), Some(area));
     }
 }

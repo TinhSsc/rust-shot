@@ -13,7 +13,7 @@ use std::time::Duration;
 fn set(items: &[(&str, &str)]) -> ExportSet {
     let mut outputs = Vec::new();
     for (i, (preset, suffix)) in items.iter().enumerate() {
-        let mut draft = catalog::draft_from_preset(preset, &format!("o{i}"), suffix)
+        let mut draft = catalog::draft_from_preset(preset, &format!("o{i}"), suffix, true)
             .unwrap_or_else(|| OutputDraft {
                 id: format!("o{i}"),
                 name: format!("O{i}"),
@@ -64,6 +64,7 @@ fn plan(dir: &Path, set: ExportSet) -> ResolvedPlan {
             probe: ProbeCache::default(),
             source_mode: crate::core::source::SourceMode::Auto,
             merge_layout: crate::core::source::MergeLayout::Grid,
+            vi: true,
         },
     )
     .unwrap()

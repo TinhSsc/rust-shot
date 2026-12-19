@@ -53,8 +53,35 @@ fn builtin_sets_match_the_approved_tables() {
 }
 
 #[test]
+fn i18n_platform_and_template_labels_follow_language() {
+    assert_eq!(platform_label("other", true), "Tuỳ chỉnh");
+    assert_eq!(platform_label("other", false), "Custom");
+    assert_eq!(
+        template_label("Một lần quay · Ba tỷ lệ", true),
+        "Một lần quay · Ba tỷ lệ"
+    );
+    assert_eq!(
+        template_label("Một lần quay · Ba tỷ lệ", false),
+        "One recording · Three ratios"
+    );
+    assert_eq!(template_label("Mine", false), "Mine");
+    let vi = builtin_templates_localized(true);
+    let en = builtin_templates_localized(false);
+    assert_eq!(vi[0].outputs[2].name, "Vuông");
+    assert_eq!(en[0].outputs[2].name, "Square");
+    assert_eq!(en[0].template, "Một lần quay · Ba tỷ lệ");
+    assert_eq!(en[2].outputs[0].name, "Archive");
+    assert_eq!(
+        template_label("Dọc và bảng tin", false),
+        "Vertical and feed"
+    );
+    let draft = draft_from_preset("tiktok.high", "b", "tiktok", false).unwrap();
+    assert_eq!(draft.name, "TikTok");
+}
+
+#[test]
 fn drafts_from_presets_use_catalog_numbers() {
-    let draft = draft_from_preset("tiktok.high", "b", "tiktok").unwrap();
+    let draft = draft_from_preset("tiktok.high", "b", "tiktok", true).unwrap();
     assert_eq!((draft.width, draft.height, draft.fps), (1080, 1920, 30));
     assert_eq!(draft.encode.video_kbps, 9000);
     assert_eq!(draft.name, "TikTok");

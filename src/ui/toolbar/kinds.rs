@@ -61,6 +61,7 @@ pub enum Command {
     Cancel,
     Dismiss,
     RetrySave,
+    InstallUpdate,
 }
 pub enum ExportPayload {
     Set(crate::core::export::ExportSet),

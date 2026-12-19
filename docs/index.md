@@ -1,25 +1,23 @@
-# rust-shot
+# Rust Shot for Windows
 
-**Fast, lightweight screenshot and screen recording for Windows 10 and Windows 11.**
+Capture a screenshot or record a selected area from one Windows app, installed and updated through Windows App Installer.
 
-rust-shot là công cụ chụp ảnh và quay video màn hình viết bằng Rust, giao diện tiếng Việt/English, chạy hoàn toàn cục bộ và không cần cài đặt.
+[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [Release Feed](https://tinhssc.github.io/rust-shot/RustShot.appinstaller) · [User Guide](huong-dan.md) · [Report an Issue](https://github.com/TinhSsc/rust-shot/issues)
 
-## Liên kết
+[![Watch the illustrated tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
 
-- [Hướng dẫn sử dụng](huong-dan.md)
-- [README](../README.md)
-- [Tải bản beta mới nhất](https://github.com/TinhSsc/rust-shot/releases)
-- [Báo lỗi / góp ý](https://github.com/TinhSsc/rust-shot/issues)
+[Download the Video](media/tutorial.mp4) · [English Captions](media/tutorial.en.vtt)
 
-## Tính năng chính
+## Quick Start
 
-- Chụp ảnh PNG, JPG, WebP với chất lượng chỉnh được, tự lưu và sao chép clipboard có bảo vệ.
-- Quay video MP4/MKV/WebM, tạm dừng/tiếp tục, tối đa 3 đầu ra cùng lúc.
-- Chế độ xuất Tự động, nhiều vùng nguồn Riêng/Gộp/Cả hai, mẫu cá nhân và xem trước.
-- 7 trang cài đặt, tìm kiếm không dấu, 4 mức chuyển động, thông báo theo hàng đợi.
-- Phím tắt toàn cục, khay hệ thống, tự khởi động ẩn và lưu cấu hình an toàn.
+1. Open [RustShot-beta.appinstaller](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller), review the publisher and choose **Install** in Windows App Installer.
+2. Launch **Rust Shot** from Start, choose **Photo**, drag an area, then release to capture.
+3. Open **Save locations** to find the screenshot. Windows keeps the app updated in the background.
 
-## Yêu cầu
+For recording, set up FFmpeg and follow the recording steps. [User Guide](huong-dan.md#record-your-screen)
 
-- Windows 10/11.
-- FFmpeg có `libx264` trong `PATH` hoặc đặt cạnh `rust-shot.exe` khi quay video.
+## Requirements
+
+64-bit Windows 10 version 1809 or later, or Windows 11. Recording requires an external FFmpeg executable with the selected encoder on `PATH`.
+
+[Source Repository](https://github.com/TinhSsc/rust-shot) · [License](https://github.com/TinhSsc/rust-shot/blob/master/LICENSE)

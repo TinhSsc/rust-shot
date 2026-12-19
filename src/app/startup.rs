@@ -29,7 +29,10 @@ impl App {
             &format!("screen={}x{}", overlay.screen.w, overlay.screen.h),
         );
         let mut prefs = prefs;
-        prefs.export.apply_default_template();
+        storage::migrate_packaged_startup(&mut prefs);
+        prefs
+            .export
+            .apply_default_template_lang(prefs.lang == crate::i18n::Language::Vi);
         prefs.area = prefs
             .area
             .filter(|r| r.intersection(overlay.screen) == Some(*r) && prefs.remember_area);
@@ -68,6 +71,7 @@ impl App {
             temp_open: false,
             launch,
             pending_save: None,
+            focused: None,
         };
         if !autostart {
             app.show_startup_notices(&prefs);
@@ -113,6 +117,7 @@ fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::
         sc_errors: shell.errors.clone(),
         shortcuts_page: Some(crate::features::shortcuts::adapter::page),
         export_page: Some(crate::features::export::adapter::page),
+        update: crate::core::update::UpdateUi::detect(crate::platform::package::current()),
         ..toolbar::State::idle(prefs.clone())
     };
     if autostart {

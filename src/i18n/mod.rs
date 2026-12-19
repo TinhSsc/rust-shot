@@ -18,6 +18,8 @@ pub struct Text {
     pub open: &'static str,
     pub stop: &'static str,
     pub active: &'static str,
+    pub lang_vi: &'static str,
+    pub lang_en: &'static str,
 
     pub screen: &'static str,
     pub scope_region: &'static str,
@@ -92,6 +94,8 @@ mod tests {
                 t.open,
                 t.stop,
                 t.active,
+                t.lang_vi,
+                t.lang_en,
                 t.screen,
                 t.scope_region,
                 t.scope_window,

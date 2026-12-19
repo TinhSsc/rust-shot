@@ -7,3 +7,4 @@ pub mod shortcuts;
 pub mod source;
 pub mod theme;
 pub mod trace;
+pub mod update;

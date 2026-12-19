@@ -95,3 +95,35 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
     v.schema_version = SCHEMA_VERSION;
     v
 }
+
+pub(super) fn migrate_files_from(legacy: &std::path::Path, current: &std::path::Path) {
+    if legacy == current || current.join("preferences.json").is_file() {
+        return;
+    }
+    for name in [
+        "preferences.json",
+        "preferences.json.bak",
+        "history.json",
+        "sessions.json",
+    ] {
+        let source = legacy.join(name);
+        let target = current.join(name);
+        if source.is_file() && !target.exists() {
+            let _ = std::fs::copy(&source, &target);
+        }
+    }
+}
+
+pub(super) fn migrate_portable_config() {
+    if std::env::var_os("RUST_SHOT_CONFIG").is_some() {
+        return;
+    }
+    let Some(base) = directories::BaseDirs::new() else {
+        return;
+    };
+    let legacy = base.config_dir().join("rust-shot");
+    let Ok(current) = super::config() else {
+        return;
+    };
+    migrate_files_from(&legacy, &current);
+}
