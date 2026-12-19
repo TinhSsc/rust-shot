@@ -42,15 +42,15 @@ impl App {
                 if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
                     return;
                 }
-                if self.jobs.video.is_some() && mode == Mode::Photo {
-                    self.bar.selection = None;
-                }
                 if self.hidden || self.tray_hidden {
                     self.temp_open = true;
                 }
                 self.tray_hidden = false;
                 self.hidden = false;
-                self.bar.mode = mode;
+                self.bar.switch_mode(mode);
+                if self.jobs.video.is_some() && mode == Mode::Photo {
+                    self.bar.selection = None;
+                }
                 self.bar.folded = false;
                 self.bar.panel = Panel::None;
                 self.bar.selecting = true;

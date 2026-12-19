@@ -49,7 +49,7 @@ impl Nav<'_> {
             self.ui,
             res.id.with("hover"),
             res.hovered(),
-            self.static_buttons,
+            self.static_buttons || self.moving,
         );
         if hover > 0. || res.is_pointer_button_down_on() {
             let opacity = if res.is_pointer_button_down_on() {
@@ -104,14 +104,18 @@ impl Nav<'_> {
         let press = self.ui.ctx().animate_bool_with_time(
             Id::new(("press", x.to_bits())),
             down,
-            if self.static_buttons { 0. } else { 0.08 },
+            if self.static_buttons || self.moving {
+                0.
+            } else {
+                0.08
+            },
         );
-        let size = if self.static_buttons {
+        let size = if self.static_buttons || self.moving {
             20.
         } else {
             20. - 0.6 * press
         };
-        if matches!(icon, Icon::Pause | Icon::Play) && !self.static_icons {
+        if matches!(icon, Icon::Pause | Icon::Play) && !self.static_icons && !self.moving {
             let mix = self.ui.ctx().animate_bool_with_time(
                 Id::new("pause-icon"),
                 icon == Icon::Play,
@@ -153,7 +157,12 @@ impl Nav<'_> {
             a.panel = Panel::None;
             a.idle_since = None;
         }
-        let turn = slide(self.ui, Id::new("fold.angle"), a.folded, self.static_icons);
+        let turn = slide(
+            self.ui,
+            Id::new("fold.angle"),
+            a.folded,
+            self.static_icons || self.moving,
+        );
         Icon::ChevronLeft.paint_rotated(
             self.ui,
             self.at(x),

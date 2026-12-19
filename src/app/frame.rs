@@ -9,6 +9,11 @@ impl eframe::App for App {
     }
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         crate::ui::repaint::begin(ctx);
+        let was_moving = self.sync_nav_drag(ctx);
+        self.shell
+            .bus
+            .dragging
+            .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
         if ctx.input(|i| i.viewport().close_requested()) {
             if !self.jobs.busy() {
                 return;
@@ -37,7 +42,8 @@ impl eframe::App for App {
         }
         self.tick_focus(ctx);
         self.tick_pending(ctx);
-        self.bar.status = self.jobs.status();
+        let status = self.jobs.status();
+        self.bar.status = status;
         self.bar.saving_progress = self.jobs.saving_progress();
         self.bar.source = self
             .jobs
@@ -60,20 +66,11 @@ impl eframe::App for App {
             self.keys(ctx);
         }
         self.feedback_tick();
-        let status = self.jobs.status();
         let state = status.map(|s| (s.paused, s.stopped));
         if state != self.last_status {
             self.last_status = state;
             self.shell.sync(self.bar.prefs.lang.text(), status);
         }
-        self.bar.status = status;
-        self.sync_processing(ctx);
-        self.bar.source = self
-            .jobs
-            .video
-            .as_ref()
-            .map(|v| v.area)
-            .or_else(|| self.bar.failed_video.as_ref().and(self.bar.source));
         if !self.overlay.excluded && self.jobs.video.is_some()
             || self.hidden && self.bar.notices.is_empty()
         {
@@ -129,7 +126,6 @@ impl eframe::App for App {
                         .any(|e| matches!(e, egui::Event::Key { .. })),
             )
         });
-        let was_moving = self.sync_nav_drag(ctx);
         self.bar.update_fold(now, interacting);
         let before = (
             self.bar.panel,
@@ -144,6 +140,10 @@ impl eframe::App for App {
             self.execute(cmd);
             crate::ui::repaint::now(ctx);
         }
+        self.shell
+            .bus
+            .dragging
+            .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
         if before
             != (
                 self.bar.panel,
@@ -155,11 +155,9 @@ impl eframe::App for App {
         {
             crate::ui::repaint::now(ctx);
         }
-        if self.bar.moving_nav {
+        if self.bar.moving_nav && !was_moving {
             self.tips.dismiss();
-            if !was_moving {
-                self.layout(ctx, scale, false);
-            }
+            self.layout(ctx, scale, false);
         }
         self.tips.sync(
             ctx,

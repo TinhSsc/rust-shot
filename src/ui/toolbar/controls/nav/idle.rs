@@ -102,7 +102,12 @@ impl Nav<'_> {
         let ready = a.can_start();
         let video = mode_at_start == Mode::Video;
         let tab = if video { 1. } else { 0. };
-        let lit = slide(self.ui, Id::new("mode.tab.lit"), a.selecting, self.reduce);
+        let lit = slide(
+            self.ui,
+            Id::new("mode.tab.lit"),
+            a.selecting,
+            self.reduce || self.moving,
+        );
         let step = 36. + 50. * expand;
         let center = 25. + 29. * expand;
         let size = 32. + 52. * expand;
@@ -132,7 +137,7 @@ impl Nav<'_> {
                     if i == 0. { t.drag } else { t.drag_video },
                 )
             {
-                a.mode = mode;
+                a.switch_mode(mode);
                 a.folded = false;
                 a.selecting = true;
             }

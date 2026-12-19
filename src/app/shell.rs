@@ -13,6 +13,7 @@ use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, Sender},
+        Arc,
     },
 };
 use tray_icon::{
@@ -64,6 +65,7 @@ pub struct Bus {
     tx: Sender<Action>,
     ctx: egui::Context,
     pub hwnd: isize,
+    pub dragging: Arc<AtomicBool>,
 }
 fn focuses(action: &Action) -> bool {
     matches!(
@@ -71,9 +73,12 @@ fn focuses(action: &Action) -> bool {
         Action::Show | Action::Open(_) | Action::Settings | Action::Quit
     )
 }
+fn raises_window(action: &Action, dragging: bool) -> bool {
+    focuses(action) && !dragging
+}
 impl Bus {
     pub fn send(&self, action: Action) {
-        let focus = focuses(&action);
+        let focus = raises_window(&action, self.dragging.load(Ordering::Relaxed));
         if self.tx.send(action).is_ok() {
             if focus {
                 unsafe {
@@ -244,7 +249,12 @@ impl Shell {
         t: &'static Text,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let (tx, rx) = mpsc::channel();
-        let bus = Bus { tx, ctx, hwnd };
+        let bus = Bus {
+            tx,
+            ctx,
+            hwnd,
+            dragging: Arc::new(AtomicBool::new(false)),
+        };
         let photo = MenuItem::with_id("photo", t.shot, true, None);
         let stop = MenuItem::with_id("video", t.record, true, None);
         let pause = MenuItem::with_id("pause", t.pause, false, None);
@@ -457,6 +467,17 @@ mod tests {
         assert!(!focuses(&Action::UpdateChecked(Err(
             crate::core::update::UpdateError::Network
         ))));
+    }
+
+    #[test]
+    fn window_raise_is_skipped_while_nav_is_dragging() {
+        assert!(raises_window(&Action::Open(crate::Mode::Photo), false));
+        assert!(!raises_window(&Action::Open(crate::Mode::Photo), true));
+        assert!(!raises_window(&Action::Show, true));
+        assert!(!raises_window(
+            &Action::Captured(1, crate::Region::default()),
+            false
+        ));
     }
 
     #[test]
