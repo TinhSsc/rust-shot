@@ -102,22 +102,25 @@ impl Nav<'_> {
         let ready = a.can_start();
         let video = mode_at_start == Mode::Video;
         let tab = slide(self.ui, Id::new("mode.tab"), video, self.reduce);
+        let lit = slide(self.ui, Id::new("mode.tab.lit"), a.selecting, self.reduce);
         let step = 36. + 50. * expand;
         let center = 25. + 29. * expand;
         let size = 32. + 52. * expand;
-        self.ui.painter().rect_filled(
-            self.slot(center + tab * step, size)
-                .expand2(vec2(0., expand)),
-            17,
-            p.tab_active,
-        );
+        if lit > 0. {
+            self.ui.painter().rect_filled(
+                self.slot(center + tab * step, size)
+                    .expand2(vec2(0., expand)),
+                17,
+                p.tab_active.gamma_multiply(lit),
+            );
+        }
         for (i, mode, icon, tip) in [
             (0., Mode::Photo, Icon::Camera, t.photo),
             (1., Mode::Video, Icon::Video, t.video),
         ] {
             let x = center + i * step;
             let c = if mode == mode_at_start {
-                p.blue
+                p.text.lerp_to_gamma(p.blue, lit)
             } else {
                 p.text
             };
@@ -136,7 +139,7 @@ impl Nav<'_> {
             #[cfg(debug_assertions)]
             trace::tool(
                 icon,
-                mode == mode_at_start,
+                a.selecting && mode == mode_at_start,
                 !a.starting() && a.countdown.is_none() && self.interactive(self.slot(x, size)),
             );
             icon.paint(self.ui, self.at(x - 23. * expand), c, 20.);
