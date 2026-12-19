@@ -11,6 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+. (Join-Path $PSScriptRoot 'trust-ci-cert.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 $channels = Get-Content -LiteralPath (Join-Path $root 'packaging\channels.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $def = $channels.PSObject.Properties[$Channel].Value
@@ -71,6 +72,7 @@ try {
     $signArgs += $msixPath
     & $signtool @signArgs
     if ($LASTEXITCODE -ne 0) { throw "SignTool sign failed ($LASTEXITCODE)" }
+    Enable-CiCertificateTrust $cert
     & $signtool verify /pa /v $msixPath
     if ($LASTEXITCODE -ne 0) { throw "SignTool verify failed ($LASTEXITCODE); the signing certificate chain must be trusted on the build machine" }
     $hash = (Get-FileHash -LiteralPath $msixPath -Algorithm SHA256).Hash.ToLowerInvariant()

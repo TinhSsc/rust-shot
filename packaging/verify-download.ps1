@@ -10,6 +10,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+. (Join-Path $PSScriptRoot 'trust-ci-cert.ps1')
 if (-not $CertificateBase64) { $CertificateBase64 = $env:MSIX_CERT_PFX_BASE64 }
 if (-not $CertificatePassword) { $CertificatePassword = $env:MSIX_CERT_PASSWORD }
 if (-not $Url.StartsWith('https://')) { throw "Release asset URL must be HTTPS: $Url" }
@@ -47,6 +48,7 @@ try {
     if ($ExpectedThumbprint -and $cert.Thumbprint.ToLowerInvariant() -ne $ExpectedThumbprint.ToLowerInvariant()) {
         throw "Certificate thumbprint mismatch: $($cert.Thumbprint)"
     }
+    Enable-CiCertificateTrust $cert
     & $signtool verify /pa /v $package
     if ($LASTEXITCODE -ne 0) { throw "Downloaded MSIX signature verification failed ($LASTEXITCODE); the signing certificate chain must be trusted" }
     Write-Output "Verified $actual $($cert.Subject)"
