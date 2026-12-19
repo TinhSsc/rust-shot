@@ -213,6 +213,72 @@ pub fn flash_clipped(dst: &mut [u32], stride: usize, r: Region, alpha: u8, clip:
         dst[offset + l..offset + right].fill(crate::core::theme::native::white(alpha));
     }
 }
+pub fn cut_rounded(pixels: &mut [u32], stride: usize, r: Region, radius: f32, clip: Region) {
+    if r.w <= 0 || r.h <= 0 {
+        return;
+    }
+    let height = (pixels.len() / stride) as i32;
+    let x0 = r.x.max(clip.x).max(0);
+    let y0 = r.y.max(clip.y).max(0);
+    let x1 = (r.x + r.w).min(clip.x + clip.w).min(stride as i32);
+    let y1 = (r.y + r.h).min(clip.y + clip.h).min(height);
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let hx = r.w as f32 * 0.5;
+    let hy = r.h as f32 * 0.5;
+    let rad = radius.clamp(0., hx.min(hy));
+    let cx = r.x as f32 + hx;
+    let cy = r.y as f32 + hy;
+    let inside = |px: f32, py: f32| {
+        let qx = (px - cx).abs() - (hx - rad);
+        let qy = (py - cy).abs() - (hy - rad);
+        qx.max(0.).hypot(qy.max(0.)) + qx.max(qy).min(0.) <= rad
+    };
+    for y in y0..y1 {
+        let row = y as usize * stride;
+        for x in x0..x1 {
+            let idx = row + x as usize;
+            let old = pixels[idx];
+            let alpha = old >> 24;
+            if alpha == 0 {
+                continue;
+            }
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            let qx = (px - cx).abs() - (hx - rad);
+            let qy = (py - cy).abs() - (hy - rad);
+            let d = qx.max(0.).hypot(qy.max(0.)) + qx.max(qy).min(0.) - rad;
+            if d >= 0.75 {
+                continue;
+            }
+            let cov = if d <= -0.75 {
+                1.
+            } else {
+                let mut n = 0;
+                for sy in 0..4 {
+                    let py = y as f32 + (sy as f32 + 0.5) / 4.;
+                    for sx in 0..4 {
+                        let px = x as f32 + (sx as f32 + 0.5) / 4.;
+                        if inside(px, py) {
+                            n += 1;
+                        }
+                    }
+                }
+                n as f32 / 16.
+            };
+            if cov <= 0. {
+                continue;
+            }
+            let f = 1. - cov;
+            let b = ((old & 0xff) as f32 * f).round() as u32;
+            let g = (((old >> 8) & 0xff) as f32 * f).round() as u32;
+            let rr = (((old >> 16) & 0xff) as f32 * f).round() as u32;
+            let a = ((alpha as f32) * f).round() as u32;
+            pixels[idx] = (a << 24) | (rr << 16) | (g << 8) | b;
+        }
+    }
+}
 #[test]
 fn flash_is_clipped_to_pixels() {
     let mut p = [0; 100];
@@ -230,4 +296,37 @@ fn flash_is_clipped_to_pixels() {
     assert_eq!(p.iter().filter(|v| **v != 0).count(), 9);
     assert_eq!(p[43], 0);
     assert_eq!(p[60], crate::core::theme::native::white(64));
+}
+#[test]
+fn cut_rounded_clears_center_and_keeps_square_corner() {
+    let mut p = vec![DIM; 40 * 30];
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: 40,
+        h: 30,
+    };
+    cut_rounded(
+        &mut p,
+        40,
+        Region {
+            x: 5,
+            y: 5,
+            w: 30,
+            h: 20,
+        },
+        10.,
+        full,
+    );
+    assert_eq!(p[15 * 40 + 20], 0, "center is cut out");
+    assert_eq!(p[5 * 40 + 5], DIM, "square corner outside radius stays dim");
+    assert_eq!(
+        p[5 * 40 + 20],
+        0,
+        "top edge inside the rounded rect is cut out"
+    );
+    assert!(
+        p[8 * 40 + 7] < DIM && p[8 * 40 + 7] > 0,
+        "corner edge is softened"
+    );
 }

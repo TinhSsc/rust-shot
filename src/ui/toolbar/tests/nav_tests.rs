@@ -399,3 +399,42 @@ fn nav_drag_keeps_the_stack_without_triggering_actions() {
         );
     }
 }
+
+#[test]
+fn photo_grace_period_does_not_relight_red_capture_button() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Photo,
+        selection: Region::between((10, 10), (210, 210)),
+        selecting: true,
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    let danger = theme::palette(false).danger;
+    let has_red = |out: &FullOutput| {
+        out.shapes.iter().any(|sh| {
+            matches!(&sh.shape, Shape::Rect(rc)
+                if rc.fill == danger && rc.rect.contains(pos2(241., HEIGHT / 2.)))
+        })
+    };
+    let (ready_out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(
+        has_red(&ready_out),
+        "ready photo button is red before capture"
+    );
+
+    s.processing = true;
+    s.processing_since = Some(std::time::Instant::now());
+    let (grace, _) = frame(&ctx, &mut s, vec![]);
+    assert!(
+        !has_red(&grace),
+        "grace period after a capture keeps the button neutral"
+    );
+
+    s.processing = false;
+    s.processing_since = None;
+    s.selection = None;
+    let (idle, _) = frame(&ctx, &mut s, vec![]);
+    assert!(!has_red(&idle), "idle photo button has no red wash");
+}

@@ -1,4 +1,4 @@
-use super::effects::{active_unchanged, passive_needs_publish};
+use super::effects::{active_geometry_changed, active_unchanged, passive_needs_publish};
 use super::{Effects, PublishedActive, PublishedPassive};
 use crate::core::anim_report::{emit, Layer, Record, RecordVerdict};
 use crate::platform::overlay::render;
@@ -54,6 +54,26 @@ fn active_unchanged_skips_identical_and_detects_every_visual_change() {
         ..published(Some(r))
     };
     assert!(same(&p2, Some(r), false, 0, 255, false, "anything"));
+}
+
+#[test]
+fn nav_geometry_change_invalidates_the_dim_layer_publish() {
+    let nav = region(120);
+    let panel = region(320);
+    let mut p = published(None);
+    p.layout.nav = nav;
+    p.layout.panel = Some(panel);
+    assert!(!active_geometry_changed(Some(&p), nav, Some(panel)));
+    assert!(active_geometry_changed(
+        Some(&p),
+        Region {
+            w: nav.w + 40,
+            ..nav
+        },
+        Some(panel)
+    ));
+    assert!(active_geometry_changed(Some(&p), nav, None));
+    assert!(active_geometry_changed(None, nav, Some(panel)));
 }
 
 #[test]

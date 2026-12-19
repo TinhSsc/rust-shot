@@ -206,16 +206,8 @@ impl Overlay {
             }
         }
     }
-    fn show_input(&mut self, select: bool, bounds: Region, area: Region, redraw: bool) {
+    fn show_input(&mut self, select: bool, bounds: Region, redraw: bool) {
         if select {
-            self.input.difference(
-                bounds,
-                Region {
-                    x: area.x - bounds.x,
-                    y: area.y - bounds.y,
-                    ..area
-                },
-            );
             if redraw || !self.visible {
                 self.active_valid = false;
                 self.published_active = None;
@@ -269,6 +261,6 @@ impl Overlay {
             h: (r.y + r.h).max(nav.y + nav.h) - r.y.min(nav.y),
         });
         self.place_toolbar(nav, panel, area, scale, moving);
-        self.show_input(select, bounds, area, redraw);
+        self.show_input(select, bounds, redraw);
     }
 }

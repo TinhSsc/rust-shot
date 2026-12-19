@@ -6,7 +6,6 @@ use windows_sys::{
     core::w,
     Win32::{
         Foundation::*,
-        Graphics::Gdi::*,
         UI::{
             Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture},
             Shell::DefSubclassProc,
@@ -60,11 +59,7 @@ pub(super) unsafe extern "system" fn mouse(
     0
 }
 
-pub(super) struct Layer(
-    pub(super) HWND,
-    Cell<Option<(Region, isize)>>,
-    Cell<Option<(Region, Region)>>,
-);
+pub(super) struct Layer(pub(super) HWND, Cell<Option<(Region, isize)>>);
 impl Layer {
     pub(super) fn new() -> std::io::Result<Self> {
         unsafe {
@@ -85,7 +80,7 @@ impl Layer {
             if hwnd.is_null() {
                 return Err(std::io::Error::last_os_error());
             }
-            Ok(Self(hwnd, Cell::new(None), Cell::new(None)))
+            Ok(Self(hwnd, Cell::new(None)))
         }
     }
     pub(super) fn show(&self, behind: HWND, screen: Region) {
@@ -113,23 +108,6 @@ impl Layer {
         self.1.set(None);
         unsafe {
             ShowWindow(self.0, SW_HIDE);
-        }
-    }
-    pub(super) fn difference(&self, outer: Region, inner: Region) {
-        if self.2.get() == Some((outer, inner)) {
-            return;
-        }
-        unsafe {
-            let region = |r: Region| CreateRectRgn(r.x, r.y, r.x + r.w, r.y + r.h);
-            let shape = region(outer);
-            let hole = region(inner);
-            CombineRgn(shape, shape, hole, RGN_DIFF);
-            DeleteObject(hole);
-            if SetWindowRgn(self.0, shape, 1) == 0 {
-                DeleteObject(shape);
-            } else {
-                self.2.set(Some((outer, inner)));
-            }
         }
     }
 }
