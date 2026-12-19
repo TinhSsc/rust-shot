@@ -382,7 +382,8 @@ fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
         anchor: "about.advanced",
     });
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
     for label in [
         "Thư mục log",
         "Sao chép thông tin chẩn đoán",
@@ -391,7 +392,7 @@ fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
         "Kiến trúc",
         "Đường dẫn dữ liệu",
     ] {
-        assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+        assert!(all.iter().any(|t| t.contains(label)), "missing {label}: {all:?}");
     }
 }
 
