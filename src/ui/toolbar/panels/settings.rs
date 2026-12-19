@@ -199,7 +199,6 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         .size(12.)
         .color(p.muted),
     );
-    let _ = (&p, lang.text().msg);
     None
 }
 

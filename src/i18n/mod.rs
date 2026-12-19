@@ -413,7 +413,6 @@ text! {
     collapse_2,
     audio_not_supported,
     microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,
-    msg,
     search_settings,
     clear_search,
     no_settings_found,

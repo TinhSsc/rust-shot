@@ -399,7 +399,6 @@ pub static TEXT: Text = Text {
     collapse_2: "Thu gọn",
     audio_not_supported: "Âm thanh: Chưa hỗ trợ 🔒",
     microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept: "Chưa thu được micrô hoặc âm thanh máy tính trong bản này. Lựa chọn đã lưu được giữ nguyên.",
-    msg: "",
     search_settings: "Tìm cài đặt...",
     clear_search: "Xóa tìm kiếm",
     no_settings_found: "Không tìm thấy cài đặt",

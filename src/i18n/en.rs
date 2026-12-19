@@ -399,7 +399,6 @@ pub static TEXT: Text = Text {
     collapse_2: "Collapse",
     audio_not_supported: "Audio: Not supported 🔒",
     microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept: "Microphone and system audio are not captured in this build. Saved choices are kept.",
-    msg: "",
     search_settings: "Search settings...",
     clear_search: "Clear search",
     no_settings_found: "No settings found",
