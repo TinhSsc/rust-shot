@@ -125,13 +125,15 @@ pub fn tone(c: Cue, volume: u8) -> Vec<u8> {
 impl App {
     pub(super) fn cue(&mut self, c: Cue) {
         let p = &self.bar.prefs;
-        if (p.video.mic || p.video.system_audio)
-            && (self.jobs.video.is_some()
-                || self
-                    .jobs
-                    .pending
-                    .as_ref()
-                    .is_some_and(|v| v.0 == Mode::Video))
+        let recording = self.jobs.video.is_some()
+            || self
+                .jobs
+                .pending
+                .as_ref()
+                .is_some_and(|v| v.0 == Mode::Video);
+        if crate::settings::Settings::audio_available()
+            && (p.video.mic || p.video.system_audio)
+            && recording
         {
             return;
         }
@@ -218,7 +220,7 @@ impl App {
         use crate::{core::theme::native, platform::overlay::Effects};
         let p = &self.bar.prefs;
         let e = &p.effects;
-        let motion = !p.reduce_motion;
+        let motion = !p.reduced_motion();
         let mut fx = Effects {
             opacity: 255,
             dragging: select && self.anchor.is_some(),
@@ -250,8 +252,8 @@ impl App {
         if motion && e.mask {
             if let Some((at, r)) = self.feedback.leaving {
                 let ms = at.elapsed().as_millis();
-                if ms < 150 {
-                    fx.fade = Some((r, ((150 - ms) * 255 / 150) as u8));
+                if ms < 180 {
+                    fx.fade = Some((r, ((180 - ms) * 255 / 180) as u8));
                     animate = true;
                 }
             }
@@ -259,17 +261,17 @@ impl App {
         if motion {
             if let Some((r, at)) = self.feedback.shot {
                 let ms = at.elapsed().as_millis();
-                if ms < 200 && (e.region_flash || p.flash) {
+                if ms < 240 && (e.region_flash || p.flash) {
                     let full = crate::platform::overlay::monitors()
                         .iter()
                         .any(|m| r.intersection(*m) == Some(*m));
                     let alpha = if e.region_flash && !full {
-                        (150u128.saturating_sub(ms) * 255 * e.brightness as u128 / 15000) as u8
+                        (180u128.saturating_sub(ms) * 255 * e.brightness as u128 / 18000) as u8
                     } else {
                         0
                     };
                     let edge = if p.flash {
-                        ((200 - ms) * 255 / 200) as u8
+                        ((240 - ms) * 255 / 240) as u8
                     } else {
                         0
                     };
@@ -288,14 +290,11 @@ impl App {
                 };
                 if !s.stopped {
                     let secs = s.elapsed.as_secs();
-                    let (color, label, offset) = if !v.control.ready() {
-                        (native::MASK_EDGE, String::new(), Some(0))
+                    let _ = secs;
+                    let (color, offset) = if !v.control.ready() {
+                        (native::MASK_EDGE, Some(0))
                     } else if s.paused {
-                        (
-                            native::PAUSE,
-                            format!("II  {:02}:{:02}", secs / 60, secs % 60),
-                            Some(0),
-                        )
+                        (native::PAUSE, Some(0))
                     } else {
                         let shift = if motion && e.march {
                             animate = true;
@@ -303,16 +302,18 @@ impl App {
                         } else {
                             0
                         };
-                        (
-                            native::REC,
-                            format!("REC  {:02}:{:02}", secs / 60, secs % 60),
-                            Some(shift),
-                        )
+                        (native::REC, Some(shift))
                     };
-                    fx.recording = Some((r, color, label, offset));
+                    fx.recording = Some((r, color, String::new(), offset));
                 }
-            } else if let Some((Mode::Video, r, _, _)) = self.jobs.pending.as_ref() {
-                fx.recording = Some((*r, native::MASK_EDGE, String::new(), Some(0)));
+            } else if let Some((_, r, _, _)) = self.jobs.pending.as_ref() {
+                let shift = if motion && e.count {
+                    animate = true;
+                    phase
+                } else {
+                    0
+                };
+                fx.recording = Some((*r, native::PAUSE, String::new(), Some(shift)));
             } else if let Some((r, at)) = self.feedback.saved {
                 let ms = at.elapsed().as_millis();
                 if ms < 500 && !select {

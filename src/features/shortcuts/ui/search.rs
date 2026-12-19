@@ -7,6 +7,10 @@ pub fn action_name_vi(id: Id) -> &'static str {
         Id::Pause => "Tạm dừng",
         Id::Stop => "Dừng quay",
         Id::Show => "Mở rust-shot",
+        Id::AddSession => "Thêm phiên quay",
+        Id::ToggleShow => "Hiện/ẩn rust-shot",
+        Id::Collapse => "Thu gọn thanh NAV",
+        Id::Expand => "Mở rộng thanh NAV",
     }
 }
 
@@ -17,6 +21,10 @@ pub fn action_name_en(id: Id) -> &'static str {
         Id::Pause => "Pause",
         Id::Stop => "Stop recording",
         Id::Show => "Show rust-shot",
+        Id::AddSession => "Add recording session",
+        Id::ToggleShow => "Show/hide rust-shot",
+        Id::Collapse => "Collapse NAV bar",
+        Id::Expand => "Expand NAV bar",
     }
 }
 
@@ -35,6 +43,10 @@ pub fn action_icon(id: Id) -> Icon {
         Id::Pause => Icon::Pause,
         Id::Stop => Icon::Stop,
         Id::Show => Icon::Monitor,
+        Id::AddSession => Icon::Plus,
+        Id::ToggleShow => Icon::Maximize,
+        Id::Collapse => Icon::ChevronLeft,
+        Id::Expand => Icon::ChevronRight,
     }
 }
 
@@ -87,6 +99,12 @@ pub fn visible(a: &Ctx, id: Id) -> bool {
         return false;
     }
     if a.sc.filter == ScFilter::Unbound && item.key.is_some() {
+        return false;
+    }
+    if a.sc.filter == ScFilter::Disabled && item.enabled {
+        return false;
+    }
+    if a.sc.filter == ScFilter::Error && a.sc_errors[id.index()].is_none() {
         return false;
     }
     if a.sc.filter == ScFilter::Conflict && !conflicting.contains(&id) {

@@ -34,6 +34,48 @@ pub(crate) fn valid_mp4(path: &Path) -> bool {
     movie && data && at == len
 }
 
+pub(crate) fn verify_video(path: &Path, ext: &str) -> bool {
+    if !super::multi::valid_container(path, ext) {
+        return false;
+    }
+    let probe = Command::new("ffprobe.exe")
+        .creation_flags(0x08000000)
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+        ])
+        .arg(path)
+        .output();
+    match probe {
+        Ok(o) if o.status.success() => {
+            let text = String::from_utf8_lossy(&o.stdout);
+            text.trim().parse::<f64>().is_ok_and(|d| d > 0.0)
+        }
+        Ok(_) => false,
+        Err(_) => true,
+    }
+}
+
+pub fn verify_decode(path: &Path) -> bool {
+    match Command::new("ffmpeg.exe")
+        .creation_flags(0x08000000)
+        .args(["-nostdin", "-v", "error", "-xerror", "-threads", "1", "-i"])
+        .arg(path)
+        .args(["-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"])
+        .output()
+    {
+        Ok(o) => o.status.success(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    }
+}
+
 pub fn recover(source: &Path, dest: &Path) -> bool {
     if !source.is_file() || dest.exists() {
         return false;

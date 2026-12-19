@@ -15,7 +15,10 @@ impl App {
             Action::Show => {
                 self.tray_hidden = false;
                 self.hidden = false;
-                self.bar.ready();
+                self.temp_open = false;
+            }
+            Action::ToggleShow | Action::Collapse | Action::Expand | Action::AddSession => {
+                self.nav_shortcut(a)
             }
             Action::Upgrade => {
                 crate::logging::event("UPGRADE", "quit-for-newer-build");
@@ -31,6 +34,7 @@ impl App {
             Action::Settings => {
                 self.tray_hidden = false;
                 self.hidden = false;
+                self.temp_open = false;
                 self.bar.panel = Panel::Settings;
                 self.bar.section = false;
             }
@@ -40,6 +44,9 @@ impl App {
                 }
                 if self.jobs.video.is_some() && mode == Mode::Photo {
                     self.bar.selection = None;
+                }
+                if self.hidden || self.tray_hidden {
+                    self.temp_open = true;
                 }
                 self.tray_hidden = false;
                 self.hidden = false;
@@ -64,22 +71,13 @@ impl App {
                 }
             }
             Action::Stop => self.stop_video(),
-            Action::Quit => {
-                crate::logging::event("EXIT", "quit-requested");
-                if self.jobs.video.is_some() {
-                    self.tray_hidden = false;
-                    self.hidden = false;
-                    self.bar.panel = Panel::Quit
-                } else {
-                    self.quitting = true
-                }
-            }
+            Action::Quit => self.request_quit(),
             Action::Captured(id, area) => {
                 if self.jobs.photos.get(&id) == Some(&area)
                     && self.feedback.last_photo.is_none_or(|last| id > last)
                 {
                     self.feedback.last_photo = Some(id);
-                    if !self.bar.prefs.reduce_motion
+                    if !self.bar.prefs.reduced_motion()
                         && self
                             .feedback
                             .shot
@@ -165,7 +163,7 @@ impl App {
                 );
                 let retry = (saved != outputs.len()).then_some(session.as_str());
                 let rows = self.output_rows(&outputs, retry);
-                if let Some(notice) = self.bar.notices.last_mut() {
+                if let Some(notice) = self.bar.visible_notice_mut() {
                     notice.rows = rows;
                 }
             }
@@ -249,6 +247,50 @@ impl App {
                     Err(e) => self.error(e),
                 }
             }
+        }
+    }
+}
+
+impl App {
+    fn nav_shortcut(&mut self, a: Action) {
+        match a {
+            Action::ToggleShow => {
+                if self.hidden || self.tray_hidden {
+                    self.event(Action::Show);
+                } else {
+                    self.execute(Command::Hide);
+                }
+            }
+            Action::Collapse => {
+                self.bar.folded = true;
+                self.bar.idle_since = None;
+            }
+            Action::Expand => {
+                self.bar.folded = false;
+                if self.bar.prefs.nav_level == crate::settings::preferences::NavLevel::Folded {
+                    self.bar.prefs.nav_level = crate::settings::preferences::NavLevel::Full;
+                }
+            }
+            Action::AddSession => {
+                self.event(Action::Open(Mode::Video));
+            }
+            _ => {}
+        }
+    }
+    fn request_quit(&mut self) {
+        crate::logging::event("EXIT", "quit-requested");
+        let pending_photo = self
+            .bar
+            .notices
+            .iter()
+            .any(|n| n.kind == crate::ui::toolbar::NoticeKind::Pending);
+        if self.jobs.busy() || pending_photo || self.bar.failed_video.is_some() {
+            self.tray_hidden = false;
+            self.hidden = false;
+            self.bar.panel = Panel::Quit;
+            self.bar.confirm_discard = None;
+        } else {
+            self.quitting = true;
         }
     }
 }

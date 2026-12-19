@@ -1,35 +1,52 @@
 use std::path::{Path, PathBuf};
 
+fn candidates(wanted: &Path) -> impl Iterator<Item = PathBuf> {
+    let stem = wanted
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".into());
+    let ext = wanted
+        .extension()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "mp4".into());
+    let dir = wanted.parent().unwrap_or(Path::new(".")).to_path_buf();
+    std::iter::once(wanted.to_path_buf())
+        .chain((2..=9999).map(move |n| dir.join(format!("{stem}-{n}.{ext}"))))
+}
+
 pub fn publish(temp: &Path, wanted: &Path) -> Result<PathBuf, String> {
     if !temp.is_file() {
         return Err("missing temp file".into());
     }
-    let mut target = wanted.to_path_buf();
-    if target.exists() {
-        let stem = wanted
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "output".into());
-        let ext = wanted
-            .extension()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "mp4".into());
-        let dir = wanted.parent().unwrap_or(Path::new("."));
-        let mut n = 1;
-        loop {
-            let candidate = dir.join(format!("{stem}-{n}.{ext}"));
-            if !candidate.exists() {
-                target = candidate;
-                break;
-            }
-            n += 1;
-            if n > 999 {
-                return Err("no free file name".into());
-            }
+    let dir = wanted.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    for candidate in candidates(wanted) {
+        if candidate.exists() {
+            continue;
+        }
+        let part = candidate.with_file_name(format!(
+            ".{}.part-{}-{}",
+            candidate
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "out".into()),
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        if std::fs::copy(temp, &part).is_err() {
+            continue;
+        }
+        if let Ok(file) = std::fs::File::open(&part) {
+            let _ = file.sync_all();
+        }
+        let published = std::fs::hard_link(&part, &candidate).is_ok();
+        let _ = std::fs::remove_file(&part);
+        if published {
+            let _ = std::fs::remove_file(temp);
+            return Ok(candidate);
         }
     }
-    std::fs::rename(temp, &target).map_err(|e| e.to_string())?;
-    Ok(target)
+    Err("no free file name".into())
 }
 
 pub fn valid_container(path: &Path, ext: &str) -> bool {

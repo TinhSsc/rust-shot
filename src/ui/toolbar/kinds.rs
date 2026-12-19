@@ -50,12 +50,17 @@ pub enum Command {
     CopyPath(PathBuf),
     RetryDeferred(String),
     Remove(PathBuf),
+    Forget(PathBuf),
+    Permanent(PathBuf),
+    ClearHistory,
     Pick(usize),
     SaveAs(Arc<image::RgbaImage>),
     CopyImage(Arc<image::RgbaImage>),
     Exit,
     RecoverVideo,
     Cancel,
+    Dismiss,
+    RetrySave,
 }
 pub enum ExportPayload {
     Set(crate::core::export::ExportSet),
@@ -150,14 +155,48 @@ pub struct NoticeRow {
     pub error: Option<String>,
     pub retry: Option<String>,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum NoticeKind {
+    #[default]
+    Success,
+    Warning,
+    Error,
+    Decision,
+    Pending,
+}
+impl NoticeKind {
+    pub fn priority(self) -> u8 {
+        match self {
+            Self::Pending => 5,
+            Self::Decision => 4,
+            Self::Error => 3,
+            Self::Warning => 2,
+            Self::Success => 1,
+        }
+    }
+    pub fn is_success(self) -> bool {
+        self == Self::Success
+    }
+    pub fn collapses(self) -> bool {
+        matches!(self, Self::Warning | Self::Error)
+    }
+}
+
 pub struct Notice {
+    pub id: u64,
+    pub kind: NoticeKind,
     pub rows: Vec<NoticeRow>,
     pub title: String,
     pub message: String,
     pub error: bool,
     pub path: Option<PathBuf>,
     pub image: Option<Arc<image::RgbaImage>>,
-    pub until: Instant,
+    pub created: Instant,
+    pub remaining: std::time::Duration,
+    pub total: std::time::Duration,
+    pub shown: std::time::Duration,
+    pub count: u32,
+    pub collapsed: bool,
     pub retry: Option<(Mode, Region)>,
     pub copy_failed: bool,
     pub save_failed: bool,

@@ -5,6 +5,17 @@ pub const BAR_RADIUS: f32 = 24.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
 
+#[allow(dead_code)]
+pub mod timing {
+    pub const BUTTON_MS: u64 = 100;
+    pub const MENU_MS: u64 = 120;
+    pub const PANEL_MS: u64 = 180;
+    pub const TOOLTIP_MS: u64 = 600;
+    pub const SPINNER_MS: u64 = 200;
+    pub const PROGRESS_MS: u64 = 1000;
+    pub const DETAIL_MS: u64 = 5000;
+}
+
 pub struct Palette {
     pub surface: Color32,
     pub text: Color32,
@@ -151,7 +162,7 @@ pub mod native {
 pub fn style_panel(ui: &mut Ui, reduce: bool) {
     let p = panels(ui);
     let style = ui.style_mut();
-    style.animation_time = if reduce { 0. } else { 0.14 };
+    style.animation_time = if reduce { 0. } else { 0.10 };
     let v = &mut style.visuals;
     v.selection.bg_fill = p.tab_active;
     v.selection.stroke.color = p.blue;

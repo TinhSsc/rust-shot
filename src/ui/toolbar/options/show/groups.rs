@@ -1,6 +1,114 @@
 use super::super::slider;
 use crate::ui::toolbar::*;
 
+fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+    ui.horizontal(|ui| {
+        ui.label(tr("Khi đóng cửa sổ", "When closing"));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ComboBox::from_id_salt("on-close")
+                .selected_text(match p.on_close {
+                    crate::settings::preferences::CloseAction::Hide => {
+                        tr("Ẩn xuống khay", "Hide to tray")
+                    }
+                    crate::settings::preferences::CloseAction::Quit => {
+                        tr("Thoát ứng dụng", "Quit app")
+                    }
+                })
+                .width(150.)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut p.on_close,
+                        crate::settings::preferences::CloseAction::Hide,
+                        tr("Ẩn xuống khay", "Hide to tray"),
+                    );
+                    ui.selectable_value(
+                        &mut p.on_close,
+                        crate::settings::preferences::CloseAction::Quit,
+                        tr("Thoát ứng dụng", "Quit app"),
+                    );
+                });
+        });
+    });
+}
+
+fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(tr("Khi mở ứng dụng", "On launch"));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ComboBox::from_id_salt("on-launch")
+                        .selected_text(match p.on_launch {
+                            crate::settings::preferences::LaunchAction::Nothing => {
+                                tr("Không tự chụp/quay", "Do nothing")
+                            }
+                            crate::settings::preferences::LaunchAction::Photo => {
+                                tr("Tự chụp ảnh", "Capture photo")
+                            }
+                            crate::settings::preferences::LaunchAction::Video => {
+                                tr("Tự quay video", "Record video")
+                            }
+                        })
+                        .width(160.)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut p.on_launch,
+                                crate::settings::preferences::LaunchAction::Nothing,
+                                tr("Không tự chụp/quay", "Do nothing"),
+                            );
+                            ui.selectable_value(
+                                &mut p.on_launch,
+                                crate::settings::preferences::LaunchAction::Photo,
+                                tr("Tự chụp ảnh", "Capture photo"),
+                            );
+                            ui.selectable_value(
+                                &mut p.on_launch,
+                                crate::settings::preferences::LaunchAction::Video,
+                                tr("Tự quay video", "Record video"),
+                            );
+                        });
+                });
+            });
+        });
+}
+
+fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
+    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+    let id = Id::new("reset-settings-confirm");
+    let asking = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+    if asking {
+        ui.label(
+            RichText::new(tr(
+                "Khôi phục mặc định? Tệp, phiên đang chạy và mẫu cá nhân được giữ nguyên.",
+                "Restore defaults? Files, running sessions and personal templates are kept.",
+            ))
+            .size(12.)
+            .color(pp.muted),
+        );
+        ui.horizontal(|ui| {
+            if ui.button(tr("Hủy", "Cancel")).clicked() {
+                ui.data_mut(|d| d.insert_temp(id, false));
+            }
+            if ui.button(tr("Khôi phục", "Restore")).clicked() {
+                let dirs = p.directories.clone();
+                let templates = std::mem::take(&mut p.export.templates);
+                *p = Preferences::default();
+                p.directories = dirs;
+                p.export.templates = templates;
+                ui.data_mut(|d| d.insert_temp(id, false));
+            }
+        });
+    } else if ui
+        .button(tr("Khôi phục mặc định", "Restore defaults"))
+        .clicked()
+    {
+        ui.data_mut(|d| d.insert_temp(id, true));
+    }
+}
+
 #[allow(unused_mut)]
 pub(super) fn group_0(
     ui: &mut Ui,
@@ -34,6 +142,9 @@ pub(super) fn group_0(
     ) {
         p.startup = !p.startup;
     }
+    close_row(ui, p, vi);
+    launch_row(ui, p, vi);
+    ui.separator();
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
@@ -52,6 +163,17 @@ pub(super) fn group_0(
     ) {
         p.remember_area = !p.remember_area;
     }
+    if crate::ui::toolbar::panels::toggle_row(
+        ui,
+        pp,
+        None,
+        tr("Ghi nhớ chế độ gần nhất", "Remember last mode"),
+        p.remember_mode,
+    ) {
+        p.remember_mode = !p.remember_mode;
+    }
+    ui.separator();
+    reset_confirm(ui, p, pp, vi);
     None
 }
 
@@ -77,205 +199,70 @@ pub(super) fn group_1(
         ui,
         pp,
         None,
-        tr("Tự sao chép", "Copy automatically"),
+        tr("Sao chép clipboard", "Copy to clipboard"),
         p.copy,
     ) {
         p.copy = !p.copy;
     }
     if !p.save_image && !p.copy {
-        ui.label(tr("Lưu từ thông báo", "Save from notification"));
+        ui.label(
+            RichText::new(tr(
+                "Giữ ảnh để lưu hoặc sao chép thủ công.",
+                "Keep the image to save or copy manually.",
+            ))
+            .size(12.)
+            .color(pp.warning),
+        );
     }
     slider(ui, tr("Hẹn giờ", "Delay"), &mut p.delay, 0..=10, " s");
-    None
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_2(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    let mut cmd = None;
-    let count = p.export.applied_outputs().max(1);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(format!(
-            "{} · {count} {}",
-            tr("Mỗi lần quay", "Per recording"),
-            tr("tệp", "file(s)")
-        ));
-        if ui
-            .button(tr("Cấu hình xuất…", "Configure export…"))
-            .clicked()
-        {
-            cmd = Some(Command::OpenExport);
-        }
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.add_sized([90., 28.], Label::new(tr("Tốc độ nguồn", "Source rate")));
-        for f in [30, 60] {
-            ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
-        }
-    });
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Hiện con trỏ", "Show pointer"),
-        p.video.show_cursor,
+        tr("Chụp con trỏ", "Capture cursor"),
+        p.cursor_photo,
     ) {
-        p.video.show_cursor = !p.video.show_cursor;
+        p.cursor_photo = !p.cursor_photo;
     }
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Thu gọn tối đa khi quay", "Minimal while recording"),
-        p.video.minimal,
-    ) {
-        p.video.minimal = !p.video.minimal;
-    }
-    slider(
-        ui,
-        tr("Đếm ngược", "Countdown"),
-        &mut p.video.countdown_secs,
-        0..=10,
-        " s",
-    );
-    ui.label(tr(
-        "Tốc độ nguồn dùng để kiểm tra FPS đích và lấy khung.",
-        "The source rate feeds target-FPS checks and frame grabs.",
-    ));
-    cmd
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_3(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    if crate::ui::toolbar::panels::toggle_row(ui, pp, None, tr("Micrô", "Microphone"), p.video.mic)
-    {
-        p.video.mic = !p.video.mic;
-    }
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Âm thanh hệ thống", "System audio"),
-        p.video.system_audio,
-    ) {
-        p.video.system_audio = !p.video.system_audio;
-    }
-    ui.label(tr(
-        "Chưa thu âm thanh trong bản này.",
-        "Audio is not recorded in this build yet.",
-    ));
-    None
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_6(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.horizontal_wrapped(|ui| {
-        ui.add_sized([90., 28.], Label::new(tr("Chủ đề", "Theme")));
-        for (i, name) in ["Windows", tr("Sáng", "Light"), tr("Tối", "Dark")]
-            .into_iter()
-            .enumerate()
-        {
-            ui.selectable_value(&mut p.theme, i as u8, name);
-        }
-    });
-    ui.separator();
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Ghim mở rộng", "Keep expanded"),
-        p.pinned,
-    ) {
-        p.pinned = !p.pinned;
-    }
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Tự thu gọn khi quay", "Collapse on record"),
-        p.auto_fold,
-    ) {
-        p.auto_fold = !p.auto_fold;
-    }
-    None
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_7(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Báo thành công", "Success notifications"),
-        p.notices,
-    ) {
-        p.notices = !p.notices;
-    }
-    if crate::ui::toolbar::panels::toggle_row(ui, pp, None, tr("Xem trước", "Preview"), p.preview)
-    {
-        p.preview = !p.preview;
-    }
-    slider(
-        ui,
-        tr("Thời gian hiển thị", "Duration"),
-        &mut p.seconds,
-        2..=15,
-        " s",
-    );
-    None
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_8(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    slider(
-        ui,
-        tr("Tốc độ bit", "Bitrate"),
-        &mut p.video.bitrate_kbps,
-        1000..=50000,
-        " kbps",
-    );
-    ui.label(
-        RichText::new(tr(
-            "Giá trị cao cho hình rõ hơn nhưng tệp sẽ lớn hơn.",
-            "Higher rates increase detail and file size.",
-        ))
-        .color(pp.muted),
-    );
-    ui.separator();
-    if ui
-        .button(tr("Khôi phục mặc định", "Restore defaults"))
-        .clicked()
-    {
-        *p = Preferences::default();
-    }
+    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
+        .default_open(false)
+        .show(ui, |ui| {
+            if crate::ui::toolbar::panels::toggle_row(
+                ui,
+                pp,
+                None,
+                tr("Chụp khi thả chuột", "Capture on release"),
+                p.capture_on_release,
+            ) {
+                p.capture_on_release = !p.capture_on_release;
+            }
+            if crate::ui::toolbar::panels::toggle_row(
+                ui,
+                pp,
+                None,
+                tr("Bảo vệ clipboard", "Protect clipboard"),
+                p.clipboard_protect,
+            ) {
+                p.clipboard_protect = !p.clipboard_protect;
+            }
+            if crate::ui::toolbar::panels::toggle_row(
+                ui,
+                pp,
+                None,
+                tr("Bắt cạnh cửa sổ", "Snap to windows"),
+                p.effects.snap,
+            ) {
+                p.effects.snap = !p.effects.snap;
+            }
+            if p.format != "png" {
+                slider(
+                    ui,
+                    tr("Chất lượng", "Quality"),
+                    &mut p.quality,
+                    1..=100,
+                    "%",
+                );
+            }
+        });
     None
 }

@@ -10,7 +10,9 @@ pub enum ScFilter {
     All,
     Bound,
     Unbound,
+    Disabled,
     Conflict,
+    Error,
     Changed,
 }
 

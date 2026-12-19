@@ -145,7 +145,7 @@ pub fn default_text(id: Id) -> Option<&'static str> {
         Id::Record => Some("ctrl+shift+r"),
         Id::Pause => Some("ctrl+shift+p"),
         Id::Show => Some("ctrl+shift+space"),
-        Id::Stop => None,
+        Id::Stop | Id::AddSession | Id::ToggleShow | Id::Collapse | Id::Expand => None,
     }
 }
 

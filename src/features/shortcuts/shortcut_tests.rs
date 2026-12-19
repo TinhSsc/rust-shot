@@ -48,7 +48,7 @@ fn text_rect_containing(out: &FullOutput, want: &str) -> Rect {
 fn open_shortcuts(ctx: &Context, s: &mut State) {
     s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 4;
     s.prefs.reduce_motion = true;
     frame(ctx, s, vec![]);
 }
@@ -360,7 +360,7 @@ fn settings_group_shortcuts_keycaps_fit_in_both_themes() {
             ..Default::default()
         };
         a.prefs.reduce_motion = true;
-        a.group = 5;
+        a.group = 4;
         let (out, _) = frame(&ctx, &mut a, vec![]);
         let all = texts(&out);
         for chip in ["Ctrl", "Shift", "S", "R", "P", "Space", "Gán phím"] {

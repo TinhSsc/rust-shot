@@ -6,3 +6,5 @@ output/
 
 # Environment
 .env
+.serena/
+review/

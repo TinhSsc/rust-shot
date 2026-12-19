@@ -14,9 +14,11 @@ impl App {
                     .prefs
                     .tr("Chưa chụp được ảnh", "Unable to capture")
                     .into();
-                let n = self.bar.notices.last_mut().unwrap();
-                n.title = title;
-                n.retry = Some((Mode::Photo, area));
+                if let Some(n) = self.bar.visible_notice_mut() {
+                    n.title = title;
+                    n.kind = crate::ui::toolbar::NoticeKind::Pending;
+                    n.retry = Some((Mode::Photo, area));
+                }
                 return;
             }
         };
@@ -71,34 +73,18 @@ impl App {
             text = format!("{}  •  {} × {}", ext, area.w, area.h);
         }
         let manual = !saved_ok && !copied_ok && !save_failed && !copy_failed;
-        let title = if manual {
-            self.bar
-                .prefs
-                .tr("Đã chụp · Chưa lưu", "Captured · Not saved")
-        } else if saved_ok && copied_ok {
-            self.bar.prefs.tr("Đã lưu và sao chép", "Saved and copied")
-        } else if saved_ok && copy_failed {
-            self.bar
-                .prefs
-                .tr("Ảnh đã lưu, chưa sao chép được", "Saved, copy failed")
-        } else if copied_ok && save_failed {
-            self.bar
-                .prefs
-                .tr("Đã sao chép, chưa lưu được ảnh", "Copied, save failed")
-        } else if error {
-            t.notice_photo_fail
-        } else if copied_ok {
-            t.notice_copied
-        } else {
-            t.notice_photo
-        };
+        let title = self.photo_title(manual, saved_ok, copied_ok, copy_failed, save_failed, error);
         self.notice(title.into(), text, error, path, Some(out.image));
-        if error {
-            let notice = self.bar.notices.last_mut().unwrap();
-            notice.save_failed = save_failed;
-            notice.copy_failed = copy_failed;
+        self.finish_photo_notice(error, manual, save_failed, copy_failed);
+        let hide_after =
+            (self.tray_hidden || self.temp_open) && !error && self.jobs.pending.is_none();
+        if hide_after {
+            self.temp_open = false;
+            self.hidden = true;
+        } else if !error {
+            self.temp_open = false;
+            self.hidden = false;
         }
-        self.hidden = self.tray_hidden && !error;
     }
     pub(super) fn session_done(&mut self, id: u64, out: recording::SessionOutcome) {
         if self.jobs.video.as_ref().is_none_or(|v| v.id != id) {
@@ -116,7 +102,11 @@ impl App {
         if self.bar.confirm_open() {
             self.bar.panel = Panel::None;
         }
-        self.hidden = self.tray_hidden && out.saved() == out.outputs.len();
+        let full_success = out.saved() == out.outputs.len() && !out.interrupted;
+        self.hidden = (self.tray_hidden || self.temp_open) && full_success;
+        if full_success {
+            self.temp_open = false;
+        }
         let mut saved_paths = Vec::new();
         for output in &out.outputs {
             if output.state == BranchState::Saved {
@@ -126,7 +116,9 @@ impl App {
         }
         self.remember_session(&out);
         if out.saved() > 0 {
-            self.feedback.saved = Some((v.area, Instant::now()));
+            if out.all_saved() && !out.interrupted {
+                self.feedback.saved = Some((v.area, Instant::now()));
+            }
             let names: Vec<String> = saved_paths
                 .iter()
                 .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -165,8 +157,11 @@ impl App {
             let partial = out.saved() != out.outputs.len();
             self.notice(title, message, partial, saved_paths.first().cloned(), None);
             let rows = self.output_rows(&out.outputs, retry.as_deref());
-            if let Some(notice) = self.bar.notices.last_mut() {
+            if let Some(notice) = self.bar.visible_notice_mut() {
                 notice.rows = rows;
+                if partial {
+                    notice.kind = crate::ui::toolbar::NoticeKind::Warning;
+                }
             }
         } else {
             self.quitting = false;
@@ -234,7 +229,15 @@ impl App {
         let v = self.jobs.video.take().unwrap();
         let elapsed = v.control.snapshot().elapsed;
         self.bar.folded = false;
-        self.hidden = self.tray_hidden && result.is_ok();
+        let cancelled = result.as_deref().is_ok_and(|s| s == recording::CANCELLED);
+        if cancelled {
+            self.bar.idle_since = None;
+            return;
+        }
+        self.hidden = (self.tray_hidden || self.temp_open) && result.is_ok();
+        if result.is_ok() {
+            self.temp_open = false;
+        }
         self.bar.idle_since = None;
         if !self.bar.selecting {
             self.bar.mode = Mode::Video;
@@ -268,14 +271,72 @@ impl App {
                 if !elapsed.is_zero() {
                     self.bar.source = Some(v.area);
                     self.bar.failed_video = Some(v.path);
-                    let n = self.bar.notices.last_mut().unwrap();
-                    n.title = self
+                    let fail_title: String = self
                         .bar
                         .prefs
                         .tr("Lỗi lưu video", "Video save failed")
                         .into();
-                    n.retry = Some((Mode::Video, v.area));
+                    if let Some(n) = self.bar.visible_notice_mut() {
+                        n.title = fail_title;
+                        n.kind = crate::ui::toolbar::NoticeKind::Error;
+                        n.retry = Some((Mode::Video, v.area));
+                    }
                 }
+            }
+        }
+    }
+}
+
+impl App {
+    #[allow(clippy::too_many_arguments)]
+    fn photo_title(
+        &self,
+        manual: bool,
+        saved_ok: bool,
+        copied_ok: bool,
+        copy_failed: bool,
+        save_failed: bool,
+        error: bool,
+    ) -> &'static str {
+        let t = self.bar.prefs.lang.text();
+        let title = if manual {
+            self.bar
+                .prefs
+                .tr("Đã chụp · Chưa lưu", "Captured · Not saved")
+        } else if saved_ok && copied_ok {
+            self.bar.prefs.tr("Đã lưu và sao chép", "Saved and copied")
+        } else if saved_ok && copy_failed {
+            self.bar
+                .prefs
+                .tr("Ảnh đã lưu, chưa sao chép được", "Saved, copy failed")
+        } else if copied_ok && save_failed {
+            self.bar
+                .prefs
+                .tr("Đã sao chép, chưa lưu được ảnh", "Copied, save failed")
+        } else if error {
+            t.notice_photo_fail
+        } else if copied_ok {
+            t.notice_copied
+        } else {
+            t.notice_photo
+        };
+        title
+    }
+    fn finish_photo_notice(
+        &mut self,
+        error: bool,
+        manual: bool,
+        save_failed: bool,
+        copy_failed: bool,
+    ) {
+        if let Some(notice) = self.bar.visible_notice_mut() {
+            if error {
+                notice.save_failed = save_failed;
+                notice.copy_failed = copy_failed;
+            }
+            if manual {
+                notice.kind = crate::ui::toolbar::NoticeKind::Pending;
+                notice.error = false;
             }
         }
     }

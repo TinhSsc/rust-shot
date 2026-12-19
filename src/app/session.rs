@@ -5,13 +5,14 @@ use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
+type Statuses = Arc<Mutex<Vec<recording::BranchStatus>>>;
 pub struct Video {
     pub id: u64,
     pub area: Region,
     pub control: recording::Control,
     pub path: PathBuf,
     pub plan: Option<resolve::ResolvedPlan>,
-    pub statuses: Option<Arc<Mutex<Vec<recording::BranchStatus>>>>,
+    pub statuses: Option<Statuses>,
 }
 #[derive(Default)]
 pub struct Jobs {
@@ -77,11 +78,12 @@ impl App {
         self.bar.panel = Panel::None;
         self.bar.selecting = false;
         self.anchor = None;
-        self.overlay.hide();
         self.tips.dismiss();
         if seconds == 0 {
+            self.overlay.hide();
             self.start(mode, r, p.clone())
         } else {
+            self.overlay.selection(Some(r));
             self.bar.folded = false;
             self.bar.countdown = Some(seconds.into());
             self.jobs.pending = Some((
@@ -92,6 +94,48 @@ impl App {
             ))
         }
     }
+
+    fn resolve_plan(
+        &mut self,
+        set: &crate::core::export::ExportSet,
+        p: &Preferences,
+        r: Region,
+        id: u64,
+        t: &crate::i18n::Text,
+    ) -> Result<(resolve::ResolvedPlan, Statuses), String> {
+        let session = format!("{}-{:x}", chrono::Local::now().format("%Y%m%d-%H%M%S"), id);
+        let plan_sources = if self.bar.sources.len() > 1 && p.video.multi_source {
+            self.bar.sources.areas()
+        } else {
+            vec![r]
+        };
+        let input = resolve::PlanInput {
+            source: r,
+            sources: plan_sources,
+            source_fps: p.video.fps.max(30),
+            dir: p.directories[1].clone(),
+            prefix: p.prefix.clone(),
+            session,
+            probe: p.export.probe.clone(),
+            source_mode: p.sources,
+            merge_layout: p.merge_layout,
+        };
+        match resolve::resolve(set, &input) {
+            Ok(pl) => {
+                let st = recording::multi::statuses(&pl);
+                Ok((pl, st))
+            }
+            Err(issues) => {
+                let vi = p.lang == crate::i18n::Language::Vi;
+                Err(issues
+                    .iter()
+                    .find(|i| i.is_error())
+                    .map(|i| i.code.text(vi))
+                    .unwrap_or_else(|| t.capture_fail.to_owned()))
+            }
+        }
+    }
+
     pub(super) fn start(&mut self, mode: Mode, r: Region, p: Preferences) {
         let video = mode == Mode::Video;
         if video && self.jobs.video.is_some() {
@@ -127,27 +171,12 @@ impl App {
         if video {
             self.feedback.saved = None;
             if let Some(set) = p.export.applied.clone() {
-                let session = format!("{}-{:x}", chrono::Local::now().format("%Y%m%d-%H%M%S"), id);
-                let input = resolve::PlanInput {
-                    source: r,
-                    source_fps: p.video.fps.max(30),
-                    dir: p.directories[1].clone(),
-                    prefix: p.prefix.clone(),
-                    session,
-                    probe: p.export.probe.clone(),
-                };
-                match resolve::resolve(&set, &input) {
-                    Ok(pl) => {
-                        statuses = Some(recording::multi::statuses(&pl));
+                match self.resolve_plan(&set, &p, r, id, t) {
+                    Ok((pl, st)) => {
                         plan = Some(pl);
+                        statuses = Some(st);
                     }
-                    Err(issues) => {
-                        let vi = p.lang == crate::i18n::Language::Vi;
-                        let msg = issues
-                            .iter()
-                            .find(|i| i.is_error())
-                            .map(|i| i.code.text(vi))
-                            .unwrap_or_else(|| t.capture_fail.to_owned());
+                    Err(msg) => {
                         self.error(msg);
                         return;
                     }
@@ -191,9 +220,14 @@ impl App {
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
                         let out = if deferred {
-                            recording::deferred::record(pl, control, statuses, *t, |bmp| {
-                                recording::grab(bmp, r, show_cursor)
-                            })
+                            recording::deferred::record_with_keep(
+                                pl,
+                                control,
+                                statuses,
+                                *t,
+                                |bmp| recording::grab(bmp, r, show_cursor),
+                                p.keep_source,
+                            )
                         } else {
                             recording::multi::run(pl, control, statuses, *t, |bmp| {
                                 recording::grab(bmp, r, show_cursor)
@@ -209,11 +243,12 @@ impl App {
             } else {
                 let result = capture::screenshot(r, t).map(|img| {
                     bus.send(Action::Captured(id, r));
-                    capture::Output::deliver(
+                    capture::Output::deliver_with(
                         img,
                         p.save_image.then_some(path.as_path()),
                         p.copy,
-                        capture::copy,
+                        p.clipboard_protect,
+                        p.quality,
                     )
                 });
                 bus.send(Action::Photo(id, result));

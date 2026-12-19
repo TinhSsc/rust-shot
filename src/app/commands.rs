@@ -1,5 +1,4 @@
 use super::*;
-use crate::core::export::resolve;
 use crate::platform::overlay::Drag;
 use crate::ui::toolbar::{Command, Panel};
 use shell::Action;
@@ -29,23 +28,7 @@ impl App {
             }
             Command::ExportCheck => self.check_export(),
             Command::ExportPreview => self.preview_export(),
-            Command::RetryDeferred(session) => {
-                let bus = self.shell.bus.clone();
-                let t = *self.bar.prefs.lang.text();
-                std::thread::spawn(move || {
-                    let result = std::fs::read(recording::deferred::plan_path(&session))
-                        .map_err(|e| e.to_string())
-                        .and_then(|bytes| {
-                            serde_json::from_slice::<resolve::ResolvedPlan>(&bytes)
-                                .map_err(|e| e.to_string())
-                        })
-                        .and_then(|plan| recording::deferred::convert_all(&plan, t));
-                    match result {
-                        Ok(outputs) => bus.send(Action::Retried(session, outputs)),
-                        Err(e) => bus.send(Action::Error(e)),
-                    }
-                });
-            }
+            Command::RetryDeferred(session) => self.retry_deferred(session),
             Command::CopyPath(path) => {
                 let bus = self.shell.bus.clone();
                 std::thread::spawn(move || {
@@ -122,6 +105,12 @@ impl App {
                     bus.send(Action::Recovered(result));
                 });
             }
+            Command::Dismiss => {
+                self.bar.panel = Panel::None;
+                self.bar.section = false;
+                self.bar.confirm_discard = None;
+            }
+            Command::RetrySave => self.retry_save(),
             Command::Cancel => {
                 self.jobs.pending = None;
                 self.bar.countdown = None;
@@ -141,6 +130,15 @@ impl App {
                     self.bar.mode = Mode::Photo
                 }
                 if self.bar.accept_region(r) {
+                    if self.bar.mode == Mode::Video && self.jobs.video.is_none() {
+                        if self.bar.sources.selected().is_some() {
+                            self.bar.sources.update_selected(r);
+                        } else {
+                            self.bar
+                                .sources
+                                .add(crate::core::source::SourceKind::Region, r, None);
+                        }
+                    }
                     self.request(r);
                 }
             }
@@ -206,12 +204,56 @@ impl App {
                 self.anchor = None;
                 match self.bar.selection {
                     Some(r) if start != end => {
+                        if self.bar.mode == Mode::Photo && !self.bar.prefs.capture_on_release {
+                            self.bar.selection = Some(r);
+                            self.bar.selecting = true;
+                            self.bar.dragging = false;
+                            break;
+                        }
                         if self.bar.accept_region(r) {
                             self.request(r);
                             break;
                         }
                     }
                     _ => self.bar.selection = old,
+                }
+            }
+        }
+    }
+}
+
+impl App {
+    fn retry_deferred(&mut self, session: String) {
+        let bus = self.shell.bus.clone();
+        let t = *self.bar.prefs.lang.text();
+        let options = recording::deferred::RetryOptions {
+            keep: self.bar.prefs.keep_source,
+            ..Default::default()
+        };
+        std::thread::spawn(
+            move || match recording::deferred::retry_failed(&session, t, options) {
+                Ok(outputs) => bus.send(Action::Retried(session, outputs)),
+                Err(e) => bus.send(Action::Error(e)),
+            },
+        );
+    }
+    fn retry_save(&mut self) {
+        if let Some(p) = self.pending_save.take() {
+            match p.save() {
+                Ok(()) => {
+                    self.bar.save_pending = false;
+                    self.last_prefs = self.bar.prefs.clone();
+                    let title = self
+                        .bar
+                        .prefs
+                        .tr("Đã lưu thay đổi", "Changes saved")
+                        .to_owned();
+                    self.notice(title, String::new(), false, None, None);
+                }
+                Err(e) => {
+                    self.pending_save = Some(p);
+                    self.error(e.to_string());
+                    self.bar.save_pending = true;
                 }
             }
         }

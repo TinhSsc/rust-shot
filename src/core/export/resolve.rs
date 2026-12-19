@@ -1,14 +1,25 @@
+mod paths;
+pub use paths::*;
+
 use super::compose;
 use super::*;
+use crate::core::source::{MergeLayout, SourceMode};
 use crate::Region;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub use super::plan::{OutputPlan, PlanInput, ResolvedPlan};
 
 pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<validate::Issue>> {
+    let sources = input.all_sources();
+    if sources.is_empty() || sources.iter().any(|s| s.w < 2 || s.h < 2) {
+        return Err(vec![validate::Issue {
+            output: String::new(),
+            code: validate::IssueCode::NoSources,
+        }]);
+    }
     let issues = validate::validate_source(
         set,
-        (input.source.w.max(2) as u32, input.source.h.max(2) as u32),
+        (sources[0].w.max(2) as u32, sources[0].h.max(2) as u32),
         input.source_fps.max(1),
     );
     if validate::errors(&issues) > 0 {
@@ -19,11 +30,21 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
         h: input.source.h & !1,
         ..input.source
     };
-    let (sw, sh) = (source.w as u32, source.h as u32);
     let mut outputs = Vec::new();
     let mut used = std::collections::BTreeSet::new();
-    for (index, draft) in set.enabled().enumerate() {
-        outputs.push(resolve_output(draft, index, sw, sh, input, &mut used));
+    let specs = build_specs(set, &sources, input);
+    if specs.len() > MAX_OUTPUTS {
+        return Err(vec![validate::Issue {
+            output: String::new(),
+            code: validate::IssueCode::TooManyOutputs,
+        }]);
+    }
+    for (index, (draft, group, suffix)) in specs.iter().enumerate() {
+        let group = group.clone().unwrap_or_else(|| vec![source]);
+        let (sw, sh) = source_dimensions(&group, input.merge_layout);
+        outputs.push(resolve_output(
+            draft, index, suffix, group, sw, sh, input, &mut used,
+        ));
     }
     if outputs.is_empty() {
         return Err(vec![validate::Issue {
@@ -37,14 +58,52 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
         .max()
         .unwrap_or(30)
         .min(input.source_fps.max(1));
+    let mode = match set.mode {
+        RunMode::Auto => decide_auto_mode(input, outputs.len()),
+        other => other,
+    };
     Ok(ResolvedPlan {
         session_id: input.session.clone(),
         source,
+        sources,
         capture_fps,
-        mode: set.mode,
+        mode,
         outputs,
     })
 }
+
+pub fn source_dimensions(sources: &[Region], layout: MergeLayout) -> (u32, u32) {
+    let even = |v: i32| (v.max(2) as u32) & !1;
+    if sources.len() <= 1 {
+        return sources
+            .first()
+            .map(|s| (even(s.w), even(s.h)))
+            .unwrap_or((2, 2));
+    }
+    let max_w = sources.iter().map(|s| s.w.max(2)).max().unwrap_or(2);
+    let max_h = sources.iter().map(|s| s.h.max(2)).max().unwrap_or(2);
+    let n = sources.len() as i32;
+    match layout {
+        MergeLayout::Pip => (even(max_w), even(max_h)),
+        MergeLayout::Horizontal => (even(max_w * n), even(max_h)),
+        MergeLayout::Vertical => (even(max_w), even(max_h * n)),
+        MergeLayout::Grid => {
+            let cols = (n as f64).sqrt().ceil() as i32;
+            let rows = (n + cols - 1) / cols;
+            (even(max_w * cols), even(max_h * rows))
+        }
+    }
+}
+
+pub fn decide_auto_mode(input: &PlanInput, outputs: usize) -> RunMode {
+    let gpu_ready = input.probe.checked && (input.probe.nvenc || input.probe.qsv || input.probe.mf);
+    if gpu_ready && outputs <= MAX_OUTPUTS {
+        RunMode::Simultaneous
+    } else {
+        RunMode::Deferred
+    }
+}
+
 struct OutputShape {
     width: u32,
     height: u32,
@@ -93,6 +152,7 @@ fn output_shape(draft: &OutputDraft, sw: u32, sh: u32, input: &PlanInput) -> Out
 fn output_paths(
     draft: &OutputDraft,
     index: usize,
+    suffix: &str,
     input: &PlanInput,
     used: &mut std::collections::BTreeSet<String>,
 ) -> (PathBuf, PathBuf) {
@@ -106,7 +166,7 @@ fn output_paths(
         &draft.file.name,
         prefix,
         &input.session,
-        &draft.sample_suffix(index),
+        suffix,
         index,
         &draft.name,
     );
@@ -121,20 +181,28 @@ fn build_plan(
     shape: OutputShape,
     sw: u32,
     sh: u32,
+    group: Vec<Region>,
     input: &PlanInput,
     paths: (PathBuf, PathBuf),
 ) -> OutputPlan {
     let composition = draft.comp();
     let alpha = composition.background.is_transparent()
         && compose::alpha_supported(draft.encode.container, draft.encode.codec);
-    let graph = compose::filter_complex(
-        &composition,
-        (sw, sh),
-        (shape.width, shape.height),
-        shape.fps,
-    );
-    let bg_inputs =
-        compose::background_inputs(&composition, (shape.width, shape.height), shape.fps);
+    let graph = if group.len() > 1 {
+        "[0:v]format=yuv420p[out]".to_string()
+    } else {
+        compose::filter_complex(
+            &composition,
+            (sw, sh),
+            (shape.width, shape.height),
+            shape.fps,
+        )
+    };
+    let bg_inputs = if group.len() > 1 {
+        Vec::new()
+    } else {
+        compose::background_inputs(&composition, (shape.width, shape.height), shape.fps)
+    };
     let (final_path, temp) = paths;
     let _ = input;
     OutputPlan {
@@ -159,19 +227,74 @@ fn build_plan(
         bg_inputs,
         temp,
         final_path,
+        sources: group,
     }
 }
+fn build_specs(
+    set: &ExportSet,
+    sources: &[Region],
+    input: &PlanInput,
+) -> Vec<(OutputDraft, Option<Vec<Region>>, String)> {
+    let enabled: Vec<&OutputDraft> = set.enabled().collect();
+    let n = sources.len();
+    let mut specs: Vec<(OutputDraft, Option<Vec<Region>>, String)> = Vec::new();
+    if n <= 1 {
+        for (index, draft) in enabled.iter().enumerate() {
+            specs.push((
+                (*draft).clone(),
+                Some(vec![sources[0]]),
+                draft.sample_suffix(index),
+            ));
+        }
+    } else {
+        let add_separate = |specs: &mut Vec<(OutputDraft, Option<Vec<Region>>, String)>| {
+            for (index, draft) in enabled.iter().enumerate() {
+                for (si, s) in sources.iter().enumerate() {
+                    let label = crate::core::source::Source::label_for(si);
+                    let mut d = (*draft).clone();
+                    d.id = format!("{}-{}", draft.id, label.to_lowercase());
+                    d.name = format!("{} {}", draft.name, label);
+                    let suffix = format!("{}-{}", draft.sample_suffix(index), label.to_lowercase());
+                    specs.push((d, Some(vec![*s]), suffix));
+                }
+            }
+        };
+        let add_merged = |specs: &mut Vec<(OutputDraft, Option<Vec<Region>>, String)>| {
+            for (index, draft) in enabled.iter().enumerate() {
+                let mut d = (*draft).clone();
+                d.id = format!("{}-merged", draft.id);
+                d.name = format!("{} (gộp)", draft.name);
+                let suffix = format!("{}-merged", draft.sample_suffix(index));
+                specs.push((d, Some(sources.to_vec()), suffix));
+            }
+        };
+        match input.source_mode {
+            SourceMode::Auto | SourceMode::Merged => add_merged(&mut specs),
+            SourceMode::Separate => add_separate(&mut specs),
+            SourceMode::Both => {
+                add_separate(&mut specs);
+                add_merged(&mut specs);
+            }
+        }
+    }
+
+    specs
+}
+
+#[allow(clippy::too_many_arguments)]
 fn resolve_output(
     draft: &OutputDraft,
     index: usize,
+    suffix: &str,
+    group: Vec<Region>,
     sw: u32,
     sh: u32,
     input: &PlanInput,
     used: &mut std::collections::BTreeSet<String>,
 ) -> OutputPlan {
     let shape = output_shape(draft, sw, sh, input);
-    let paths = output_paths(draft, index, input, used);
-    build_plan(draft, shape, sw, sh, input, paths)
+    let paths = output_paths(draft, index, suffix, input, used);
+    build_plan(draft, shape, sw, sh, group, input, paths)
 }
 
 fn pick_encoder(codec: Codec, pref: Encoder, probe: &ProbeCache) -> &'static str {
@@ -207,93 +330,6 @@ fn pick_encoder(codec: Codec, pref: Encoder, probe: &ProbeCache) -> &'static str
 
 pub fn estimate_mb_per_min(kbps: u32) -> f64 {
     kbps as f64 * 60.0 / 8000.0
-}
-
-pub fn file_stem(
-    template: &str,
-    prefix: &str,
-    session: &str,
-    suffix: &str,
-    index: usize,
-    name: &str,
-) -> String {
-    let tpl = if template.trim().is_empty() {
-        "{session}-{suffix}"
-    } else {
-        template
-    };
-    let mut stem = tpl
-        .replace("{session}", session)
-        .replace("{suffix}", suffix)
-        .replace("{index}", &(index + 1).to_string())
-        .replace("{name}", name)
-        .replace(".{ext}", "")
-        .replace("{ext}", "");
-    if !prefix.trim().is_empty() {
-        stem = format!("{}_{stem}", prefix.trim());
-    }
-    let cleaned: String = stem
-        .chars()
-        .map(|c| {
-            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
-                '-'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let mut out = cleaned.trim().trim_end_matches(['.', ' ']).to_owned();
-    while out.contains("--") {
-        out = out.replace("--", "-");
-    }
-    if out.is_empty() {
-        out = format!("{session}-{suffix}");
-    }
-    if validate::reserved(&out) {
-        out.insert_str(0, "file-");
-    }
-    out.chars().take(120).collect()
-}
-
-fn unique_stem(
-    dir: &Path,
-    stem: &str,
-    ext: &str,
-    used: &mut std::collections::BTreeSet<String>,
-) -> String {
-    let mut candidate = stem.to_owned();
-    let mut n = 1;
-    loop {
-        let key = format!("{}-{candidate}.{ext}", dir.display()).to_lowercase();
-        let exists = dir.join(format!("{candidate}.{ext}")).exists();
-        if !exists && used.insert(key) {
-            return candidate;
-        }
-        candidate = format!("{stem}-{n}");
-        n += 1;
-        if n > 999 {
-            return candidate;
-        }
-    }
-}
-
-fn temp_path(final_path: &Path, used: &mut std::collections::BTreeSet<String>) -> PathBuf {
-    let dir = final_path.parent().unwrap_or(Path::new("."));
-    let stem = final_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".into());
-    let ext = final_path
-        .extension()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "mp4".into());
-    let mut candidate = dir.join(format!(".{stem}.part.{ext}"));
-    let mut n = 1;
-    while candidate.exists() || !used.insert(candidate.display().to_string().to_lowercase()) {
-        candidate = dir.join(format!(".{stem}.part{n}.{ext}"));
-        n += 1;
-    }
-    candidate
 }
 
 #[cfg(test)]

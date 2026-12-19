@@ -36,7 +36,7 @@ fn text_rects(out: &FullOutput, want: &str) -> Vec<Rect> {
 fn open_shortcuts(ctx: &Context, s: &mut State) {
     s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 4;
     s.prefs.reduce_motion = true;
     frame(ctx, s, vec![]);
 }

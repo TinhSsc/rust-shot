@@ -23,11 +23,14 @@ impl App {
             set,
             &resolve::PlanInput {
                 source: self.export_source(),
+                sources: self.bar.sources.areas(),
                 source_fps: self.bar.source_fps(),
                 dir: self.bar.prefs.directories[1].clone(),
                 prefix: self.bar.prefs.prefix.clone(),
                 session,
                 probe: self.bar.prefs.export.probe.clone(),
+                source_mode: self.bar.prefs.sources,
+                merge_layout: self.bar.prefs.merge_layout,
             },
         )
     }

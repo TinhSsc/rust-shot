@@ -305,7 +305,12 @@ fn every_action_has_one_entry_and_unique_global_keys() {
 
 #[test]
 fn default_table_matches_the_shipped_shortcuts() {
-    assert_eq!(Id::ALL.len(), 5);
+    assert_eq!(Id::ALL.len(), crate::core::shortcuts::COUNT);
+    let defaults = Shortcuts::default();
+    for id in [Id::AddSession, Id::ToggleShow, Id::Collapse, Id::Expand] {
+        assert_eq!(default_text(id), None);
+        assert_eq!(defaults.get(id).key, None);
+    }
     assert_eq!(default_text(Id::Shot), Some("ctrl+shift+s"));
     assert_eq!(default_text(Id::Record), Some("ctrl+shift+r"));
     assert_eq!(default_text(Id::Pause), Some("ctrl+shift+p"));

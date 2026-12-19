@@ -1,5 +1,6 @@
 use super::*;
 use crate::core::export::validate;
+use std::path::Path;
 
 fn source(w: i32, h: i32) -> Region {
     Region { x: 0, y: 0, w, h }
@@ -8,11 +9,14 @@ fn source(w: i32, h: i32) -> Region {
 fn input(dir: &Path) -> PlanInput {
     PlanInput {
         source: source(1920, 1080),
+        sources: Vec::new(),
         source_fps: 30,
         dir: dir.to_path_buf(),
         prefix: "rust-shot".into(),
         session: "20261214-103000-a7".into(),
         probe: ProbeCache::default(),
+        source_mode: crate::core::source::SourceMode::Auto,
+        merge_layout: crate::core::source::MergeLayout::Grid,
     }
 }
 
@@ -83,9 +87,9 @@ fn resolve_three_outputs_with_names_and_args() {
                 .into_owned()
         })
         .collect();
-    assert_eq!(names[0], "rust-shot_20261214-103000-a7-youtube.mp4");
-    assert_eq!(names[1], "rust-shot_20261214-103000-a7-tiktok.mp4");
-    assert_eq!(names[2], "rust-shot_20261214-103000-a7-square.mp4");
+    assert_eq!(names[0], "rust-shot-20261214-103000-a7-1-youtube.mp4");
+    assert_eq!(names[1], "rust-shot-20261214-103000-a7-2-tiktok.mp4");
+    assert_eq!(names[2], "rust-shot-20261214-103000-a7-3-square.mp4");
     let args = a.ffmpeg_args();
     assert!(args.contains(&"rawvideo".into()));
     assert!(args.contains(&"libx264".into()));
@@ -152,10 +156,94 @@ fn estimate_and_sanitising() {
     assert!((estimate_mb_per_min(23_000) - 172.5).abs() < 0.01);
     assert_eq!(
         file_stem("{session}-{suffix}.{ext}", "p", "s", "tiktok", 0, "TikTok"),
-        "p_s-tiktok"
+        "s-tiktok"
     );
     assert_eq!(file_stem("", "", "s", "a/b", 0, "x"), "s-a-b");
     assert_eq!(file_stem("CON", "", "s", "x", 0, "y"), "file-CON");
     assert_eq!(file_stem("", "", "s", "CON", 0, "x"), "s-CON");
     assert_eq!(file_stem("{bogus}", "", "s", "x", 0, "y"), "{bogus}");
+}
+
+#[test]
+fn multi_source_rules_cover_auto_separate_merged_both() {
+    use crate::core::source::SourceMode;
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-multi-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    for n in 0..=4usize {
+        let sources: Vec<Region> = (0..n).map(|i| source(100 + i as i32 * 10, 80)).collect();
+        for mode in [
+            SourceMode::Auto,
+            SourceMode::Separate,
+            SourceMode::Merged,
+            SourceMode::Both,
+        ] {
+            let mut set = set3();
+            set.outputs.truncate(1);
+            let mut inp = input(&dir);
+            inp.sources = if n == 0 { Vec::new() } else { sources.clone() };
+            if n == 0 {
+                inp.source = source(0, 0);
+            }
+            inp.source_mode = mode;
+            let result = resolve(&set, &inp);
+            if n == 0 {
+                let err = result.unwrap_err();
+                assert!(err.iter().any(|i| i.code == validate::IssueCode::NoSources));
+                continue;
+            }
+            let expected = match mode {
+                SourceMode::Auto | SourceMode::Merged => 1,
+                SourceMode::Separate => n,
+                SourceMode::Both if n == 1 => 1,
+                SourceMode::Both => n + 1,
+            };
+            if expected > 3 {
+                let err = result.unwrap_err();
+                assert!(err
+                    .iter()
+                    .any(|i| i.code == validate::IssueCode::TooManyOutputs));
+                continue;
+            }
+            let plan = result.unwrap();
+            assert_eq!(plan.outputs.len(), expected, "n={n} mode={mode:?}");
+            assert_eq!(plan.sources.len(), n);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn multi_source_over_limit_reports_too_many_outputs() {
+    use crate::core::source::SourceMode;
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-over-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut set = set3();
+    set.outputs.truncate(1);
+    set.outputs[0].fps = 30;
+    set.outputs[0].fps_source = true;
+    let mut inp = input(&dir);
+    inp.sources = (0..4).map(|i| source(100 + i, 80)).collect();
+    inp.source_mode = SourceMode::Both;
+    let err = resolve(&set, &inp).unwrap_err();
+    assert!(err
+        .iter()
+        .any(|i| i.code == validate::IssueCode::TooManyOutputs));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn auto_mode_prefers_simultaneous_only_with_verified_gpu() {
+    let dir = std::env::temp_dir().to_path_buf();
+    let mut inp = input(&dir);
+    inp.probe = ProbeCache::default();
+    assert_eq!(decide_auto_mode(&inp, 1), RunMode::Deferred);
+    inp.probe.checked = true;
+    inp.probe.nvenc = true;
+    assert_eq!(decide_auto_mode(&inp, 1), RunMode::Simultaneous);
 }

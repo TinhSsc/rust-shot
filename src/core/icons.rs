@@ -1,4 +1,5 @@
 use eframe::egui::*;
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
     Warning,
@@ -15,6 +16,7 @@ pub enum Icon {
     Stop,
     Sliders,
     Keyboard,
+    #[allow(dead_code)]
     Bell,
     Palette,
     ChevronRight,

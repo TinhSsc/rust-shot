@@ -14,4 +14,5 @@ pub use id::*;
 pub use keys::*;
 pub use mods::*;
 
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
+pub const COUNT: usize = 9;

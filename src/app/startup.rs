@@ -16,55 +16,25 @@ impl App {
         let hwnd = handle.hwnd.get();
         toolbar::setup(&cc.egui_ctx);
         let t = prefs.lang.text();
-        let mut shell = match Shell::new(cc.egui_ctx.clone(), hwnd, t) {
-            Ok(shell) => shell,
-            Err(e) => {
-                crate::logging::event("SHELL_ERROR", &e.to_string());
-                return Err(e);
-            }
-        };
+        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, t).inspect_err(|e| {
+            crate::logging::event("SHELL_ERROR", &e.to_string());
+        })?;
         shell.bind(&prefs);
-        let overlay = match Overlay::new(hwnd as _, cc.egui_ctx.clone()) {
-            Ok(overlay) => overlay,
-            Err(e) => {
-                crate::logging::event("OVERLAY_ERROR", &e.to_string());
-                return Err(format!("{} · {e}", t.overlay_error).into());
-            }
-        };
+        let overlay = Overlay::new(hwnd as _, cc.egui_ctx.clone()).map_err(|e| {
+            crate::logging::event("OVERLAY_ERROR", &e.to_string());
+            format!("{} · {e}", t.overlay_error)
+        })?;
         crate::logging::event(
             "OVERLAY",
             &format!("screen={}x{}", overlay.screen.w, overlay.screen.h),
         );
         let mut prefs = prefs;
+        prefs.export.apply_default_template();
         prefs.area = prefs
             .area
             .filter(|r| r.intersection(overlay.screen) == Some(*r) && prefs.remember_area);
-        crate::logging::event(
-            "SETTINGS",
-            &format!(
-                "mode={} remember_area={}",
-                if prefs.mode == Mode::Video {
-                    "video"
-                } else {
-                    "photo"
-                },
-                prefs.remember_area
-            ),
-        );
-        let history = preferences::config()
-            .ok()
-            .and_then(|d| std::fs::read(d.join("history.json")).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
         let pos = prefs.position.filter(|_| prefs.remember_position);
-        let mut bar = toolbar::State {
-            history,
-            sessions: storage::load_sessions(),
-            sc_errors: shell.errors.clone(),
-            shortcuts_page: Some(crate::features::shortcuts::adapter::page),
-            export_page: Some(crate::features::export::adapter::page),
-            ..toolbar::State::idle(prefs.clone())
-        };
+        let bar = startup_bar(&prefs, &shell, autostart);
         crate::logging::event(
             "NAV",
             &format!(
@@ -77,25 +47,110 @@ impl App {
                 bar.selecting
             ),
         );
-        if autostart {
-            bar.selecting = false;
-        }
-        Ok(Self {
+        apply_topmost(hwnd, prefs.always_on_top);
+        let launch = startup_launch(&prefs, autostart);
+        let mut app = Self {
             shell,
             overlay,
             tips: crate::platform::tooltips::Tooltips::new(hwnd as _),
             bar,
-            hidden: false,
-            tray_hidden: false,
+            hidden: autostart,
+            tray_hidden: autostart,
             jobs: Default::default(),
             anchor: None,
             quitting: false,
             pos,
             offset: (0, 0),
             previous: None,
-            last_prefs: prefs,
+            last_prefs: prefs.clone(),
             last_status: None,
             feedback: Default::default(),
-        })
+            temp_open: false,
+            launch,
+            pending_save: None,
+        };
+        if !autostart {
+            app.show_startup_notices(&prefs);
+        }
+        Ok(app)
+    }
+    fn show_startup_notices(&mut self, prefs: &Preferences) {
+        if let Some(issue) = &prefs.load_issue {
+            let msg = issue.text(prefs.lang == crate::i18n::Language::Vi);
+            self.notice_kind(
+                crate::ui::toolbar::NoticeKind::Warning,
+                prefs.lang.text().notice_error.into(),
+                msg,
+                None,
+                None,
+            );
+        }
+        let pending = crate::features::recording::manifest::Manifest::pending_scan();
+        if let Some(m) = pending.iter().find(|m| !m.all_settled()) {
+            let msg = format!("{} · {}", m.session_id, m.source_path.display());
+            self.notice_kind(
+                crate::ui::toolbar::NoticeKind::Pending,
+                prefs
+                    .tr("Phiên quay chưa hoàn tất", "Unfinished recording")
+                    .into(),
+                msg,
+                None,
+                None,
+            );
+        }
+    }
+}
+
+fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::State {
+    let history = preferences::config()
+        .ok()
+        .and_then(|d| std::fs::read(d.join("history.json")).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let mut bar = toolbar::State {
+        history,
+        sessions: storage::load_sessions(),
+        sc_errors: shell.errors.clone(),
+        shortcuts_page: Some(crate::features::shortcuts::adapter::page),
+        export_page: Some(crate::features::export::adapter::page),
+        ..toolbar::State::idle(prefs.clone())
+    };
+    if autostart {
+        bar.selecting = false;
+        bar.panel = crate::ui::toolbar::Panel::None;
+    }
+    if !prefs.remember_mode {
+        bar.mode = Mode::Photo;
+    }
+    bar
+}
+
+fn startup_launch(prefs: &Preferences, autostart: bool) -> Option<Mode> {
+    if autostart {
+        return None;
+    }
+    match prefs.on_launch {
+        crate::settings::preferences::LaunchAction::Photo => Some(Mode::Photo),
+        crate::settings::preferences::LaunchAction::Video => Some(Mode::Video),
+        crate::settings::preferences::LaunchAction::Nothing => None,
+    }
+}
+
+fn apply_topmost(hwnd: isize, always_on_top: bool) {
+    if always_on_top {
+        return;
+    }
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::SetWindowPos(
+            hwnd as _,
+            windows_sys::Win32::UI::WindowsAndMessaging::HWND_NOTOPMOST,
+            0,
+            0,
+            0,
+            0,
+            windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOMOVE
+                | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE
+                | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
+        );
     }
 }

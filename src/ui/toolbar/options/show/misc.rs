@@ -23,28 +23,41 @@ pub(super) fn group_4(
         });
         ui.label(p.directories[i].display().to_string());
     }
-    ui.label(tr("Tiền tố tên tệp", "File prefix"));
+    ui.separator();
+    ui.label(tr("Mẫu tên tệp", "File name template"));
     ui.add(
-        TextEdit::singleline(&mut p.prefix)
+        TextEdit::singleline(&mut p.name_template)
             .desired_width(f32::INFINITY)
             .margin(Margin::symmetric(9, 6)),
     );
+    ui.label(
+        RichText::new("{prefix} · {session} · {index} · {suffix} · {ext}")
+            .size(11.)
+            .color(_pp.muted),
+    );
+    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.label(tr("Tiền tố", "Prefix"));
+            ui.add(
+                TextEdit::singleline(&mut p.prefix)
+                    .desired_width(f32::INFINITY)
+                    .margin(Margin::symmetric(9, 6)),
+            );
+            ui.label(tr("Hậu tố", "Suffix"));
+            ui.add(
+                TextEdit::singleline(&mut p.suffix)
+                    .desired_width(f32::INFINITY)
+                    .margin(Margin::symmetric(9, 6)),
+            );
+            ui.label(
+                RichText::new(tr(
+                    "Thư mục tạm dùng cấu hình phiên của Rust Shot.",
+                    "Temporary data uses Rust Shot's session folder.",
+                ))
+                .size(11.)
+                .color(_pp.muted),
+            );
+        });
     cmd
-}
-
-#[allow(unused_mut)]
-pub(super) fn group_other(
-    ui: &mut Ui,
-    _p: &mut Preferences,
-    _pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong("rust-shot");
-    ui.label(format!("v{}", env!("CARGO_PKG_VERSION")));
-    ui.label(tr(
-        "Ứng dụng chụp màn hình và quay video cho Windows.",
-        "Screenshot and video capture app for Windows.",
-    ));
-    None
 }

@@ -27,6 +27,13 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        self.take_launch();
+        if self.hidden && !self.temp_open && self.jobs.pending.is_none() {
+            self.bar
+                .tick_notices(Instant::now(), self.bar.prefs.seconds, true);
+            self.shell.bus.hide();
+            return;
+        }
         if let Some((_, _, until, _)) = self.jobs.pending.as_ref() {
             let left = until.saturating_duration_since(Instant::now());
             self.bar.countdown = Some(left.as_millis().div_ceil(1000) as u64);
@@ -91,19 +98,11 @@ impl eframe::App for App {
             2 => egui::ThemePreference::Dark,
             _ => egui::ThemePreference::System,
         });
-        if self.bar.panel == Panel::None {
-            if self
-                .bar
-                .notices
-                .last()
-                .is_some_and(|n| !n.error && Instant::now() >= n.until)
-            {
-                self.bar.notices.pop();
-            }
-        } else {
-            for n in &mut self.bar.notices {
-                n.until = Instant::now() + Duration::from_secs(self.bar.prefs.seconds.into());
-            }
+        let notices_enabled = self.bar.prefs.notices;
+        self.bar
+            .tick_notices(Instant::now(), self.bar.prefs.seconds, self.hidden);
+        if self.bar.notices.len() > 8 {
+            self.bar.trim_notices(notices_enabled);
         }
         if self.hidden && self.bar.notices.is_empty() {
             self.hide();
@@ -175,7 +174,7 @@ impl eframe::App for App {
         }
         self.tips.sync(
             ctx,
-            !self.bar.prefs.reduce_motion && self.bar.prefs.effects.tips,
+            !self.bar.prefs.reduced_motion() && self.bar.prefs.effects.tips,
             self.bar.moving_nav,
         );
         if !self.bar.prefs.remember_area {
@@ -194,6 +193,19 @@ impl eframe::App for App {
         }
         if self.preferences() {
             ctx.request_repaint();
+        }
+    }
+}
+
+impl App {
+    fn take_launch(&mut self) {
+        if let Some(mode) = self.launch.take() {
+            if let Some(r) = self.bar.prefs.area.filter(|r| {
+                r.intersection(self.overlay.screen) == Some(*r) && self.bar.prefs.remember_area
+            }) {
+                self.bar.mode = mode;
+                self.request(r);
+            }
         }
     }
 }

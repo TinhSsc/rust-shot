@@ -19,16 +19,23 @@ pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
                     AudioMode::IfPresent,
                     tr(a, "Theo nguồn", "If present"),
                 );
-                ui.selectable_value(
-                    &mut mode,
-                    AudioMode::Required,
-                    tr(a, "Bắt buộc", "Required"),
-                );
+                ui.add_enabled_ui(crate::settings::Settings::audio_available(), |ui| {
+                    ui.selectable_value(
+                        &mut mode,
+                        AudioMode::Required,
+                        tr(
+                            a,
+                            "Bắt buộc (chưa hỗ trợ 🔒)",
+                            "Required (not supported 🔒)",
+                        ),
+                    );
+                });
             });
         a.prefs.export.draft.outputs[index].audio.mode = mode;
     });
     ui.add_enabled_ui(
-        a.prefs.export.draft.outputs[index].audio.mode != AudioMode::Off,
+        crate::settings::Settings::audio_available()
+            && a.prefs.export.draft.outputs[index].audio.mode != AudioMode::Off,
         |ui| {
             ui.horizontal(|ui| {
                 row_label(ui, p, "Bitrate");

@@ -15,89 +15,38 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.section = false;
     }
     ui.separator();
-    let mut items = options::group_items(a);
-    let export = items.len();
-    debug_assert_eq!(
-        export, EXPORT_GROUP,
-        "group index drifted from EXPORT_GROUP"
-    );
-    items.push((Icon::Download, tr("Xuất video", "Video export").into()));
-    let order = || (0..3).chain([export]).chain(3..export);
-    let group = a.group.min(export);
-    a.group = group;
+    let items = options::group_items(a);
+    debug_assert_eq!(items.len(), options::PAGE_COUNT);
+    let group = if a.group == EXPORT_GROUP || a.group >= items.len() {
+        2
+    } else {
+        a.group
+    };
+    let export_mode = a.group == EXPORT_GROUP;
     let large = a.export_large();
     let compact = ui.available_width() < 510.;
+    if settings_search_ui(ui, a, &p) {
+        return cmd;
+    }
     if compact {
         ComboBox::from_id_salt("settings-section")
             .selected_text(items[group].1.clone())
             .show_ui(ui, |ui| {
-                for i in order() {
-                    let name = items[i].1.clone();
+                for (i, (_, item_name)) in items.iter().enumerate() {
+                    let name = item_name.clone();
                     if ui.selectable_label(i == group, name).clicked() {
-                        if i == export {
-                            enter_export(a);
-                        } else {
-                            a.group = i;
-                        }
+                        a.group = i;
                     }
                 }
             });
     }
     ui.horizontal_top(|ui| {
         if !compact && !large {
-            ScrollArea::vertical()
-                .id_salt("settings-sidebar")
-                .max_width(148.)
-                .show(ui, |ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(148.);
-                        ui.spacing_mut().item_spacing.y = 2.;
-                        for i in order() {
-                            let (icon, name) = &items[i];
-                            let sel = i == group;
-                            let (r, _) = ui.allocate_exact_size(
-                                vec2(ui.available_width(), 26.),
-                                Sense::hover(),
-                            );
-                            let b = interactive_row(ui, &p, r, name, sel);
-                            icon.paint(
-                                ui,
-                                pos2(r.left() + 14., r.center().y),
-                                if sel { p.blue } else { p.muted },
-                                16.,
-                            );
-                            if sel {
-                                ui.painter().text(
-                                    pos2(r.left() + 30., r.center().y),
-                                    Align2::LEFT_CENTER,
-                                    name.clone(),
-                                    theme::strong(13.),
-                                    p.blue,
-                                );
-                            } else {
-                                label(
-                                    ui,
-                                    pos2(r.left() + 30., r.center().y),
-                                    Align2::LEFT_CENTER,
-                                    name,
-                                    13.,
-                                    p.muted,
-                                );
-                            }
-                            if b.clicked() {
-                                if i == export {
-                                    enter_export(a);
-                                } else {
-                                    a.group = i;
-                                }
-                            }
-                        }
-                    });
-                });
+            settings_sidebar(ui, a, &p, &items, group, export_mode);
             ui.separator();
         }
         ui.vertical(|ui| {
-            if group == export {
+            if export_mode {
                 cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
             } else {
                 let (title, desc) = options::group_header(a, group);
@@ -115,6 +64,7 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     cmd
 }
 
+#[allow(dead_code)]
 pub(crate) fn enter_export(a: &mut State) {
     a.group = EXPORT_GROUP;
     a.export.view = ExportView::Basic;
@@ -209,31 +159,136 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.panel = Panel::None;
         return None;
     }
-    if toggle_row(
-        ui,
-        &p,
-        Some(Icon::Mic),
-        tr("Micrô", "Microphone"),
-        a.prefs.video.mic,
-    ) {
-        a.prefs.video.mic = !a.prefs.video.mic;
-    }
-    if toggle_row(
-        ui,
-        &p,
-        Some(Icon::Volume),
-        tr("Âm thanh hệ thống", "System audio"),
-        a.prefs.video.system_audio,
-    ) {
-        a.prefs.video.system_audio = !a.prefs.video.system_audio;
-    }
+    ui.label(
+        RichText::new(tr("Âm thanh: Chưa hỗ trợ 🔒", "Audio: Not supported 🔒"))
+            .size(13.)
+            .color(p.text),
+    );
     ui.label(
         RichText::new(tr(
-            "Chỉ lưu tùy chọn, chưa thu âm.",
-            "Preferences only. No audio yet.",
+            "Chưa thu được micrô hoặc âm thanh máy tính trong bản này. Lựa chọn đã lưu được giữ nguyên.",
+            "Microphone and system audio are not captured in this build. Saved choices are kept.",
         ))
         .size(12.)
         .color(p.muted),
     );
+    let _ = (&p, tr("", ""));
     None
+}
+
+fn settings_search_ui(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
+    let lang = a.prefs.lang;
+    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
+    let mut query = a.settings_search.clone();
+    ui.horizontal(|ui| {
+        Icon::Search.paint(
+            ui,
+            pos2(ui.cursor().left() + 8., ui.cursor().top() + 15.),
+            p.muted,
+            13.,
+        );
+        ui.add(
+            TextEdit::singleline(&mut query)
+                .hint_text(tr("Tìm cài đặt...", "Search settings..."))
+                .desired_width(f32::INFINITY)
+                .margin(Margin::symmetric(22, 5)),
+        );
+    });
+    if query != a.settings_search {
+        a.settings_search = query;
+    }
+    if a.settings_search.trim().is_empty() {
+        return false;
+    }
+    let hits = options::search_pages(&a.settings_search, lang == Language::Vi);
+    ScrollArea::vertical()
+        .id_salt("settings-search")
+        .show(ui, |ui| {
+            if hits.is_empty() {
+                ui.label(
+                    RichText::new(tr("Không tìm thấy cài đặt", "No settings found")).color(p.muted),
+                );
+                if ui.button(tr("Xóa tìm kiếm", "Clear search")).clicked() {
+                    a.settings_search.clear();
+                }
+            } else {
+                for (page, name) in hits {
+                    let sel = page == a.group;
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 28.), Sense::hover());
+                    if interactive_row(ui, p, r, name, sel).clicked() {
+                        a.group = page;
+                        a.settings_search.clear();
+                    }
+                }
+            }
+        });
+    true
+}
+
+fn settings_sidebar(
+    ui: &mut Ui,
+    a: &mut State,
+    p: &theme::Palette,
+    items: &[(Icon, String)],
+    group: usize,
+    export_mode: bool,
+) {
+    let lang = a.prefs.lang;
+    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
+
+    let collapsed = a.prefs.sidebar_collapsed;
+    let side_w = if collapsed { 46. } else { 148. };
+    ScrollArea::vertical()
+        .id_salt("settings-sidebar")
+        .max_width(side_w)
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.set_width(side_w);
+                ui.spacing_mut().item_spacing.y = 2.;
+                let toggle = if collapsed { "▶" } else { "◀" };
+                if ui
+                    .small_button(toggle)
+                    .on_hover_text(tr("Thu gọn/mở sidebar", "Collapse/expand sidebar"))
+                    .clicked()
+                {
+                    a.prefs.sidebar_collapsed = !collapsed;
+                }
+                for (i, (icon, name)) in items.iter().enumerate() {
+                    let sel = i == group && !export_mode;
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
+                    let b = interactive_row(ui, p, r, name, sel);
+                    icon.paint(
+                        ui,
+                        pos2(r.left() + 14., r.center().y),
+                        if sel { p.blue } else { p.muted },
+                        16.,
+                    );
+                    if !collapsed {
+                        if sel {
+                            ui.painter().text(
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name.clone(),
+                                theme::strong(13.),
+                                p.blue,
+                            );
+                        } else {
+                            label(
+                                ui,
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name,
+                                13.,
+                                p.muted,
+                            );
+                        }
+                    }
+                    if b.clicked() {
+                        a.group = i;
+                    }
+                }
+            });
+        });
 }

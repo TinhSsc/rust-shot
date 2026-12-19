@@ -51,4 +51,7 @@ pub struct App {
     last_prefs: Preferences,
     feedback: feedback::Feedback,
     last_status: Option<(bool, bool)>,
+    temp_open: bool,
+    launch: Option<Mode>,
+    pending_save: Option<Preferences>,
 }

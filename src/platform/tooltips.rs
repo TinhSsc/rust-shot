@@ -46,6 +46,12 @@ impl Tooltips {
             )
         };
         let safe = super::overlay::exclude(hwnd);
+        if !hwnd.is_null() {
+            unsafe {
+                SendMessageW(hwnd, TTM_SETDELAYTIME, TTDT_INITIAL as usize, 600);
+                SendMessageW(hwnd, TTM_SETMAXTIPWIDTH, 0, 420);
+            }
+        }
         Self {
             owner,
             hwnd,

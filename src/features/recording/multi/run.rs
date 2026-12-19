@@ -187,11 +187,15 @@ pub fn run(
 }
 
 fn finish(plan: ResolvedPlan, outputs: Vec<OutputResult>, started: Instant) -> SessionOutcome {
+    let interrupted = outputs
+        .iter()
+        .any(|o| o.state != BranchState::Saved && o.error.is_some());
     SessionOutcome {
         session_id: plan.session_id,
         outputs,
         elapsed_ms: started.elapsed().as_millis() as u64,
         source: None,
+        interrupted,
     }
 }
 

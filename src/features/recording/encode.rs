@@ -36,21 +36,32 @@ pub(super) fn encode(
     drop(pipe);
     let status = monitor.join().map_err(|_| t.interrupted)?;
     let error = errors.join().unwrap_or_default();
+    if written == 0 && !failed {
+        let _ = std::fs::remove_file(path);
+        return Ok(CANCELLED.into());
+    }
     match status {
         Err(e) if e.is_empty() => Err(t.timeout.into()),
         Err(e) => Err(e),
-        Ok(true) if !failed && written > 0 && valid_mp4(path) => Ok(t.recorded.into()),
-        _ => Err(format!(
-            "{} · {}",
-            t.interrupted,
-            if error.is_empty() {
-                t.capture_fail
-            } else {
-                &error
-            }
-        )),
+        Ok(true) if !failed && written > 0 && valid_mp4(path) && super::verify_decode(path) => {
+            Ok(t.recorded.into())
+        }
+        _ => {
+            let _ = std::fs::remove_file(path);
+            Err(format!(
+                "{} · {}",
+                t.interrupted,
+                if error.is_empty() {
+                    t.capture_fail
+                } else {
+                    &error
+                }
+            ))
+        }
     }
 }
+
+pub const CANCELLED: &str = "cancelled";
 
 fn ensure_space(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
@@ -112,8 +123,10 @@ fn spawn_encoder(
             "yuv420p",
             "-b:v",
             &format!("{}k", settings.bitrate_kbps),
+            "-g",
+            &(fps * 2).to_string(),
             "-movflags",
-            "+faststart",
+            "+frag_keyframe+empty_moov+default_base_moof",
         ])
         .arg(path)
         .stdin(Stdio::piped())
@@ -175,7 +188,6 @@ fn pump_frames(
             continue;
         }
         if state.stopped && written == 0 {
-            failed = true;
             break;
         }
         if !state.stopped && !state.paused && !grab(frame) {

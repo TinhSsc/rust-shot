@@ -37,7 +37,9 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
                 ScFilter::All => tr("Tất cả", "All"),
                 ScFilter::Bound => tr("Đã gán", "Assigned"),
                 ScFilter::Unbound => tr("Chưa gán", "Unassigned"),
+                ScFilter::Disabled => tr("Đang tắt", "Disabled"),
                 ScFilter::Conflict => tr("Xung đột", "Conflicts"),
+                ScFilter::Error => tr("Lỗi đăng ký", "Registration errors"),
                 ScFilter::Changed => tr("Đã thay đổi", "Changed"),
             })
             .width(120.)
@@ -46,7 +48,9 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
                     (ScFilter::All, tr("Tất cả", "All")),
                     (ScFilter::Bound, tr("Đã gán", "Assigned")),
                     (ScFilter::Unbound, tr("Chưa gán", "Unassigned")),
+                    (ScFilter::Disabled, tr("Đang tắt", "Disabled")),
                     (ScFilter::Conflict, tr("Xung đột", "Conflicts")),
+                    (ScFilter::Error, tr("Lỗi đăng ký", "Registration errors")),
                     (ScFilter::Changed, tr("Đã thay đổi", "Changed")),
                 ] {
                     ui.selectable_value(&mut filter, value, label);

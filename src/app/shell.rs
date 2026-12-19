@@ -20,6 +20,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub enum Action {
     Show,
+    ToggleShow,
+    Collapse,
+    Expand,
+    AddSession,
     Upgrade,
     Open(Mode),
     VideoKey,
@@ -83,7 +87,7 @@ pub struct Shell {
     pub rx: Receiver<Action>,
     tray: TrayIcon,
     registry: Registry,
-    pub errors: [Option<Failure>; 5],
+    pub errors: [Option<Failure>; crate::core::shortcuts::COUNT],
     stop: MenuItem,
     pause: MenuItem,
     labels: [MenuItem; 5],
@@ -218,6 +222,10 @@ impl Shell {
             Id::Pause => Action::Toggle,
             Id::Stop => Action::Stop,
             Id::Show => Action::Show,
+            Id::AddSession => Action::AddSession,
+            Id::ToggleShow => Action::ToggleShow,
+            Id::Collapse => Action::Collapse,
+            Id::Expand => Action::Expand,
         })
     }
     pub fn bind(&mut self, p: &crate::settings::preferences::Preferences) {

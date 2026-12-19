@@ -10,6 +10,7 @@ use std::{path::PathBuf, time::Instant};
 pub struct State {
     pub prefs: Preferences,
     pub selection: Option<Region>,
+    pub sources: crate::core::source::SourceGroup,
     pub mode: Mode,
     pub panel: Panel,
     pub section: bool,
@@ -32,20 +33,33 @@ pub struct State {
     pub group: usize,
     pub filter: usize,
     pub sc: shortcuts::ShortcutUi,
-    pub sc_errors: [Option<Failure>; 5],
+    pub sc_errors: [Option<Failure>; crate::core::shortcuts::COUNT],
     pub shortcuts_page: Option<fn(&mut Ui, &mut State) -> Option<Command>>,
     pub export_page: Option<fn(&mut Ui, &mut State) -> Option<Command>>,
     pub confirm: Option<PathBuf>,
+    pub permanent: Option<PathBuf>,
+    pub confirm_clear: bool,
     pub countdown: Option<u64>,
     pub processing: bool,
     pub windows: Vec<(String, Region)>,
     pub flash: Option<Instant>,
     pub moving_nav: bool,
     pub notice_at: Option<Instant>,
+    pub notice_last: Option<Instant>,
+    pub notice_hover: bool,
+    pub notice_paused: bool,
+    pub notice_next: u64,
+    pub notice_seconds: u8,
+    pub confirm_discard: Option<u64>,
+    pub save_pending: bool,
+    pub settings_search: String,
+    pub keyboard_anchor: Option<(i32, i32)>,
+    pub keyboard_resize: bool,
+    pub photo_draft: Option<Region>,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
-pub const EXPORT_GROUP: usize = 11;
+pub const EXPORT_GROUP: usize = 7;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Default,
@@ -78,6 +92,7 @@ impl State {
             ..Default::default()
         }
     }
+    #[allow(dead_code)]
     pub fn ready(&mut self) {
         self.folded = false;
         self.panel = Panel::None;
@@ -150,7 +165,108 @@ impl State {
             }
     }
     pub fn notice_open(&self) -> bool {
-        !self.moving_nav && self.panel == Panel::None && !self.notices.is_empty()
+        !self.moving_nav
+            && self.panel == Panel::None
+            && (self.visible_notice_index().is_some() || self.bell_count() > 0)
+    }
+    pub fn visible_notice_index(&self) -> Option<usize> {
+        let mut best: Option<(usize, u8, Instant)> = None;
+        for (i, n) in self.notices.iter().enumerate() {
+            if n.collapsed {
+                continue;
+            }
+            let p = n.kind.priority();
+            let replace = match best {
+                None => true,
+                Some((_, bp, bc)) => p > bp || (p == bp && n.created < bc),
+            };
+            if replace {
+                best = Some((i, p, n.created));
+            }
+        }
+        best.map(|(i, _, _)| i)
+    }
+    pub fn visible_notice(&self) -> Option<&Notice> {
+        self.visible_notice_index()
+            .and_then(|i| self.notices.get(i))
+    }
+    pub fn visible_notice_mut(&mut self) -> Option<&mut Notice> {
+        let i = self.visible_notice_index()?;
+        self.notices.get_mut(i)
+    }
+    pub fn bell_count(&self) -> usize {
+        self.notices.iter().filter(|n| n.collapsed).count()
+    }
+    pub fn tick_notices(&mut self, now: Instant, seconds: u8, paused: bool) {
+        let reset_timer = self.notice_seconds != seconds;
+        if reset_timer {
+            self.notice_seconds = seconds;
+            for n in &mut self.notices {
+                if n.kind.is_success() && !n.collapsed {
+                    n.total = std::time::Duration::from_secs(seconds.into());
+                    n.remaining = n.total;
+                }
+            }
+            self.notice_last = Some(now);
+        }
+        let dt = self.notice_last.map_or(std::time::Duration::ZERO, |last| {
+            now.saturating_duration_since(last)
+        });
+        self.notice_last = Some(now);
+        let frozen = paused
+            || self.notice_hover
+            || self.notice_paused
+            || self.panel != Panel::None
+            || self.moving_nav
+            || self.confirm_open()
+            || self.dragging
+            || self.section;
+        let mut remove = Vec::new();
+        for (i, n) in self.notices.iter_mut().enumerate() {
+            if n.collapsed {
+                continue;
+            }
+            if n.id == 0 {
+                n.id = i as u64 + 1;
+            }
+            if frozen {
+                continue;
+            }
+            n.shown += dt;
+            if n.kind.collapses() && n.shown >= std::time::Duration::from_secs(8) {
+                n.collapsed = true;
+                continue;
+            }
+            if n.kind.is_success() {
+                n.remaining = n.remaining.saturating_sub(dt);
+                if n.remaining.is_zero() {
+                    remove.push(i);
+                }
+            }
+        }
+        for i in remove.into_iter().rev() {
+            self.notices.remove(i);
+        }
+    }
+    pub fn trim_notices(&mut self, notices_enabled: bool) {
+        if !notices_enabled {
+            self.notices
+                .retain(|n| !n.kind.is_success() && n.kind != NoticeKind::Decision);
+        }
+        let normal = self
+            .notices
+            .iter()
+            .filter(|n| matches!(n.kind, NoticeKind::Success | NoticeKind::Warning))
+            .count();
+        if normal > 8 {
+            if let Some(pos) = self
+                .notices
+                .iter()
+                .position(|n| n.kind == NoticeKind::Success && !n.collapsed)
+            {
+                self.notices.remove(pos);
+            }
+        }
     }
     pub fn update_fold(&mut self, now: f64, interacting: bool) {
         let eligible = !self.moving_nav
@@ -236,13 +352,17 @@ impl State {
         let width = animated_width(
             ctx,
             self.target_width(),
-            self.prefs.reduce_motion || !self.prefs.effects.nav,
+            self.prefs.reduced_motion() || !self.prefs.effects.nav,
         )
         .min(limit.max(1.));
         let h = match self.panel {
             Panel::None if self.notice_open() => {
-                let rows = self.notices.last().map_or(0, |n| n.rows.len());
-                (46. + 26. * rows as f32).max(74.)
+                if let Some(n) = self.visible_notice() {
+                    let rows = n.rows.len();
+                    (46. + 26. * rows as f32).max(74.)
+                } else {
+                    (46. + 24. * self.bell_count() as f32).max(74.)
+                }
             }
             Panel::None => 0.,
             Panel::Quit | Panel::StopAndHide => 74.,
@@ -274,12 +394,12 @@ impl State {
             tool,
             if self.moving_nav
                 || !self.prefs.effects.menus
-                || self.prefs.reduce_motion
+                || self.prefs.reduced_motion()
                 || (open && !tool)
             {
                 0.
             } else {
-                0.14
+                0.12
             },
         );
         let h = ctx.data_mut(|d| {
@@ -289,7 +409,7 @@ impl State {
                 && fade > 0.
                 && !self.moving_nav
                 && self.prefs.effects.menus
-                && !self.prefs.reduce_motion
+                && !self.prefs.reduced_motion()
             {
                 if let Some((_, _, old)) = d.get_temp::<(f32, f32, f32)>(size) {
                     return old;

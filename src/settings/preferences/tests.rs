@@ -53,10 +53,10 @@ fn legacy_keys_migrate_then_save_projects_the_new_source() {
 
     loaded.shortcuts.set(Id::Shot, None, Origin::Custom);
     loaded.save().unwrap();
-    let raw: serde_json::Value =
+    let raw_json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("preferences.json")).unwrap()).unwrap();
-    assert!(raw.get("shortcuts").is_some());
-    assert_eq!(raw["keys"][0], "");
+    assert!(raw_json.get("shortcuts").is_some());
+    assert_eq!(raw_json["keys"][0], "");
     let back = Preferences::load();
     assert_eq!(back.shortcuts.get(Id::Shot).key, None);
     assert_eq!(back.shortcuts.get(Id::Shot).origin, Origin::Custom);
@@ -98,4 +98,130 @@ fn mode_defaults_to_photo_and_round_trips() {
     };
     let back: Preferences = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
     assert_eq!(back.mode, Mode::Video);
+}
+
+#[test]
+fn schema_version_and_unknown_fields_roundtrip() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-schema-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"schema_version":2,"prefix":"abc","future_field":{"a":1},"effects":{"future_effect":true}}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let mut p = Preferences::load();
+    assert_eq!(p.schema_version, SCHEMA_VERSION);
+    assert!(p.load_issue.is_none());
+    p.prefix = "changed".into();
+    p.save().unwrap();
+    let raw_json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("preferences.json")).unwrap()).unwrap();
+    assert_eq!(raw_json["future_field"]["a"], 1);
+    assert_eq!(raw_json["effects"]["future_effect"], true);
+    assert_eq!(raw_json["schema_version"], SCHEMA_VERSION);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn newer_schema_is_read_only_and_keeps_file() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-newer-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let body = br#"{"schema_version":99,"prefix":"future"}"#;
+    std::fs::write(dir.join("preferences.json"), body).unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let p = Preferences::load();
+    assert!(p.read_only);
+    assert!(matches!(p.load_issue, Some(LoadIssue::NewerVersion(99))));
+    assert!(p.save().is_err());
+    assert_eq!(std::fs::read(dir.join("preferences.json")).unwrap(), body);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn corrupt_config_falls_back_to_backup_and_preserves_corrupt_file() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-corrupt-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let good = Preferences {
+        prefix: "good".into(),
+        ..Default::default()
+    };
+    good.save().unwrap();
+    good.save().unwrap();
+    std::fs::write(dir.join("preferences.json"), b"{broken").unwrap();
+    let p = Preferences::load();
+    assert_eq!(p.prefix, "good");
+    assert!(matches!(p.load_issue, Some(LoadIssue::CorruptRecovered)));
+    let kept = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().contains("corrupt"));
+    assert!(kept, "corrupt file must be preserved");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn migration_is_idempotent_and_maps_old_fields() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-migidem-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"prefix":"old","reduce_motion":true,"video":{"minimal":true,"fps":60},"effects":{"brightness":25}}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let first = Preferences::load();
+    assert_eq!(first.motion, MotionLevel::Reduced);
+    assert_eq!(first.effects.brightness, 70);
+    assert_eq!(first.nav_on_record, NavOnRecord::Fold);
+    first.save().unwrap();
+    let bytes1 = std::fs::read(dir.join("preferences.json")).unwrap();
+    let second = Preferences::load();
+    second.save().unwrap();
+    let bytes2 = std::fs::read(dir.join("preferences.json")).unwrap();
+    assert_eq!(bytes1, bytes2);
+    assert_eq!(second.motion, MotionLevel::Reduced);
+    assert_eq!(second.nav_on_record, NavOnRecord::Fold);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn default_photo_name_uses_template_and_dedupes() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-name-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let p = Preferences {
+        directories: [dir.clone(), dir.clone()],
+        prefix: "ảnh".into(),
+        ..Default::default()
+    };
+    let first = p.path(Mode::Photo, 1);
+    let name = first.file_name().unwrap().to_string_lossy();
+    assert!(name.starts_with("ảnh-"), "{name}");
+    assert!(name.ends_with("-1.png"), "{name}");
+    std::fs::write(&first, b"x").unwrap();
+    let second = p.path(Mode::Photo, 1);
+    assert_ne!(first, second);
+    let _ = std::fs::remove_dir_all(&dir);
 }

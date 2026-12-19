@@ -9,10 +9,10 @@ pub(super) use settings::toggle_row;
 fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {
     crate::platform::tooltips::describe(ui, r, tip);
 }
-fn platform_monitors() -> Vec<Region> {
+pub(crate) fn platform_monitors() -> Vec<Region> {
     crate::platform::overlay::monitors()
 }
-fn platform_screen() -> Region {
+pub(crate) fn platform_screen() -> Region {
     crate::platform::overlay::screen()
 }
 

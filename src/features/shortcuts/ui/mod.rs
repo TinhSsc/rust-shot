@@ -40,7 +40,7 @@ pub(crate) use toast::*;
 pub struct Ctx<'a> {
     pub prefs: &'a mut Preferences,
     pub sc: &'a mut ShortcutUi,
-    pub sc_errors: &'a [Option<Failure>; 5],
+    pub sc_errors: &'a [Option<Failure>; crate::core::shortcuts::COUNT],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

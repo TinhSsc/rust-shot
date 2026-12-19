@@ -57,13 +57,24 @@ pub(crate) fn text_rect(out: &FullOutput, want: &str) -> Rect {
 
 pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
     Notice {
+        id: 1,
+        kind: if error {
+            NoticeKind::Warning
+        } else {
+            NoticeKind::Success
+        },
         rows: Vec::new(),
         title: title.into(),
         message: message.into(),
         error,
         path: None,
         image: None,
-        until: std::time::Instant::now() + std::time::Duration::from_secs(5),
+        created: std::time::Instant::now(),
+        remaining: std::time::Duration::from_secs(5),
+        total: std::time::Duration::from_secs(5),
+        shown: std::time::Duration::ZERO,
+        count: 1,
+        collapsed: false,
         retry: None,
         copy_failed: false,
         save_failed: false,
@@ -88,5 +99,6 @@ pub(crate) fn texts(out: &FullOutput) -> Vec<String> {
 
 mod capture_tests;
 mod nav_tests;
+mod notify_tests;
 mod recording_tests;
 mod settings_tests;

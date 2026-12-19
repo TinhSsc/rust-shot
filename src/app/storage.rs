@@ -109,11 +109,20 @@ impl App {
             }
             self.jobs.file_ops += 1;
         }
+        let quality = self.bar.prefs.quality;
+        let protect = self.bar.prefs.clipboard_protect;
         match c {
             Command::Pick(i) => Self::pick_dir(bus, i),
-            Command::SaveAs(img) => Self::save_as(bus, img),
-            Command::CopyImage(img) => Self::copy_image(bus, img),
+            Command::SaveAs(img) => Self::save_as(bus, img, quality),
+            Command::CopyImage(img) => Self::copy_image(bus, img, protect),
             Command::Remove(path) => self.remove_file(path),
+            Command::Forget(path) => self.forget_file(path),
+            Command::Permanent(path) => self.permanent_file(path),
+            Command::ClearHistory => {
+                self.bar.history.clear();
+                self.bar.confirm_clear = false;
+                self.write_history();
+            }
             Command::Copy(path) => Self::copy_path(bus, path),
             Command::Open(ref path) | Command::Reveal(ref path) => {
                 self.open_path(matches!(c, Command::Reveal(_)), path)
@@ -123,14 +132,36 @@ impl App {
     }
 
     fn remove_file(&mut self, path: std::path::PathBuf) {
-        if path.exists() {
-            if let Err(e) = std::fs::remove_file(&path) {
-                self.error(e.to_string());
-                return;
+        self.bar.confirm = None;
+        if !path.exists() {
+            self.bar.history.retain(|p| *p != path);
+            self.write_history();
+            return;
+        }
+        match crate::platform::recycle::trash(&path) {
+            Ok(()) => {
+                self.bar.history.retain(|p| *p != path);
+                self.bar.permanent = None;
+                self.write_history();
+            }
+            Err(_) => {
+                self.bar.permanent = Some(path);
             }
         }
+    }
+    fn forget_file(&mut self, path: std::path::PathBuf) {
         self.bar.history.retain(|p| *p != path);
         self.bar.confirm = None;
+        self.bar.permanent = None;
+        self.write_history();
+    }
+    fn permanent_file(&mut self, path: std::path::PathBuf) {
+        self.bar.permanent = None;
+        if let Err(e) = crate::platform::recycle::permanent(&path) {
+            self.error(e.to_string());
+            return;
+        }
+        self.bar.history.retain(|p| *p != path);
         self.write_history();
     }
 
@@ -167,15 +198,15 @@ impl App {
         });
     }
 
-    fn save_as(bus: super::shell::Bus, img: std::sync::Arc<image::RgbaImage>) {
+    fn save_as(bus: super::shell::Bus, img: std::sync::Arc<image::RgbaImage>, quality: u8) {
         std::thread::spawn(move || {
             if let Some(path) = rfd::FileDialog::new()
                 .set_file_name("rust-shot.png")
                 .add_filter("Image", &["png", "jpg", "webp"])
                 .save_file()
             {
-                bus.send(Action::Saved(Some(crate::features::capture::save(
-                    &img, &path,
+                bus.send(Action::Saved(Some(crate::features::capture::save_quality(
+                    &img, &path, quality,
                 ))))
             } else {
                 bus.send(Action::Saved(None))
@@ -183,8 +214,12 @@ impl App {
         });
     }
 
-    fn copy_image(bus: super::shell::Bus, img: std::sync::Arc<image::RgbaImage>) {
-        std::thread::spawn(move || bus.send(Action::Copied(crate::features::capture::copy(&img))));
+    fn copy_image(bus: super::shell::Bus, img: std::sync::Arc<image::RgbaImage>, protect: bool) {
+        std::thread::spawn(move || {
+            bus.send(Action::Copied(crate::features::capture::copy_with(
+                &img, protect,
+            )))
+        });
     }
 
     fn copy_path(bus: super::shell::Bus, path: std::path::PathBuf) {

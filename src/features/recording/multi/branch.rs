@@ -1,5 +1,5 @@
 use super::run::set_status;
-use super::{publish::publish, valid_container, BranchState, BranchStatus, OutputResult, Shared};
+use super::{publish::publish, BranchState, BranchStatus, OutputResult, Shared};
 use crate::core::export::OutputPlan;
 use crate::features::recording::{Control, Text};
 use std::{
@@ -110,12 +110,7 @@ pub(super) fn branch(
         }
     };
     let error = log.and_then(|h| h.join().ok()).unwrap_or_default();
-    let valid = !broken
-        && exit
-            .as_ref()
-            .is_ok_and(|s: &std::process::ExitStatus| s.success())
-        && written > 0
-        && valid_container(&output.temp, output.container.ext());
+    let valid = output_valid(!broken, &exit, written, &output);
     if !valid {
         let detail = if error.is_empty() {
             t.capture_fail.to_owned()
@@ -153,6 +148,18 @@ pub(super) fn branch(
             result
         }
     }
+}
+
+fn output_valid(
+    ok: bool,
+    exit: &Result<std::process::ExitStatus, String>,
+    written: u64,
+    output: &OutputPlan,
+) -> bool {
+    ok && exit.as_ref().is_ok_and(|s| s.success())
+        && written > 0
+        && super::super::verify_video(&output.temp, output.container.ext())
+        && super::super::verify_decode(&output.temp)
 }
 
 fn failed(

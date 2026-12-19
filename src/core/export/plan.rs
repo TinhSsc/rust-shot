@@ -26,6 +26,8 @@ pub struct OutputPlan {
     pub bg_inputs: Vec<Vec<String>>,
     pub temp: PathBuf,
     pub final_path: PathBuf,
+    #[serde(default)]
+    pub sources: Vec<Region>,
 }
 
 impl OutputPlan {
@@ -167,18 +169,43 @@ fn rate_args(plan: &OutputPlan) -> Vec<String> {
 #[derive(Clone, Debug)]
 pub struct PlanInput {
     pub source: Region,
+    pub sources: Vec<Region>,
     pub source_fps: u32,
     pub dir: PathBuf,
     pub prefix: String,
     pub session: String,
     pub probe: ProbeCache,
+    pub source_mode: crate::core::source::SourceMode,
+    pub merge_layout: crate::core::source::MergeLayout,
+}
+
+impl PlanInput {
+    pub fn all_sources(&self) -> Vec<Region> {
+        if self.sources.is_empty() {
+            vec![self.source]
+        } else {
+            self.sources.clone()
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ResolvedPlan {
     pub session_id: String,
     pub source: Region,
+    #[serde(default)]
+    pub sources: Vec<Region>,
     pub capture_fps: u32,
     pub mode: RunMode,
     pub outputs: Vec<OutputPlan>,
+}
+#[allow(dead_code)]
+impl ResolvedPlan {
+    pub fn capture_size(&self) -> (i32, i32) {
+        let merged = self.outputs.iter().find(|o| o.sources.len() > 1);
+        match merged {
+            Some(o) => (o.source_w as i32, o.source_h as i32),
+            None => (self.source.w, self.source.h),
+        }
+    }
 }

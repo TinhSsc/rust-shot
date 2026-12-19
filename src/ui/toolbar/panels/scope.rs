@@ -87,56 +87,16 @@ pub(crate) fn scope_desc_row(
 }
 
 pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
-    let p = theme::panels(ui);
-    let t = a.prefs.lang.text();
-    let vi = a.prefs.lang == Language::Vi;
+    let (p, t, vi) = (
+        theme::panels(ui),
+        a.prefs.lang.text(),
+        a.prefs.lang == Language::Vi,
+    );
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
     ui.spacing_mut().item_spacing.y = 3.;
-    if let Some(sub) = a.scope_sub {
-        let window = sub == ScopeKind::Window;
-        if menu_row(
-            ui,
-            &p,
-            Icon::ArrowLeft,
-            if window {
-                t.scope_window
-            } else {
-                t.scope_monitor
-            },
-            false,
-        ) {
-            a.scope_sub = None;
-            return None;
-        }
-        ui.separator();
-        if window {
-            if a.windows.is_empty() {
-                ui.label(tr("Không có cửa sổ khả dụng.", "No available windows."));
-            }
-            for (name, r) in &a.windows {
-                if choice(ui, &p, Icon::Window, name, *r) {
-                    cmd = Some(Command::Select(*r));
-                }
-            }
-        } else {
-            for (i, r) in super::platform_monitors().into_iter().enumerate() {
-                let primary = if r.x == 0 && r.y == 0 {
-                    tr(" · Chính", " · Primary")
-                } else {
-                    ""
-                };
-                let name = format!("{} {}{}", tr("Màn hình", "Display"), i + 1, primary);
-                if choice(ui, &p, Icon::Monitor, &name, r) {
-                    cmd = Some(Command::Select(r));
-                }
-            }
-        }
-        if cmd.is_some() {
-            a.scope_kind = sub;
-            a.scope_sub = None;
-        }
-        return cmd;
+    if a.scope_sub.is_some() {
+        return scope_submenu(ui, a);
     }
     if close_row(ui, tr("Phạm vi", "Scope"), tr("Đóng", "Close")) {
         a.panel = Panel::None;
@@ -183,22 +143,24 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.scope_kind = ScopeKind::Screen;
         cmd = Some(Command::Select(super::platform_screen()));
     }
-    if scope_desc_row(
-        ui,
-        &p,
-        Icon::Monitors,
-        t.scope_monitor,
-        tr(
-            "Dành cho máy có nhiều màn hình.",
-            "For multi-monitor setups.",
-        ),
-        a.scope_kind == ScopeKind::Monitor,
-        true,
-        t.scope_monitor,
-    ) {
+    if super::platform_monitors().len() >= 2
+        && scope_desc_row(
+            ui,
+            &p,
+            Icon::Monitors,
+            t.scope_monitor,
+            tr(
+                "Dành cho máy có nhiều màn hình.",
+                "For multi-monitor setups.",
+            ),
+            a.scope_kind == ScopeKind::Monitor,
+            true,
+            t.scope_monitor,
+        )
+    {
         a.scope_sub = Some(ScopeKind::Monitor);
     }
-    let recent = a.selection.or(a.prefs.area);
+    let recent = recent_area(a);
     let recent_tip = if recent.is_some() {
         tr("Vùng gần nhất", "Most recent")
     } else {
@@ -219,6 +181,66 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         if let Some(r) = recent {
             cmd = Some(Command::Select(r));
         }
+    }
+    cmd
+}
+
+fn recent_area(a: &State) -> Option<Region> {
+    a.selection.or(a.prefs.area).filter(|r| {
+        let monitors = super::platform_monitors();
+        monitors.is_empty() || monitors.iter().any(|m| r.intersection(*m) == Some(*r))
+    })
+}
+
+fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {
+    let p = theme::panels(ui);
+    let t = a.prefs.lang.text();
+    let vi = a.prefs.lang == Language::Vi;
+    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+    let mut cmd = None;
+    let sub = a.scope_sub?;
+
+    let window = sub == ScopeKind::Window;
+    if menu_row(
+        ui,
+        &p,
+        Icon::ArrowLeft,
+        if window {
+            t.scope_window
+        } else {
+            t.scope_monitor
+        },
+        false,
+    ) {
+        a.scope_sub = None;
+        return None;
+    }
+    ui.separator();
+    if window {
+        if a.windows.is_empty() {
+            ui.label(tr("Không có cửa sổ khả dụng.", "No available windows."));
+        }
+        for (name, r) in &a.windows {
+            if choice(ui, &p, Icon::Window, name, *r) {
+                cmd = Some(Command::Select(*r));
+            }
+        }
+    } else {
+        for (i, r) in super::platform_monitors().into_iter().enumerate() {
+            let primary = if r.x == 0 && r.y == 0 {
+                tr(" · Chính", " · Primary")
+            } else {
+                ""
+            };
+            let name = format!("{} {}{}", tr("Màn hình", "Display"), i + 1, primary);
+            if choice(ui, &p, Icon::Monitor, &name, r) {
+                cmd = Some(Command::Select(r));
+            }
+        }
+    }
+    if cmd.is_some() {
+        a.scope_kind = sub;
+        a.scope_sub = None;
     }
     cmd
 }

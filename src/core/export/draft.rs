@@ -56,7 +56,7 @@ impl Default for FileDraft {
             dir: None,
             prefix: String::new(),
             suffix: String::new(),
-            name: "{session}-{suffix}.{ext}".into(),
+            name: "{prefix}-{session}-{index}.{ext}".into(),
         }
     }
 }

@@ -160,16 +160,11 @@ fn close_is_separate_from_fold_and_confirmed_before_stopping() {
         });
         s.folded = paused;
         let x = s.target_width() - 23.;
-        assert!(click(&ctx, &mut s, x).is_none());
-        assert_eq!(s.panel, Panel::StopAndHide);
-        assert!(click_at(&ctx, &mut s, pos2(478., 97.)).is_none());
+        assert!(matches!(click(&ctx, &mut s, x), Some(Command::Hide)));
         assert_eq!(s.panel, Panel::None);
-        click(&ctx, &mut s, x);
-        assert!(matches!(
-            click_at(&ctx, &mut s, pos2(400., 97.)),
-            Some(Command::StopAndHide)
-        ));
-        s.panel = Panel::None;
+        s.prefs.on_close = crate::settings::preferences::CloseAction::Quit;
+        assert!(matches!(click(&ctx, &mut s, x), Some(Command::Quit)));
+        s.prefs.on_close = crate::settings::preferences::CloseAction::Hide;
     }
 }
 

@@ -7,7 +7,7 @@ fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {
 }
 
 pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Option<Command> {
-    let reduce = a.prefs.reduce_motion || !a.prefs.effects.nav;
+    let reduce = a.prefs.reduced_motion() || !a.prefs.effects.nav;
     if ui
         .interact(r, Id::new("nav-drag"), Sense::click_and_drag())
         .on_hover_cursor(CursorIcon::Grab)
@@ -59,9 +59,8 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         static_icons: a.prefs.reduce_motion || !a.prefs.effects.icons,
         opacity,
     };
-    let recording = a.status.is_some_and(|s| !s.stopped);
-    let tip = if recording {
-        a.prefs.tr("Dừng và ẩn xuống khay", "Stop and hide to tray")
+    let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
+        a.prefs.lang.text().quit
     } else {
         a.prefs.lang.text().hide
     };
@@ -74,9 +73,8 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
     };
     nav.ui.set_opacity(opacity);
     if close {
-        if recording {
-            a.panel = Panel::StopAndHide;
-            return None;
+        if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
+            return Some(Command::Quit);
         }
         return Some(Command::Hide);
     }

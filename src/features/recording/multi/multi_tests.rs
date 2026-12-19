@@ -56,11 +56,14 @@ fn plan(dir: &Path, set: ExportSet) -> ResolvedPlan {
                 w: 320,
                 h: 180,
             },
+            sources: Vec::new(),
             source_fps: 30,
             dir: dir.to_path_buf(),
             prefix: "t".into(),
             session: "s".into(),
             probe: ProbeCache::default(),
+            source_mode: crate::core::source::SourceMode::Auto,
+            merge_layout: crate::core::source::MergeLayout::Grid,
         },
     )
     .unwrap()
@@ -136,7 +139,7 @@ fn publish_never_overwrites() {
     let temp = dir.join(".clip.part.mp4");
     std::fs::write(&temp, b"new").unwrap();
     let published = publish(&temp, &wanted).unwrap();
-    assert_eq!(published, dir.join("clip-1.mp4"));
+    assert_eq!(published, dir.join("clip-2.mp4"));
     assert_eq!(std::fs::read(&wanted).unwrap(), b"old");
     assert_eq!(std::fs::read(&published).unwrap(), b"new");
     let _ = std::fs::remove_dir_all(&dir);

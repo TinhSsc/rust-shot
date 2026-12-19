@@ -47,7 +47,20 @@ impl App {
                 self.bar.sc.retry_id = None;
                 crate::logging::event("SHORTCUT", "save failed, rolled back");
             }
-            self.error(e.to_string());
+            self.pending_save = Some(snapshot.clone());
+            self.bar.save_pending = true;
+            let title = self
+                .bar
+                .prefs
+                .tr("Không lưu được thay đổi", "Could not save changes")
+                .into();
+            self.notice_kind(
+                crate::ui::toolbar::NoticeKind::Warning,
+                title,
+                e.to_string(),
+                None,
+                None,
+            );
         }
         self.last_prefs = self.bar.prefs.clone();
         sc_changed

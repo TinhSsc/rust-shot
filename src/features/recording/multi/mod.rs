@@ -46,6 +46,7 @@ pub struct SessionOutcome {
     pub outputs: Vec<OutputResult>,
     pub elapsed_ms: u64,
     pub source: Option<PathBuf>,
+    pub interrupted: bool,
 }
 impl SessionOutcome {
     pub fn saved(&self) -> usize {

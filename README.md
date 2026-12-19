@@ -26,24 +26,24 @@ rust-shot is a screenshot and screen recording tool for Windows 10 and Windows 1
 
 ### Capture
 
-- Capture on release: drag in any direction and let go to save immediately, or turn capture-on-release off to fine-tune the region first.
-- Grab the whole desktop, a single monitor, or the visible area of a window.
-- Save photos as PNG, JPG, or WebP, with automatic save and clipboard copy.
+- Capture on release: drag in any direction and let go to save immediately, or turn capture-on-release off to fine-tune the region first; keyboard selection is supported.
+- Grab the whole desktop, a single monitor (hidden when there is only one), or the visible area of a window.
+- Save photos as PNG, JPG, or WebP with adjustable quality, automatic save and clipboard copy protected from Windows clipboard history and cloud sync.
 - Take a photo while recording without interrupting the session; the video keeps its original region.
 
 ### Record
 
 - Record a region or a screen source to MP4 at 30 or 60 fps, with pause and resume at any time.
 - Count only real recording time on the timer, and optionally show the cursor or a countdown.
-- Produce up to three independent outputs from one recording: different aspect ratios, sizes, frame rates, codecs, or destinations for YouTube, TikTok, or archiving.
+- Produce up to three independent outputs from one recording: different aspect ratios, sizes, frame rates, codecs, or destinations for YouTube, TikTok, or archiving; Automatic mode picks simultaneous or record-then-export, and multi-region drafts support separate, merged, or both.
 - Stay out of the shot: the control bar shrinks to a red dot and timer while recording, and Windows is asked to exclude the bar and overlay from the capture.
 
 ### Files and Personalization
 
 - Browse captures in a built-in file manager with thumbnails, modified times, sizes, and photo or video filters.
-- Open, copy, delete, or clear history; millisecond-timestamped names never overwrite existing files.
-- Switch between Vietnamese and English, light or dark appearance, reduced motion, auto-collapse, and remembered position and selection.
-- Restore the control bar from the tray icon, or capture, record, pause, stop, and quit from its menu and global shortcuts.
+- Open, copy, forget, or delete files (Recycle Bin first, explicit permanent delete confirmation); template-based names add -2, -3 instead of overwriting.
+- Seven settings pages with accent-insensitive search, collapsible sidebar, advanced groups and confirmed resets; four motion levels, notification queue with bell, configurable sounds, keep-source policy, session manifests and safe config backups.
+- Switch between Vietnamese and English, light or dark appearance, and restore the control bar from the tray icon or global shortcuts.
 
 ## Getting Started
 

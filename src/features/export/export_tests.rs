@@ -60,7 +60,14 @@ fn multi_result_card_lists_every_file_and_grows() {
         error: true,
         path: None,
         image: None,
-        until: Instant::now(),
+        id: 1,
+        kind: crate::ui::toolbar::NoticeKind::Warning,
+        created: Instant::now(),
+        remaining: std::time::Duration::from_secs(5),
+        total: std::time::Duration::from_secs(5),
+        shown: std::time::Duration::ZERO,
+        count: 1,
+        collapsed: false,
         retry: None,
     });
     let (_, h) = s.dimensions(&ctx, 850.);
@@ -109,11 +116,15 @@ fn settings_opens_export_from_sidebar_without_starting_capture() {
     };
     s.prefs.reduce_motion = true;
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let pos = text_rect(&out, "Xuất video").center();
-    assert!(pos.y > text_rect(&out, "Quay video").center().y);
+    let pos = text_rect(&out, "Quay video").center();
     let _ = click_at(&ctx, &mut s, pos);
-    assert_eq!(s.group, crate::ui::toolbar::EXPORT_GROUP);
-    assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Basic);
+    assert_eq!(s.group, 2);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let pos = text_rect(&out, "Cấu hình xuất…").center();
+    assert!(matches!(
+        click_at(&ctx, &mut s, pos),
+        Some(Command::OpenExport)
+    ));
     assert!(!s.selecting && s.status.is_none());
 }
 

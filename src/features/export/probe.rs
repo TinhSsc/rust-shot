@@ -30,7 +30,25 @@ fn try_encode(encoder: &str) -> bool {
         .is_ok_and(|o| o.status.success())
 }
 
+pub fn device_fingerprint() -> String {
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(0);
+    format!(
+        "{}|{threads}|{}",
+        std::env::var("COMPUTERNAME").unwrap_or_default(),
+        std::env::consts::ARCH
+    )
+}
+
 pub fn detect(cache: &mut ProbeCache) -> EncoderSupport {
+    let key = device_fingerprint();
+    if cache.checked && cache.fingerprint != key {
+        cache.checked = false;
+        cache.nvenc = false;
+        cache.qsv = false;
+        cache.mf = false;
+    }
     let support = EncoderSupport {
         nvenc: try_encode("h264_nvenc"),
         qsv: try_encode("h264_qsv"),
@@ -42,6 +60,7 @@ pub fn detect(cache: &mut ProbeCache) -> EncoderSupport {
     cache.mf = support.mf;
     cache.vp9 = support.vp9;
     cache.checked = true;
+    cache.fingerprint = key;
     support
 }
 
@@ -163,6 +182,7 @@ mod tests {
             bg_inputs: Vec::new(),
             temp: "t".into(),
             final_path: "f".into(),
+            sources: Vec::new(),
         }
     }
 

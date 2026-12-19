@@ -9,10 +9,24 @@ pub enum Id {
     Pause,
     Stop,
     Show,
+    AddSession,
+    ToggleShow,
+    Collapse,
+    Expand,
 }
 
 impl Id {
-    pub const ALL: [Id; 5] = [Id::Shot, Id::Record, Id::Pause, Id::Stop, Id::Show];
+    pub const ALL: [Id; 9] = [
+        Id::Shot,
+        Id::Record,
+        Id::Pause,
+        Id::Stop,
+        Id::Show,
+        Id::AddSession,
+        Id::ToggleShow,
+        Id::Collapse,
+        Id::Expand,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -21,6 +35,10 @@ impl Id {
             Self::Pause => "pause",
             Self::Stop => "stop",
             Self::Show => "show",
+            Self::AddSession => "add_session",
+            Self::ToggleShow => "toggle_show",
+            Self::Collapse => "collapse",
+            Self::Expand => "expand",
         }
     }
 
@@ -34,7 +52,9 @@ impl Id {
             Self::Record => Some(1),
             Self::Pause => Some(2),
             Self::Show => Some(3),
-            Self::Stop => None,
+            Self::Stop | Self::AddSession | Self::ToggleShow | Self::Collapse | Self::Expand => {
+                None
+            }
         }
     }
 }

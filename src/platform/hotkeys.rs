@@ -20,7 +20,7 @@ impl Failure {
 pub struct Registry {
     manager: GlobalHotKeyManager,
     bound: Vec<(Id, HotKey)>,
-    errors: [Option<Failure>; 5],
+    errors: [Option<Failure>; crate::core::shortcuts::COUNT],
 }
 
 impl Registry {
@@ -32,7 +32,7 @@ impl Registry {
         })
     }
 
-    pub fn errors(&self) -> [Option<Failure>; 5] {
+    pub fn errors(&self) -> [Option<Failure>; crate::core::shortcuts::COUNT] {
         self.errors.clone()
     }
 

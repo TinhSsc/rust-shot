@@ -123,3 +123,46 @@ fn container_codec_pairs() {
     assert!(!Container::Webm.supports(Codec::H264));
     assert_eq!(Container::Webm.audio_codec(), "libopus");
 }
+
+#[test]
+fn export_template_management_renames_duplicates_and_applies_default() {
+    let mut c = ExportConfig::default();
+    assert_eq!(c.draft.mode, RunMode::Auto);
+    assert!(!c.template_exists("Mine"));
+    c.draft.outputs[0].encode.video_kbps = 6000;
+    c.save_template("Mine");
+    assert!(c.template_exists("Mine"));
+    let copy = c.duplicate_template("Mine").unwrap();
+    assert!(c.template_exists(&copy));
+    assert!(c.rename_template(&copy, "Other"));
+    assert!(c.template_exists("Other"));
+    assert!(!c.rename_template("Other", "Mine"));
+    c.default_template = "Other".into();
+    c.applied = None;
+    c.draft.outputs[0].encode.video_kbps = 1234;
+    c.apply_default_template();
+    assert_eq!(c.draft.template, "Other");
+    let saved = c.applied.clone();
+    c.draft.outputs[0].encode.video_kbps = 9999;
+    c.apply_default_template();
+    assert_ne!(c.applied, Some(c.draft.clone()));
+    assert_eq!(c.applied, saved);
+    c.delete_template("Other");
+    assert!(c.default_template.is_empty());
+}
+
+#[test]
+fn quick_quality_uses_verified_table_and_reports_missing_combinations() {
+    assert!(Quality::High
+        .verified_kbps(1920, 1080, 30, Codec::H264, "libx264")
+        .is_some());
+    assert!(Quality::Saving.kbps(1920, 1080, 30) < Quality::High.kbps(1920, 1080, 30));
+    assert_eq!(
+        Quality::High.verified_kbps(1920, 1080, 120, Codec::H264, "libx264"),
+        None
+    );
+    assert_eq!(
+        Quality::Custom.verified_kbps(1920, 1080, 30, Codec::H264, "libx264"),
+        None
+    );
+}

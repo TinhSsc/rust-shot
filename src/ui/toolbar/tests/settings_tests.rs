@@ -30,9 +30,9 @@ fn settings_menu_order_matches_spec5() {
     let photo = text_rect(&out, "Chụp ảnh");
     let _video = text_rect(&out, "Quay video");
     let appearance = text_rect(&out, "Giao diện");
-    let notices = text_rect(&out, "Thông báo");
+    let about = text_rect(&out, "Giới thiệu");
     assert!(photo.min.y < appearance.min.y);
-    assert!(appearance.min.y < notices.min.y);
+    assert!(appearance.min.y < about.min.y);
 }
 
 #[test]
@@ -58,15 +58,11 @@ fn selection_scope_states_match_spec2() {
     s.panel(Panel::Scope);
     assert_eq!(s.scope_kind, ScopeKind::Region);
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    for row in [
-        "Chọn vùng",
-        "Cửa sổ",
-        "Toàn màn hình",
-        "Chọn màn hình",
-        "Vùng gần nhất",
-    ] {
+    for row in ["Chọn vùng", "Cửa sổ", "Toàn màn hình", "Vùng gần nhất"] {
         assert!(texts(&out).iter().any(|t| t == row), "missing row {row}");
     }
+    let multi = panels::platform_monitors().len() >= 2;
+    assert_eq!(texts(&out).iter().any(|t| t == "Chọn màn hình"), multi);
     assert!(
         texts(&out)
             .iter()
@@ -193,16 +189,12 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
             ..Default::default()
         };
         a.prefs.reduce_motion = true;
-        for group in 0..11 {
+        for group in 0..options::PAGE_COUNT {
             a.group = group;
             let (out, _) = frame(&ctx, &mut a, vec![]);
             let title = options::group_header(&a, group).0;
             assert!(texts(&out).iter().any(|t| t == title), "{title}");
-            if group == 10 {
-                let item = text_rect(&out, "Hiệu ứng");
-                assert!(item.bottom() < 60. + a.dimensions(&ctx, 850.).1 - 8.);
-            }
-            if group == 6 {
+            if group == 5 {
                 assert!(texts(&out).iter().any(|t| t == "Ghim mở rộng"));
             }
             let p = theme::palette(dark);
