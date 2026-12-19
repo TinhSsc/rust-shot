@@ -125,7 +125,7 @@ jobs:
           $out = "target/velopack/Releases"
           New-Item -ItemType Directory -Force -Path $pub, $out | Out-Null
           Copy-Item "target/build-cache/release/rust-shot.exe" (Join-Path $pub "rust-shot.exe") -Force
-          vpk pack -u rust-shot -v $packVersion -r win-x64 -p $pub -e rust-shot.exe --packTitle "Rust Shot" --packAuthors "TinhSsc" -o $out
+          vpk pack -u rust-shot -v $packVersion -r win-x64 -p $pub -e rust-shot.exe --packTitle "Rust Shot" --packAuthors "TinhSsc" --icon packaging/Assets/app.ico -o $out
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed ($LASTEXITCODE)" }
           $setup = Get-ChildItem $out -Filter "*Setup.exe" | Select-Object -First 1
           $portable = Get-ChildItem $out -Filter "*Portable.zip" | Select-Object -First 1
