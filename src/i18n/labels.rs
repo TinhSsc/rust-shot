@@ -1,6 +1,8 @@
 use super::Language;
 use crate::core::export::validate::IssueCode;
+use crate::core::export::OutputDraft;
 use crate::core::export::{Background, Encoder, FrameLayout, Quality};
+use crate::core::shortcuts::Id;
 use crate::core::shortcuts::Problem;
 use crate::settings::preferences::{LoadIssue, MotionLevel};
 
@@ -306,5 +308,69 @@ pub fn issue_code(code: IssueCode, lang: Language) -> String {
         }
         (IssueCode::NoSources, Language::Vi) => "Chưa có nguồn nào được chọn để quay".into(),
         (IssueCode::NoSources, Language::En) => "No source is selected for recording".into(),
+    }
+}
+
+pub fn preview_bg(kind: &str, lang: Language) -> &'static str {
+    match (kind, lang) {
+        ("blur", Language::Vi) => "Nền mờ",
+        ("blur", Language::En) => "Blur",
+        ("solid", Language::Vi) => "Màu đơn",
+        ("solid", Language::En) => "Solid",
+        ("gradient", _) => "Gradient",
+        ("image", Language::Vi) => "Ảnh nền",
+        ("image", Language::En) => "Image",
+        (_, Language::Vi) => "Trong suốt",
+        (_, Language::En) => "Transparent",
+    }
+}
+
+pub fn ratio_text(draft: &OutputDraft, lang: Language) -> String {
+    if draft.follow_source {
+        match lang {
+            Language::Vi => "Theo nguồn".into(),
+            Language::En => "Source".into(),
+        }
+    } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
+        draft.ratio.clone()
+    } else {
+        crate::core::export::catalog::ratio_label(draft.width, draft.height)
+    }
+}
+
+pub fn platform_names(lang: Language) -> [(&'static str, &'static str); 9] {
+    [
+        ("youtube", "YouTube"),
+        ("tiktok", "TikTok"),
+        ("instagram", "Instagram"),
+        ("facebook", "Facebook"),
+        ("linkedin", "LinkedIn"),
+        ("x", "X"),
+        ("vimeo", "Vimeo"),
+        ("twitch", "Twitch"),
+        ("custom", platform("custom", lang)),
+    ]
+}
+
+pub fn action_name(id: Id, lang: Language) -> &'static str {
+    match (id, lang) {
+        (Id::Shot, Language::Vi) => "Chụp vùng",
+        (Id::Shot, Language::En) => "Capture area",
+        (Id::Record, Language::Vi) => "Bắt đầu quay",
+        (Id::Record, Language::En) => "Start recording",
+        (Id::Pause, Language::Vi) => "Tạm dừng",
+        (Id::Pause, Language::En) => "Pause",
+        (Id::Stop, Language::Vi) => "Dừng quay",
+        (Id::Stop, Language::En) => "Stop recording",
+        (Id::Show, Language::Vi) => "Mở rust-shot",
+        (Id::Show, Language::En) => "Show rust-shot",
+        (Id::AddSession, Language::Vi) => "Thêm phiên quay",
+        (Id::AddSession, Language::En) => "Add recording session",
+        (Id::ToggleShow, Language::Vi) => "Hiện/ẩn rust-shot",
+        (Id::ToggleShow, Language::En) => "Show/hide rust-shot",
+        (Id::Collapse, Language::Vi) => "Thu gọn thanh NAV",
+        (Id::Collapse, Language::En) => "Collapse NAV bar",
+        (Id::Expand, Language::Vi) => "Mở rộng thanh NAV",
+        (Id::Expand, Language::En) => "Expand NAV bar",
     }
 }

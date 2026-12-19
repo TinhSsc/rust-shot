@@ -1,187 +1,170 @@
 pub(crate) use super::panels::{collapsing, combo};
 use super::*;
 
-const SEARCH_ENTRIES: &[(usize, &str, &str, &str, SettingsSection, &str)] = &[
+const SEARCH_ENTRIES: &[(
+    usize,
+    fn(&crate::i18n::Text) -> &'static str,
+    &str,
+    SettingsSection,
+    &str,
+)] = &[
     (
         0,
-        "Chung",
-        "General",
-        "ngôn ngữ khởi động đóng cửa sổ khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng",
+        |t| t.search_general,
+        crate::i18n::SEARCH_KEYS_GENERAL,
         SettingsSection::None,
         "general.top",
     ),
     (
         0,
-        "Khởi động cùng Windows",
-        "Start with Windows",
+        |t| t.search_start_with_windows,
         "startup khoi dong",
         SettingsSection::None,
         "general.startup",
     ),
     (
         0,
-        "Khi đóng cửa sổ",
-        "When closing",
+        |t| t.search_when_closing,
         "dong cua so khay an",
         SettingsSection::None,
         "general.close",
     ),
     (
         0,
-        "Giao diện",
-        "Appearance",
+        |t| t.search_appearance,
         "giao dien chu de theme loai chu font chuyen dong thong bao am bao",
         SettingsSection::None,
         "general.appearance",
     ),
     (
         0,
-        "Chủ đề",
-        "Theme",
+        |t| t.search_theme,
         "chu de theme mau sac sang toi dem xanh giay am rung tuong phan cao",
         SettingsSection::None,
         "general.theme",
     ),
     (
         0,
-        "Loại chữ",
-        "Font",
+        |t| t.search_font,
         "loai chu font chu arial tahoma verdana calibri georgia",
         SettingsSection::None,
         "general.font",
     ),
     (
         0,
-        "Thông báo",
-        "Notifications",
+        |t| t.search_notifications,
         "thong bao thoi gian hien thi gop thanh thoi gian bao hoan tat",
         SettingsSection::None,
         "general.notices",
     ),
     (
         0,
-        "Âm báo",
-        "Sounds",
+        |t| t.search_sounds,
         "am bao am luong man trap canh bao loi",
         SettingsSection::Effects,
         "general.effects",
     ),
     (
         0,
-        "Chuyển động",
-        "Motion",
+        |t| t.search_motion,
         "chuyen dong giam chuyen dong theo windows",
         SettingsSection::None,
         "general.motion",
     ),
     (
         0,
-        "Hiệu ứng và âm báo",
-        "Effects and sounds",
+        |t| t.search_effects_and_sounds,
         "hieu ung loe sang vien vung quay chi tiet chuyen dong am thanh",
         SettingsSection::Effects,
         "general.effects",
     ),
     (
         1,
-        "Chụp ảnh",
-        "Photo",
+        |t| t.search_photo,
         "dinh dang tu luu sao chep hen gio con tro chup khi tha",
         SettingsSection::None,
         "photo.top",
     ),
     (
         1,
-        "Chụp khi thả chuột",
-        "Capture on release",
+        |t| t.search_capture_on_release,
         "chup khi tha chuot capture on release",
         SettingsSection::PhotoAdvanced,
         "photo.release",
     ),
     (
         1,
-        "Chất lượng ảnh",
-        "Image quality",
+        |t| t.search_image_quality,
         "chat luong jpg webp quality",
         SettingsSection::PhotoAdvanced,
         "photo.advanced",
     ),
     (
         1,
-        "Bảo vệ clipboard",
-        "Clipboard protection",
+        |t| t.search_clipboard_protection,
         "bao ve clipboard lich su dong bo",
         SettingsSection::PhotoAdvanced,
         "photo.clipboard",
     ),
     (
         1,
-        "Bắt cạnh cửa sổ",
-        "Snap to windows",
+        |t| t.search_snap_to_windows,
         "bat canh cua so",
         SettingsSection::PhotoAdvanced,
         "photo.snap",
     ),
     (
         2,
-        "Quay video",
-        "Record video",
+        |t| t.search_record_video,
         "quay video fps dem nguoc con tro am thanh xuat video",
         SettingsSection::None,
         "video.top",
     ),
     (
         2,
-        "Âm thanh",
-        "Audio",
+        |t| t.search_audio,
         "am thanh mic micro tieng may chua ho tro",
         SettingsSection::None,
         "video.audio",
     ),
     (
         2,
-        "Cấu hình xuất",
-        "Export configuration",
+        |t| t.search_export_configuration,
         "xuat video export mp4",
         SettingsSection::None,
         "video.export",
     ),
     (
         2,
-        "Giữ nguồn sau khi xuất",
-        "Keep source after export",
+        |t| t.search_keep_source_after_export,
         "giu nguon sau khi xuat",
         SettingsSection::VideoAdvanced,
         "video.keep",
     ),
     (
         3,
-        "Nơi lưu",
-        "Storage",
+        |t| t.search_storage,
         "thu muc mau ten tien to hau to thu muc tam",
         SettingsSection::None,
         "storage.top",
     ),
     (
         3,
-        "Mẫu tên",
-        "Name template",
+        |t| t.search_name_template,
         "mau ten prefix suffix index",
         SettingsSection::None,
         "storage.template",
     ),
     (
         4,
-        "Phím tắt",
-        "Shortcuts",
+        |t| t.search_shortcuts_2,
         "phim tat shortcut to hop",
         SettingsSection::None,
         "shortcuts.top",
     ),
     (
         5,
-        "Giới thiệu",
-        "About",
+        |t| t.search_about,
         "gioi thieu phien ban chay ngam thoat ung dung",
         SettingsSection::None,
         "about.top",
@@ -204,71 +187,53 @@ pub(crate) struct SearchHit {
 pub(super) fn group_items(a: &State) -> Vec<(Icon, String)> {
     let t = a.prefs.lang.text();
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     vec![
-        (Icon::Sliders, tr("Chung", "General").into()),
-        (Icon::Camera, tr("Chụp ảnh", "Photo").into()),
-        (Icon::Video, tr("Quay video", "Record video").into()),
-        (Icon::Folder, tr("Nơi lưu", "Storage").into()),
+        (Icon::Sliders, crate::i18n::text(vi).general.into()),
+        (Icon::Camera, crate::i18n::text(vi).photo_2.into()),
+        (Icon::Video, crate::i18n::text(vi).record_video.into()),
+        (Icon::Folder, crate::i18n::text(vi).storage.into()),
         (Icon::Keyboard, t.keys_short.into()),
-        (Icon::Info, tr("Giới thiệu", "About").into()),
+        (Icon::Info, crate::i18n::text(vi).about.into()),
     ]
 }
 
 fn group_label(page: usize, vi: bool) -> &'static str {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     match page {
-        0 => tr("Chung", "General"),
-        1 => tr("Chụp ảnh", "Photo"),
-        2 => tr("Quay video", "Record video"),
-        3 => tr("Nơi lưu", "Storage"),
-        4 => tr("Phím tắt", "Shortcuts"),
-        _ => tr("Giới thiệu", "About"),
+        0 => crate::i18n::text(vi).general,
+        1 => crate::i18n::text(vi).photo_2,
+        2 => crate::i18n::text(vi).record_video,
+        3 => crate::i18n::text(vi).storage,
+        4 => crate::i18n::text(vi).shortcuts,
+        _ => crate::i18n::text(vi).about,
     }
 }
 
 pub(super) fn group_header(a: &State, group: usize) -> (&'static str, &'static str) {
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     match group {
         0 => (
-            tr("Cài đặt chung", "General settings"),
-            tr(
-                "Khởi động, đóng cửa sổ, giao diện và thông báo.",
-                "Startup, closing, appearance and notifications.",
-            ),
+            crate::i18n::text(vi).general_settings,
+            crate::i18n::text(vi).startup_closing_appearance_and_notifications,
         ),
         1 => (
-            tr("Chụp ảnh", "Photo"),
-            tr(
-                "Định dạng, tự lưu, sao chép và hẹn giờ chụp.",
-                "Image format, auto-save, copy and capture delay.",
-            ),
+            crate::i18n::text(vi).photo_2,
+            crate::i18n::text(vi).image_format_auto_save_copy_and_capture_delay,
         ),
         2 => (
-            tr("Quay video", "Record video"),
-            tr(
-                "Chất lượng, tốc độ khung hình, âm thanh và xuất video.",
-                "Quality, frame rate, audio and export.",
-            ),
+            crate::i18n::text(vi).record_video,
+            crate::i18n::text(vi).quality_frame_rate_audio_and_export,
         ),
         3 => (
-            tr("Nơi lưu", "Storage"),
-            tr(
-                "Thư mục, mẫu tên tệp và dữ liệu tạm.",
-                "Folders, file name template and temporary data.",
-            ),
+            crate::i18n::text(vi).storage,
+            crate::i18n::text(vi).folders_file_name_template_and_temporary_data,
         ),
         4 => (
-            tr("Phím tắt", "Shortcuts"),
-            tr(
-                "Bật/tắt và đổi phím tắt toàn cục.",
-                "Enable and rebind global shortcuts.",
-            ),
+            crate::i18n::text(vi).shortcuts,
+            crate::i18n::text(vi).enable_and_rebind_global_shortcuts,
         ),
         _ => (
-            tr("Giới thiệu", "About"),
-            tr("Thông tin về ứng dụng.", "About this app."),
+            crate::i18n::text(vi).about,
+            crate::i18n::text(vi).about_this_app,
         ),
     }
 }
@@ -302,8 +267,8 @@ pub(crate) fn search_hits(query: &str, vi: bool) -> Vec<SearchHit> {
         return Vec::new();
     }
     let mut hits: Vec<(SearchHit, bool)> = Vec::new();
-    for (page, vi_label, en_label, keys, section, anchor) in SEARCH_ENTRIES {
-        let name = if vi { vi_label } else { en_label };
+    for (page, label, keys, section, anchor) in SEARCH_ENTRIES {
+        let name = label(Language::from_vi(vi).text());
         let folded_name = fold(name);
         let folded_keys = fold(keys);
         let hit = SearchHit {

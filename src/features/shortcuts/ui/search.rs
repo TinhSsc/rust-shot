@@ -1,26 +1,7 @@
 use super::*;
 
 pub fn action_name_label(id: Id, vi: bool) -> &'static str {
-    match (id, vi) {
-        (Id::Shot, true) => "Chụp vùng",
-        (Id::Shot, false) => "Capture area",
-        (Id::Record, true) => "Bắt đầu quay",
-        (Id::Record, false) => "Start recording",
-        (Id::Pause, true) => "Tạm dừng",
-        (Id::Pause, false) => "Pause",
-        (Id::Stop, true) => "Dừng quay",
-        (Id::Stop, false) => "Stop recording",
-        (Id::Show, true) => "Mở rust-shot",
-        (Id::Show, false) => "Show rust-shot",
-        (Id::AddSession, true) => "Thêm phiên quay",
-        (Id::AddSession, false) => "Add recording session",
-        (Id::ToggleShow, true) => "Hiện/ẩn rust-shot",
-        (Id::ToggleShow, false) => "Show/hide rust-shot",
-        (Id::Collapse, true) => "Thu gọn thanh NAV",
-        (Id::Collapse, false) => "Collapse NAV bar",
-        (Id::Expand, true) => "Mở rộng thanh NAV",
-        (Id::Expand, false) => "Expand NAV bar",
-    }
+    crate::i18n::labels::action_name(id, crate::i18n::Language::from_vi(vi))
 }
 
 pub fn action_name(a: &Ctx, id: Id) -> &'static str {

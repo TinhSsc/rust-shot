@@ -50,7 +50,6 @@ fn paint_popover(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect) {
 }
 
 fn paint_confirm(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     if a.sc.confirm_all {
         ui.painter()
             .rect_filled(bounds, 0, p.shadow.gamma_multiply(0.45));
@@ -67,17 +66,11 @@ fn paint_confirm(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi:
                 .show(ui, |ui| {
                     ui.set_width(272.);
                     ui.label(
-                        RichText::new(tr(
-                            "Khôi phục phím tắt mặc định?",
-                            "Restore default shortcuts?",
-                        ))
+                        RichText::new(crate::i18n::text(vi).restore_default_shortcuts)
                         .font(theme::strong(13.5)),
                     );
                     ui.label(
-                        RichText::new(tr(
-                            "Các hành động trở về tổ hợp mặc định. Hành động chưa có mặc định sẽ bỏ gán. Nếu tổ hợp mặc định đang bị chiếm, bạn có thể đi tới phím tắt đó để tắt hoặc đổi. Cài đặt khác không đổi.",
-                            "Actions return to their default combinations. Actions without a default are cleared. If a default is taken, go to that shortcut to turn it off or change it. Other settings stay unchanged.",
-                        ))
+                        RichText::new(crate::i18n::text(vi).actions_return_to_their_default_combinations_actions_without_a_default_are_cleared_if_a_default_is_taken_go_to_that_shortcut_to_turn_it_off_or_change_it_other_settings_stay_unchanged)
                         .size(11.5)
                         .color(p.muted),
                     );
@@ -85,7 +78,7 @@ fn paint_confirm(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi:
                     ui.horizontal(|ui| {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let restore = Button::new(
-                                RichText::new(tr("Khôi phục", "Restore"))
+                                RichText::new(crate::i18n::text(vi).restore)
                                     .size(12.)
                                     .color(p.on_accent),
                             )
@@ -94,7 +87,7 @@ fn paint_confirm(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi:
                                 restore_all_now(a);
                             }
                             if ui
-                                .button(RichText::new(tr("Hủy", "Cancel")).size(12.))
+                                .button(RichText::new(crate::i18n::text(vi).cancel_2).size(12.))
                                 .clicked()
                             {
                                 a.sc.confirm_all = false;
@@ -107,7 +100,6 @@ fn paint_confirm(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi:
 }
 
 fn paint_toast(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     if let Some(toast) = a.sc.toast.as_ref() {
         let text = toast_text(a, toast);
         let undo = toast.before.is_some();
@@ -138,7 +130,7 @@ fn paint_toast(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi: b
                             && ui
                                 .add(
                                     Button::new(
-                                        RichText::new(tr("Hoàn tác", "Undo"))
+                                        RichText::new(crate::i18n::text(vi).undo)
                                             .size(11.5)
                                             .color(p.blue),
                                     )

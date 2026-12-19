@@ -98,9 +98,9 @@ fn draw_stage_labels(
     let (labels, _) = ui.allocate_exact_size(vec2(total, 17.), Sense::hover());
     let c = ed.draft.comp();
     let caption = if a.export.source.is_none() {
-        tr(a, "Video mẫu", "Sample")
+        a.prefs.lang.text().sample
     } else {
-        tr(a, "Vị trí video", "Position")
+        a.prefs.lang.text().position
     };
     for (x, width, label, sub) in [
         (
@@ -112,7 +112,7 @@ fn draw_stage_labels(
         (
             labels.left() + left_w + 6.,
             right_w,
-            tr(a, "Kết quả", "Result"),
+            a.prefs.lang.text().result,
             format!("{}×{}", out.0, out.1),
         ),
     ] {

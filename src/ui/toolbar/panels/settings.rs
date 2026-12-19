@@ -3,7 +3,6 @@ use super::*;
 pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let lang = a.prefs.lang;
-    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     let mut cmd = None;
     a.sc.bounds = ui.max_rect();
     let compact = ui.available_width() < 510.;
@@ -12,13 +11,13 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let collapsed = a.prefs.sidebar_collapsed;
     let toggle = show_sidebar.then(|| {
         if collapsed {
-            (Icon::ChevronRight, tr("Mở rộng sidebar", "Expand sidebar"))
+            (Icon::ChevronRight, lang.text().expand_sidebar)
         } else {
-            (Icon::ChevronLeft, tr("Thu gọn sidebar", "Collapse sidebar"))
+            (Icon::ChevronLeft, lang.text().collapse_sidebar)
         }
     });
     let (close, toggle_clicked) =
-        close_row_action(ui, tr("Cài đặt", "Settings"), tr("Đóng", "Close"), toggle);
+        close_row_action(ui, lang.text().settings, lang.text().close_2, toggle);
     if close {
         a.panel = Panel::None;
         a.section = false;
@@ -96,10 +95,13 @@ pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let t = a.prefs.lang.text();
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
     ui.spacing_mut().item_spacing.y = 3.;
-    if close_row(ui, tr("Thêm", "More"), tr("Đóng", "Close")) {
+    if close_row(
+        ui,
+        crate::i18n::text(vi).more_2,
+        crate::i18n::text(vi).close_2,
+    ) {
         a.panel = Panel::None;
         return None;
     }
@@ -114,7 +116,13 @@ pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         && !a.folded
         && a.status.is_none()
         && a.countdown.is_none()
-        && menu_row(ui, &p, Icon::ChevronLeft, tr("Thu gọn", "Collapse"), false)
+        && menu_row(
+            ui,
+            &p,
+            Icon::ChevronLeft,
+            crate::i18n::text(vi).collapse_2,
+            false,
+        )
     {
         a.folded = true;
         a.panel = Panel::None;
@@ -173,32 +181,30 @@ pub(crate) fn toggle_row(
 pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let lang = a.prefs.lang;
-    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     ui.spacing_mut().item_spacing.y = 4.;
-    if close_row(ui, tr("Âm thanh", "Audio"), tr("Đóng", "Close")) {
+    if close_row(ui, lang.text().audio_2, lang.text().close_2) {
         a.panel = Panel::None;
         return None;
     }
     ui.label(
-        RichText::new(tr("Âm thanh: Chưa hỗ trợ 🔒", "Audio: Not supported 🔒"))
+        RichText::new(lang.text().audio_not_supported)
             .size(13.)
             .color(p.text),
     );
     ui.label(
-        RichText::new(tr(
-            "Chưa thu được micrô hoặc âm thanh máy tính trong bản này. Lựa chọn đã lưu được giữ nguyên.",
-            "Microphone and system audio are not captured in this build. Saved choices are kept.",
-        ))
+        RichText::new(
+            lang.text()
+                .microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,
+        )
         .size(12.)
         .color(p.muted),
     );
-    let _ = (&p, tr("", ""));
+    let _ = (&p, lang.text().msg);
     None
 }
 
 fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
     let lang = a.prefs.lang;
-    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     let mut query = a.settings_search.clone();
     let mut clear = false;
     Frame::new()
@@ -226,13 +232,13 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
                     [edit_w, 24.],
                     TextEdit::singleline(&mut query)
                         .frame(false)
-                        .hint_text(tr("Tìm cài đặt...", "Search settings..."))
+                        .hint_text(lang.text().search_settings)
                         .desired_width(edit_w)
                         .margin(Margin::symmetric(0, 2)),
                 );
                 if !query.is_empty() {
                     let (r, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
-                    let b = interactive_row(ui, p, r, tr("Xóa tìm kiếm", "Clear search"), false);
+                    let b = interactive_row(ui, p, r, lang.text().clear_search, false);
                     Icon::Close.paint(
                         ui,
                         r.center(),
@@ -266,7 +272,6 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
 
 fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
     let lang = a.prefs.lang;
-    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     let hits = options::search_hits(&a.settings_search, lang == Language::Vi);
     ScrollArea::vertical()
         .id_salt("settings-search")
@@ -275,19 +280,16 @@ fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
                 ui.add_space(24.);
                 ui.vertical_centered(|ui| {
                     ui.label(
-                        RichText::new(tr("Không tìm thấy cài đặt", "No settings found"))
+                        RichText::new(lang.text().no_settings_found)
                             .font(theme::strong(15.))
                             .color(p.text),
                     );
                     ui.label(
-                        RichText::new(tr(
-                            "Thử từ khóa khác hoặc xóa tìm kiếm.",
-                            "Try another keyword or clear the search.",
-                        ))
-                        .size(12.)
-                        .color(p.muted),
+                        RichText::new(lang.text().try_another_keyword_or_clear_the_search)
+                            .size(12.)
+                            .color(p.muted),
                     );
-                    if ui.button(tr("Xóa tìm kiếm", "Clear search")).clicked() {
+                    if ui.button(lang.text().clear_search).clicked() {
                         a.settings_search.clear();
                         a.settings_jump = None;
                         if let Some(prev) = a.settings_search_prev.take() {

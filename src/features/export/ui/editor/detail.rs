@@ -26,7 +26,7 @@ fn detail_transform_row(ui: &mut Ui, a: &Ctx, ed: &mut EditorState) {
         changed |= ui
             .add(DragValue::new(&mut oy).speed(0.5).suffix("%"))
             .changed();
-        ui.label(tr(a, "Zoom", "Zoom"));
+        ui.label(a.prefs.lang.text().zoom);
         changed |= ui
             .add(DragValue::new(&mut z).speed(1.).suffix("%"))
             .changed();
@@ -39,10 +39,10 @@ fn detail_transform_row(ui: &mut Ui, a: &Ctx, ed: &mut EditorState) {
             c.layout = FrameLayout::Free;
             ed.draft.set_comp(c);
         }
-        ui.checkbox(&mut ed.grid, tr(a, "Lưới", "Grid"));
-        ui.checkbox(&mut ed.safe, tr(a, "An toàn", "Safe"));
+        ui.checkbox(&mut ed.grid, a.prefs.lang.text().grid);
+        ui.checkbox(&mut ed.safe, a.prefs.lang.text().safe);
         let mut snap = ed.draft.comp().snap;
-        if ui.checkbox(&mut snap, tr(a, "Bắt dính", "Snap")).changed() {
+        if ui.checkbox(&mut snap, a.prefs.lang.text().snap_2).changed() {
             let mut c = ed.draft.comp();
             c.snap = snap;
             ed.draft.set_comp(c);
@@ -70,7 +70,7 @@ fn detail_background_row(
 }
 
 fn detail_blur(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, amount: f32) {
-    ui.label(tr(a, "Độ mờ", "Blur"));
+    ui.label(a.prefs.lang.text().blur);
     let mut v = amount;
     if ui.add(Slider::new(&mut v, 0.0..=35.0)).changed() {
         let mut c = ed.draft.comp();
@@ -80,19 +80,19 @@ fn detail_blur(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, amount: f32) {
 }
 
 fn detail_solid(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, color: [u8; 3]) {
-    ui.label(tr(a, "Màu", "Colour"));
+    ui.label(a.prefs.lang.text().colour);
     let mut v = color;
     if ui.color_edit_button_srgb(&mut v).changed() {
         let mut c = ed.draft.comp();
         c.background = Background::Solid { color: v };
         ed.draft.set_comp(c);
     }
-    if ui.button(tr(a, "Đen", "Black")).clicked() {
+    if ui.button(a.prefs.lang.text().black).clicked() {
         let mut c = ed.draft.comp();
         c.background = Background::Solid { color: [0, 0, 0] };
         ed.draft.set_comp(c);
     }
-    if ui.button(tr(a, "Trắng", "White")).clicked() {
+    if ui.button(a.prefs.lang.text().white).clicked() {
         let mut c = ed.draft.comp();
         c.background = Background::Solid {
             color: [255, 255, 255],
@@ -102,14 +102,14 @@ fn detail_solid(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, color: [u8; 3]) {
 }
 
 fn detail_gradient(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, ca: [u8; 3], cb: [u8; 3]) {
-    ui.label(tr(a, "Màu 1", "Colour 1"));
+    ui.label(a.prefs.lang.text().colour_1);
     let mut x = ca;
     if ui.color_edit_button_srgb(&mut x).changed() {
         let mut c = ed.draft.comp();
         c.background = Background::Gradient { a: x, b: cb };
         ed.draft.set_comp(c);
     }
-    ui.label(tr(a, "Màu 2", "Colour 2"));
+    ui.label(a.prefs.lang.text().colour_2);
     let mut y = cb;
     if ui.color_edit_button_srgb(&mut y).changed() {
         let mut c = ed.draft.comp();
@@ -131,19 +131,15 @@ fn detail_image(
             .size(11.)
             .color(p.muted),
     );
-    if ui.button(tr(a, "Chọn ảnh…", "Choose image…")).clicked() {
+    if ui.button(a.prefs.lang.text().choose_image).clicked() {
         *cmd = Some(Action::PickExportBackground(ed.index));
     }
 }
 
 fn detail_transparent(ui: &mut Ui, a: &Ctx, p: &theme::Palette) {
     ui.label(
-        RichText::new(tr(
-            a,
-            "Alpha thật chỉ có ở WebM + VP9.",
-            "Real alpha only works with WebM + VP9.",
-        ))
-        .size(11.)
-        .color(p.muted),
+        RichText::new(a.prefs.lang.text().real_alpha_only_works_with_webm_vp9)
+            .size(11.)
+            .color(p.muted),
     );
 }

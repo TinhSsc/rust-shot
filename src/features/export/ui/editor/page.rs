@@ -61,20 +61,20 @@ fn editor_footer(
     ui.add_space((ui.available_height() - 42.).max(0.));
     ui.separator();
     ui.horizontal(|ui| {
-        if ui.button(tr(a, "Đặt lại", "Reset")).clicked() {
+        if ui.button(a.prefs.lang.text().reset_2).clicked() {
             reset(ed, stage.src_size, stage.out);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .add(
-                    Button::new(RichText::new(tr(a, "Xong", "Done")).color(p.on_accent))
+                    Button::new(RichText::new(a.prefs.lang.text().done).color(p.on_accent))
                         .fill(p.blue),
                 )
                 .clicked()
             {
                 commit = true;
             }
-            if ui.button(tr(a, "Hủy", "Cancel")).clicked() {
+            if ui.button(a.prefs.lang.text().cancel_2).clicked() {
                 *keep = false;
             }
         });

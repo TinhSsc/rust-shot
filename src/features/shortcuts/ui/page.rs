@@ -17,7 +17,6 @@ pub fn page(ui: &mut Ui, a: &mut Ctx) {
 }
 
 fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     ui.horizontal(|ui| {
         let full = ui.available_width();
         let field_w = (full - 128.).max(150.);
@@ -25,7 +24,7 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
         let _resp = ui.put(
             r,
             TextEdit::singleline(&mut a.sc.search)
-                .hint_text(tr("Tìm phím tắt…", "Search shortcuts…"))
+                .hint_text(crate::i18n::text(vi).search_shortcuts)
                 .margin(Margin::symmetric(26, 5))
                 .desired_width(field_w),
         );
@@ -33,24 +32,24 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
         let mut filter = a.sc.filter;
         combo("sc-filter")
             .selected_text(match filter {
-                ScFilter::All => tr("Tất cả", "All"),
-                ScFilter::Bound => tr("Đã gán", "Assigned"),
-                ScFilter::Unbound => tr("Chưa gán", "Unassigned"),
-                ScFilter::Disabled => tr("Đang tắt", "Disabled"),
-                ScFilter::Conflict => tr("Xung đột", "Conflicts"),
-                ScFilter::Error => tr("Lỗi đăng ký", "Registration errors"),
-                ScFilter::Changed => tr("Đã thay đổi", "Changed"),
+                ScFilter::All => crate::i18n::text(vi).all,
+                ScFilter::Bound => crate::i18n::text(vi).assigned,
+                ScFilter::Unbound => crate::i18n::text(vi).unassigned,
+                ScFilter::Disabled => crate::i18n::text(vi).disabled,
+                ScFilter::Conflict => crate::i18n::text(vi).conflicts,
+                ScFilter::Error => crate::i18n::text(vi).registration_errors,
+                ScFilter::Changed => crate::i18n::text(vi).changed,
             })
             .width(120.)
             .show_ui(ui, |ui| {
                 for (value, label) in [
-                    (ScFilter::All, tr("Tất cả", "All")),
-                    (ScFilter::Bound, tr("Đã gán", "Assigned")),
-                    (ScFilter::Unbound, tr("Chưa gán", "Unassigned")),
-                    (ScFilter::Disabled, tr("Đang tắt", "Disabled")),
-                    (ScFilter::Conflict, tr("Xung đột", "Conflicts")),
-                    (ScFilter::Error, tr("Lỗi đăng ký", "Registration errors")),
-                    (ScFilter::Changed, tr("Đã thay đổi", "Changed")),
+                    (ScFilter::All, crate::i18n::text(vi).all),
+                    (ScFilter::Bound, crate::i18n::text(vi).assigned),
+                    (ScFilter::Unbound, crate::i18n::text(vi).unassigned),
+                    (ScFilter::Disabled, crate::i18n::text(vi).disabled),
+                    (ScFilter::Conflict, crate::i18n::text(vi).conflicts),
+                    (ScFilter::Error, crate::i18n::text(vi).registration_errors),
+                    (ScFilter::Changed, crate::i18n::text(vi).changed),
                 ] {
                     ui.selectable_value(&mut filter, value, label);
                 }
@@ -67,7 +66,6 @@ fn page_list(
     list_h: f32,
     vi: bool,
 ) -> Option<(Id, bool, bool, bool, bool)> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut clicked: Option<(Id, bool, bool, bool, bool)> = None;
     ScrollArea::vertical()
         .id_salt(("sc-list", a.sc.filter as u8))
@@ -81,13 +79,13 @@ fn page_list(
                     let (icon_rect, _) = ui.allocate_exact_size(vec2(22., 24.), Sense::hover());
                     Icon::Search.paint(ui, icon_rect.center(), p.muted, 20.);
                     ui.label(
-                        RichText::new(tr("Không có phím tắt phù hợp", "No shortcut matches"))
+                        RichText::new(crate::i18n::text(vi).no_shortcut_matches)
                             .size(12.5)
                             .color(p.muted),
                     );
                     if ui
                         .button(
-                            RichText::new(tr("Xóa tìm kiếm và bộ lọc", "Clear search and filters"))
+                            RichText::new(crate::i18n::text(vi).clear_search_and_filters)
                                 .size(12.)
                                 .color(p.blue),
                         )
@@ -177,7 +175,6 @@ fn page_click(a: &mut Ctx, id: Id, cap: bool, clear: bool, reset: bool, toggle: 
 }
 
 fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let bound = Id::ALL
         .into_iter()
         .filter(|id| a.prefs.shortcuts.get(*id).key.is_some())
@@ -186,7 +183,7 @@ fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
     ui.add_space(2.);
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(format!("{bound}/5 {}", tr("đã gán", "assigned")))
+            RichText::new(format!("{bound}/5 {}", crate::i18n::text(vi).assigned_2))
                 .size(11.5)
                 .color(p.muted),
         );
@@ -194,13 +191,16 @@ fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
             && ui
                 .add(
                     Button::new(
-                        RichText::new(format!("· {conflicts} {}", tr("xung đột", "conflicts")))
-                            .size(11.5)
-                            .color(p.warning),
+                        RichText::new(format!(
+                            "· {conflicts} {}",
+                            crate::i18n::text(vi).conflicts_2
+                        ))
+                        .size(11.5)
+                        .color(p.warning),
                     )
                     .frame(false),
                 )
-                .on_hover_text(tr("Lọc danh sách xung đột", "Show only conflicts"))
+                .on_hover_text(crate::i18n::text(vi).show_only_conflicts)
                 .clicked()
         {
             a.sc.filter = ScFilter::Conflict;
@@ -209,16 +209,13 @@ fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
             && ui
                 .add(
                     Button::new(
-                        RichText::new(tr("Bộ lọc cũ", "Old filter"))
+                        RichText::new(crate::i18n::text(vi).old_filter)
                             .size(11.5)
                             .color(p.blue),
                     )
                     .frame(false),
                 )
-                .on_hover_text(tr(
-                    "Khôi phục tìm kiếm và bộ lọc",
-                    "Restore search and filter",
-                ))
+                .on_hover_text(crate::i18n::text(vi).restore_search_and_filter)
                 .clicked()
         {
             if let Some((search, filter)) = a.sc.saved_filter.take() {
@@ -228,7 +225,7 @@ fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
-                .button(RichText::new(tr("Khôi phục toàn bộ", "Restore all")).size(11.5))
+                .button(RichText::new(crate::i18n::text(vi).restore_all).size(11.5))
                 .clicked()
             {
                 a.sc.confirm_all = true;

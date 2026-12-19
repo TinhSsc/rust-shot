@@ -29,15 +29,7 @@ fn problem_heading(
     staged: Option<Binding>,
     problem: Problem,
 ) {
-    title_danger(
-        ui,
-        p,
-        tr(
-            vi,
-            "Không thể dùng tổ hợp này",
-            "This combination cannot be used",
-        ),
-    );
+    title_danger(ui, p, crate::i18n::text(vi).this_combination_cannot_be_used);
     if let Some(binding) = staged {
         chips(ui, p, binding);
     }
@@ -46,11 +38,10 @@ fn problem_heading(
 
 fn problem_note(ui: &mut Ui, p: &theme::Palette, vi: bool) {
     ui.label(
-        RichText::new(tr(
-            vi,
-            "Mở trang Windows để đổi hoặc tắt phím này rồi thử lại.",
-            "Open Windows settings to change or turn off this key, then try again.",
-        ))
+        RichText::new(
+            crate::i18n::text(vi)
+                .open_windows_settings_to_change_or_turn_off_this_key_then_try_again,
+        )
         .size(11.)
         .color(p.muted),
     );
@@ -71,7 +62,7 @@ fn problem_actions(
             if ui
                 .add(
                     Button::new(
-                        RichText::new(tr(vi, "Mở trang Windows", "Open Windows settings"))
+                        RichText::new(crate::i18n::text(vi).open_windows_settings)
                             .size(11.5)
                             .color(p.on_accent),
                     )
@@ -86,14 +77,14 @@ fn problem_actions(
             }
         }
         if ui
-            .button(RichText::new(tr(vi, "Chọn phím khác", "Pick another")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).pick_another).size(11.5))
             .clicked()
         {
             a.sc.popover = None;
             start_capture(a, id);
         }
         if ui
-            .button(RichText::new(tr(vi, "Hủy", "Cancel")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
         {
             close = true;

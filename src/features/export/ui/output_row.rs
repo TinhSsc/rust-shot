@@ -34,7 +34,7 @@ fn output_row_leading(
         pos2(dest.left(), dest.center().y - 9.),
         Align2::LEFT_CENTER,
         if name.trim().is_empty() {
-            tr(a, "Đầu ra", "Output")
+            a.prefs.lang.text().output
         } else {
             name
         },
@@ -67,7 +67,7 @@ fn output_row_trailing(
     if tresp.clicked() {
         open_editor(a, index);
     }
-    tresp.on_hover_text(tr(a, "Chỉnh khung hình", "Edit frame"));
+    tresp.on_hover_text(a.prefs.lang.text().edit_frame);
     quality_combo(ui, a, index);
     let (chev, chresp) = ui.allocate_exact_size(vec2(22., 46.), Sense::click());
     Icon::ChevronRight.paint(
@@ -105,9 +105,9 @@ fn output_row_trailing(
     );
     let remove = allowed && resp.clicked();
     resp.on_hover_text(if allowed {
-        format!("{} {name}", tr(a, "Bỏ đầu ra", "Remove output"))
+        format!("{} {name}", a.prefs.lang.text().remove_output)
     } else {
-        tr(a, "Cần giữ ít nhất một đầu ra", "Keep at least one output").to_owned()
+        a.prefs.lang.text().keep_at_least_one_output.to_owned()
     });
     remove
 }
@@ -160,9 +160,9 @@ pub(crate) fn estimate_text(a: &Ctx) -> String {
     format!(
         "{} {} · ≈ {:.0} MB/{}",
         files,
-        tr(a, "tệp", "files"),
+        a.prefs.lang.text().files,
         crate::core::export::resolve::estimate_mb_per_min(total),
-        tr(a, "phút", "min")
+        a.prefs.lang.text().min
     )
 }
 
@@ -189,14 +189,14 @@ pub(crate) fn footer(
             if ui
                 .add_enabled(
                     !blocked,
-                    Button::new(RichText::new(tr(a, "Áp dụng", "Apply")).color(p.on_accent))
+                    Button::new(RichText::new(a.prefs.lang.text().apply).color(p.on_accent))
                         .fill(p.blue),
                 )
                 .clicked()
             {
                 cmd = Some(Action::ExportApply);
             }
-            if ui.button(tr(a, "Hủy", "Cancel")).clicked() {
+            if ui.button(a.prefs.lang.text().cancel_2).clicked() {
                 cmd = Some(Action::ExportCancel);
             }
         });

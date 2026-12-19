@@ -7,17 +7,13 @@ pub(crate) fn check(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     if a.export.checking {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(tr(
-                a,
-                "Đang thử encoder và đo ổ đĩa…",
-                "Testing encoders and disk…",
-            ));
+            ui.label(a.prefs.lang.text().testing_encoders_and_disk);
         });
         return None;
     }
     let Some(report) = a.export.check.clone() else {
-        ui.label(tr(a, "Chưa chạy kiểm tra.", "No check has run yet."));
-        if ui.button(tr(a, "Kiểm tra máy", "Check machine")).clicked() {
+        ui.label(a.prefs.lang.text().no_check_has_run_yet);
+        if ui.button(a.prefs.lang.text().check_machine).clicked() {
             cmd = Some(Action::ExportCheck);
         }
         return cmd;
@@ -26,10 +22,7 @@ pub(crate) fn check(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     ui.separator();
     let mut deferred = a.prefs.export.draft.mode == RunMode::Deferred;
     if ui
-        .checkbox(
-            &mut deferred,
-            tr(a, "Tự xuất sau khi dừng", "Export after stop"),
-        )
+        .checkbox(&mut deferred, a.prefs.lang.text().export_after_stop)
         .changed()
     {
         a.prefs.export.draft.mode = if deferred {
@@ -40,10 +33,10 @@ pub(crate) fn check(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         cmd = Some(Action::ExportPersist);
     }
     ui.horizontal(|ui| {
-        if ui.button(tr(a, "Chạy lại", "Run again")).clicked() {
+        if ui.button(a.prefs.lang.text().run_again).clicked() {
             cmd = Some(Action::ExportCheck);
         }
-        if ui.button(tr(a, "Xem trước", "Preview")).clicked() {
+        if ui.button(a.prefs.lang.text().preview).clicked() {
             cmd = Some(Action::ExportPreview);
         }
     });
@@ -52,9 +45,9 @@ pub(crate) fn check(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
 
 fn check_header(ui: &mut Ui, a: &mut Ctx, _p: &theme::Palette) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(a, "Kiểm tra máy", "Machine check")).font(theme::strong(18.)));
+        ui.label(RichText::new(a.prefs.lang.text().machine_check).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(tr(a, "Quay lại", "Back")).clicked() {
+            if ui.button(a.prefs.lang.text().back_2).clicked() {
                 a.export.view = ExportView::Basic;
             }
         });
@@ -85,7 +78,7 @@ fn check_report_hardware(
         format!(
             "{} {} · {}%",
             report.threads,
-            tr(a, "luồng", "threads"),
+            a.prefs.lang.text().threads,
             report.load_percent
         ),
     );
@@ -105,8 +98,8 @@ fn check_report_hardware(
     info_row(
         ui,
         p,
-        tr(a, "Ổ đĩa", "Disk"),
-        format!("{:.1} GB {}", report.disk_free_gb, tr(a, "trống", "free")),
+        a.prefs.lang.text().disk,
+        format!("{:.1} GB {}", report.disk_free_gb, a.prefs.lang.text().free),
     );
 }
 
@@ -127,8 +120,8 @@ fn check_report_outputs(
             .map(|o| o.name.clone())
             .unwrap_or_else(|| out.output_id.clone());
         let label = match out.load {
-            Load::Ok => tr(a, "Ổn", "OK"),
-            Load::Heavy => tr(a, "Nặng", "Heavy"),
+            Load::Ok => a.prefs.lang.text().ok,
+            Load::Heavy => a.prefs.lang.text().heavy,
         };
         info_row(ui, p, &name, format!("~{}% · {label}", out.percent));
     }
@@ -142,11 +135,12 @@ fn check_report_note(
 ) {
     if report.deferred_suggested {
         ui.label(
-            RichText::new(tr(
-                a,
-                "Tải cao: cân nhắc hạ độ phân giải hoặc bật tự xuất sau khi dừng.",
-                "High load: lower a resolution or enable export after stop.",
-            ))
+            RichText::new(
+                a.prefs
+                    .lang
+                    .text()
+                    .high_load_lower_a_resolution_or_enable_export_after_stop,
+            )
             .size(12.)
             .color(p.warning),
         );
@@ -173,9 +167,9 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     let p = theme::panels(ui);
     let mut cmd = None;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(a, "Xem trước", "Preview")).font(theme::strong(18.)));
+        ui.label(RichText::new(a.prefs.lang.text().preview).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(tr(a, "Quay lại", "Back")).clicked() {
+            if ui.button(a.prefs.lang.text().back_2).clicked() {
                 a.export.view = ExportView::Basic;
             }
         });
@@ -183,11 +177,7 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     if a.export.previewing || a.export.previews.is_none() {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(tr(
-                a,
-                "Đang lấy một khung và dựng các bố cục…",
-                "Grabbing one frame and building layouts…",
-            ));
+            ui.label(a.prefs.lang.text().grabbing_one_frame_and_building_layouts);
         });
         return None;
     }
@@ -222,7 +212,7 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         });
     ui.separator();
     ui.horizontal(|ui| {
-        if ui.button(tr(a, "Chụp lại", "Grab again")).clicked() {
+        if ui.button(a.prefs.lang.text().grab_again).clicked() {
             cmd = Some(Action::ExportPreview);
         }
     });

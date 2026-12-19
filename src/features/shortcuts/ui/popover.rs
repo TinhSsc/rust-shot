@@ -2,17 +2,9 @@ use super::*;
 
 pub(crate) fn external_message(vi: bool, all: bool) -> &'static str {
     if all {
-        tr(
-            vi,
-            "Khôi phục toàn bộ chưa xong: tổ hợp mặc định này đang bị Windows hoặc ứng dụng khác giữ. Đi tới phím tắt để tắt hoặc đổi, hoặc chọn phím khác.",
-            "Restore all is incomplete: this default is held by Windows or another app. Go to the shortcut to turn it off or change it, or pick another key.",
-        )
+        crate::i18n::text(vi).restore_all_is_incomplete_this_default_is_held_by_windows_or_another_app_go_to_the_shortcut_to_turn_it_off_or_change_it_or_pick_another_key
     } else {
-        tr(
-            vi,
-            "Tổ hợp có thể đang được Windows hoặc ứng dụng khác sử dụng.",
-            "Windows or another application may already use this combination.",
-        )
+        crate::i18n::text(vi).windows_or_another_application_may_already_use_this_combination
     }
 }
 
@@ -24,17 +16,16 @@ pub(crate) fn external_actions(
     all: bool,
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut close = false;
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button(RichText::new(tr("Đi tới", "Go to")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).go_to).size(11.5))
             .clicked()
         {
             goto(a, id);
         }
         if ui
-            .button(RichText::new(tr("Tắt phím tắt", "Turn off")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).turn_off).size(11.5))
             .clicked()
         {
             a.prefs.shortcuts.get_mut(id).enabled = false;
@@ -48,7 +39,7 @@ pub(crate) fn external_actions(
             }
         }
         if ui
-            .button(RichText::new(tr("Thử lại", "Retry")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).retry_2).size(11.5))
             .clicked()
         {
             a.sc.retry_id = Some(id);
@@ -58,7 +49,7 @@ pub(crate) fn external_actions(
             assign_now(a, id, staged);
         }
         if ui
-            .button(RichText::new(tr("Chọn phím khác", "Pick another")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).pick_another).size(11.5))
             .clicked()
         {
             a.sc.popover = None;
@@ -68,7 +59,7 @@ pub(crate) fn external_actions(
             }
         }
         if ui
-            .button(RichText::new(tr("Hủy", "Cancel")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
         {
             close = true;
@@ -88,14 +79,10 @@ pub(crate) fn external_popover(
     all: bool,
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     title_danger(
         ui,
         p,
-        tr(
-            "Không thể đăng ký phím tắt này",
-            "This shortcut cannot be registered",
-        ),
+        crate::i18n::text(vi).this_shortcut_cannot_be_registered,
     );
     chips(ui, p, staged);
     ui.label(
@@ -105,7 +92,7 @@ pub(crate) fn external_popover(
     );
     if retry {
         ui.label(
-            RichText::new(tr("Vẫn không đăng ký được.", "Still unavailable."))
+            RichText::new(crate::i18n::text(vi).still_unavailable)
                 .size(11.)
                 .color(p.danger),
         );

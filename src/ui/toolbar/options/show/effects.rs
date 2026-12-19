@@ -7,7 +7,6 @@ pub(super) fn group_10(
     pp: &theme::Palette,
     vi: bool,
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     effects_selection(ui, p, pp, vi);
     effects_recording(ui, p, pp, vi);
     effects_motion(ui, p, pp, vi);
@@ -15,15 +14,12 @@ pub(super) fn group_10(
     let reset_id = Id::new("reset-effects-confirm");
     let asking = ui.data(|d| d.get_temp::<bool>(reset_id).unwrap_or(false));
     if asking {
-        ui.label(tr(
-            "Đặt lại hiệu ứng và âm báo về mặc định?",
-            "Reset effects and sounds to defaults?",
-        ));
+        ui.label(crate::i18n::text(vi).reset_effects_and_sounds_to_defaults);
         ui.horizontal(|ui| {
-            if ui.button(tr("Hủy", "Cancel")).clicked() {
+            if ui.button(crate::i18n::text(vi).cancel_2).clicked() {
                 ui.data_mut(|d| d.insert_temp(reset_id, false));
             }
-            if ui.button(tr("Đặt lại", "Reset")).clicked() {
+            if ui.button(crate::i18n::text(vi).reset_2).clicked() {
                 p.effects = Default::default();
                 p.flash = true;
                 p.motion = crate::settings::preferences::MotionLevel::System;
@@ -31,20 +27,19 @@ pub(super) fn group_10(
                 ui.data_mut(|d| d.insert_temp(reset_id, false));
             }
         });
-    } else if ui.button(tr("Đặt lại hiệu ứng", "Reset effects")).clicked() {
+    } else if ui.button(crate::i18n::text(vi).reset_effects).clicked() {
         ui.data_mut(|d| d.insert_temp(reset_id, true));
     }
     None
 }
 
 fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong(tr("Vùng chọn và ảnh", "Selection and photo"));
+    ui.strong(crate::i18n::text(vi).selection_and_photo);
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Mờ nền khi chọn vùng", "Selection fade"),
+        crate::i18n::text(vi).selection_fade,
         p.effects.mask,
     ) {
         p.effects.mask = !p.effects.mask;
@@ -53,7 +48,7 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Nét đứt khi kéo", "Moving selection dashes"),
+        crate::i18n::text(vi).moving_selection_dashes,
         p.effects.dashes,
     ) {
         p.effects.dashes = !p.effects.dashes;
@@ -62,7 +57,7 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Bắt cạnh cửa sổ", "Snap to windows"),
+        crate::i18n::text(vi).snap_to_windows,
         p.effects.snap,
     ) {
         p.effects.snap = !p.effects.snap;
@@ -71,14 +66,14 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Lóe vùng sau khi chụp", "Capture flash"),
+        crate::i18n::text(vi).capture_flash,
         p.effects.region_flash,
     ) {
         p.effects.region_flash = !p.effects.region_flash;
     }
     slider(
         ui,
-        tr("Độ sáng", "Brightness"),
+        crate::i18n::text(vi).brightness,
         &mut p.effects.brightness,
         0..=100,
         "%",
@@ -87,7 +82,7 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Nhấn viền khi chụp", "Capture border pulse"),
+        crate::i18n::text(vi).capture_border_pulse,
         p.flash,
     ) {
         p.flash = !p.flash;
@@ -95,13 +90,12 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
 }
 
 fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong(tr("Quay video", "Recording"));
+    ui.strong(crate::i18n::text(vi).recording);
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Viền vùng quay", "Recording border"),
+        crate::i18n::text(vi).recording_border,
         p.effects.border,
     ) {
         p.effects.border = !p.effects.border;
@@ -110,7 +104,7 @@ fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Chuyển động viền quay", "Moving recording border"),
+        crate::i18n::text(vi).moving_recording_border,
         p.effects.march,
     ) {
         p.effects.march = !p.effects.march;
@@ -119,7 +113,7 @@ fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Nhịp chấm REC", "REC pulse"),
+        crate::i18n::text(vi).rec_pulse,
         p.effects.pulse,
     ) {
         p.effects.pulse = !p.effects.pulse;
@@ -128,7 +122,7 @@ fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
         ui,
         pp,
         None,
-        tr("Hiệu ứng đếm ngược", "Countdown animation"),
+        crate::i18n::text(vi).countdown_animation,
         p.effects.count,
     ) {
         p.effects.count = !p.effects.count;
@@ -136,13 +130,12 @@ fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
 }
 
 fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong(tr("Chuyển động", "Motion"));
+    ui.strong(crate::i18n::text(vi).motion);
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Chuyển động thanh công cụ", "Toolbar motion"),
+        crate::i18n::text(vi).toolbar_motion,
         p.effects.nav,
     ) {
         p.effects.nav = !p.effects.nav;
@@ -151,7 +144,7 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
         ui,
         pp,
         None,
-        tr("Chuyển động biểu tượng", "Icon motion"),
+        crate::i18n::text(vi).icon_motion,
         p.effects.icons,
     ) {
         p.effects.icons = !p.effects.icons;
@@ -160,7 +153,7 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
         ui,
         pp,
         None,
-        tr("Nút và công tắc", "Buttons and switches"),
+        crate::i18n::text(vi).buttons_and_switches,
         p.effects.buttons,
     ) {
         p.effects.buttons = !p.effects.buttons;
@@ -169,7 +162,7 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
         ui,
         pp,
         None,
-        tr("Chuyển động menu", "Menu motion"),
+        crate::i18n::text(vi).menu_motion,
         p.effects.menus,
     ) {
         p.effects.menus = !p.effects.menus;
@@ -178,7 +171,7 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
         ui,
         pp,
         None,
-        tr("Hiệu ứng chú thích", "Tooltip effects"),
+        crate::i18n::text(vi).tooltip_effects,
         p.effects.tips,
     ) {
         p.effects.tips = !p.effects.tips;
@@ -187,7 +180,7 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
         ui,
         pp,
         None,
-        tr("Hiệu ứng thông báo", "Notification effects"),
+        crate::i18n::text(vi).notification_effects,
         p.effects.toast,
     ) {
         p.effects.toast = !p.effects.toast;
@@ -196,20 +189,19 @@ fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
 
 #[allow(clippy::too_many_arguments)]
 fn effects_sounds(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong(tr("Âm báo", "Sounds"));
+    ui.strong(crate::i18n::text(vi).sounds);
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Bật âm báo ứng dụng", "Enable app sounds"),
+        crate::i18n::text(vi).enable_app_sounds,
         p.effects.sound,
     ) {
         p.effects.sound = !p.effects.sound;
     }
     slider(
         ui,
-        tr("Âm lượng", "Volume"),
+        crate::i18n::text(vi).volume,
         &mut p.effects.volume,
         0..=100,
         "%",
@@ -220,12 +212,11 @@ fn effects_sounds(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: boo
 }
 
 fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Tiếng màn trập", "Shutter"),
+        crate::i18n::text(vi).shutter,
         p.effects.shutter,
     ) {
         p.effects.shutter = !p.effects.shutter;
@@ -234,7 +225,7 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
         ui,
         pp,
         None,
-        tr("Nhịp đếm ngược", "Countdown ticks"),
+        crate::i18n::text(vi).countdown_ticks,
         p.effects.tick,
     ) {
         p.effects.tick = !p.effects.tick;
@@ -243,7 +234,7 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
         ui,
         pp,
         None,
-        tr("Bắt đầu/dừng quay", "Start/stop recording"),
+        crate::i18n::text(vi).start_stop_recording,
         p.effects.record,
     ) {
         p.effects.record = !p.effects.record;
@@ -252,7 +243,7 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
         ui,
         pp,
         None,
-        tr("Tạm dừng/tiếp tục", "Pause/resume"),
+        crate::i18n::text(vi).pause_resume,
         p.effects.pause,
     ) {
         p.effects.pause = !p.effects.pause;
@@ -261,7 +252,7 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
         ui,
         pp,
         None,
-        tr("Lưu thành công", "Success"),
+        crate::i18n::text(vi).success,
         p.effects.success,
     ) {
         p.effects.success = !p.effects.success;
@@ -270,7 +261,7 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
         ui,
         pp,
         None,
-        tr("Cảnh báo lỗi", "Error"),
+        crate::i18n::text(vi).error,
         p.effects.error,
     ) {
         p.effects.error = !p.effects.error;
@@ -284,12 +275,9 @@ fn effects_sound_cues(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
             && !p.effects.tick)
     {
         ui.label(
-            RichText::new(tr(
-                "Đang im lặng: âm lượng 0 hoặc mọi âm báo đều tắt.",
-                "Silent: volume is 0 or every cue is off.",
-            ))
-            .size(11.)
-            .color(pp.muted),
+            RichText::new(crate::i18n::text(vi).silent_volume_is_0_or_every_cue_is_off)
+                .size(11.)
+                .color(pp.muted),
         );
     }
 }

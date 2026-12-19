@@ -7,9 +7,9 @@ pub(crate) fn library(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     library_builtin(ui, a, &p, &mut cmd);
     ui.add_space((ui.available_height() - 80.).max(0.));
     ui.horizontal(|ui| {
-        ui.label(tr(a, "Tên mẫu", "Template name"));
+        ui.label(a.prefs.lang.text().template_name);
         ui.add(TextEdit::singleline(&mut a.export.save_name).desired_width(150.));
-        if ui.button(tr(a, "Lưu mẫu", "Save")).clicked() {
+        if ui.button(a.prefs.lang.text().save).clicked() {
             let name = a.export.save_name.trim().to_owned();
             if !name.is_empty() {
                 a.prefs.export.save_template(&name);
@@ -25,7 +25,7 @@ pub(crate) fn library(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         let clicked = ui
             .add_enabled(
                 ready,
-                Button::new(RichText::new(tr(a, "Dùng mẫu", "Use template")).color(p.on_accent))
+                Button::new(RichText::new(a.prefs.lang.text().use_template).color(p.on_accent))
                     .fill(p.blue),
             )
             .clicked();
@@ -34,10 +34,10 @@ pub(crate) fn library(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
                 apply_template(a, &name);
             }
         }
-        if ui.button(tr(a, "Nhập JSON…", "Import JSON…")).clicked() {
+        if ui.button(a.prefs.lang.text().import_json).clicked() {
             cmd = Some(Action::ExportImport);
         }
-        if ui.button(tr(a, "Xuất JSON…", "Export JSON…")).clicked() {
+        if ui.button(a.prefs.lang.text().export_json).clicked() {
             cmd = Some(Action::ExportExportJson);
         }
     });
@@ -49,21 +49,20 @@ pub(crate) fn library(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
 
 fn library_header(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(tr(a, "Chọn mẫu xuất", "Choose a template")).font(theme::strong(18.)),
-        );
+        ui.label(RichText::new(a.prefs.lang.text().choose_a_template).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(tr(a, "Quay lại", "Back")).clicked() {
+            if ui.button(a.prefs.lang.text().back_2).clicked() {
                 a.export.view = ExportView::Basic;
             }
         });
     });
     ui.label(
-        RichText::new(tr(
-            a,
-            "Mẫu thiết lập sẵn độ phân giải và FPS; bạn chỉnh tự do sau đó.",
-            "A template sets the starting resolution and FPS; you can change them after.",
-        ))
+        RichText::new(
+            a.prefs
+                .lang
+                .text()
+                .a_template_sets_the_starting_resolution_and_fps_you_can_change_them_after,
+        )
         .size(12.)
         .color(p.muted),
     );
@@ -140,7 +139,7 @@ fn library_sets(
 
 fn library_personal(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, cmd: &mut Option<Action>) {
     ui.separator();
-    ui.label(RichText::new(tr(a, "Mẫu của tôi", "My templates")).font(theme::strong(13.)));
+    ui.label(RichText::new(a.prefs.lang.text().my_templates).font(theme::strong(13.)));
     let names: Vec<String> = a
         .prefs
         .export
@@ -150,7 +149,7 @@ fn library_personal(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, cmd: &mut Opti
         .collect();
     if names.is_empty() {
         ui.label(
-            RichText::new(tr(a, "Chưa có mẫu cá nhân.", "No personal templates yet."))
+            RichText::new(a.prefs.lang.text().no_personal_templates_yet)
                 .size(11.)
                 .color(p.muted),
         );
@@ -161,11 +160,11 @@ fn library_personal(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, cmd: &mut Opti
             if ui.selectable_label(sel, name.as_str()).clicked() {
                 a.export.confirm_template = Some(name.clone());
             }
-            if ui.small_button(tr(a, "Mặc định", "Default")).clicked() {
+            if ui.small_button(a.prefs.lang.text().default).clicked() {
                 a.prefs.export.default_template = name.clone();
                 *cmd = Some(Action::ExportPersist);
             }
-            if ui.small_button(tr(a, "Xóa", "Delete")).clicked() {
+            if ui.small_button(a.prefs.lang.text().delete).clicked() {
                 a.prefs.export.delete_template(name.as_str());
                 *cmd = Some(Action::ExportPersist);
             }
@@ -195,16 +194,5 @@ pub(crate) fn apply_template(a: &mut Ctx, name: &str) {
 }
 
 pub(crate) fn platform_names(vi: bool) -> [(&'static str, &'static str); 9] {
-    let custom = if vi { "Tuỳ chỉnh" } else { "Custom" };
-    [
-        ("youtube", "YouTube"),
-        ("tiktok", "TikTok"),
-        ("instagram", "Instagram"),
-        ("facebook", "Facebook"),
-        ("linkedin", "LinkedIn"),
-        ("x", "X"),
-        ("vimeo", "Vimeo"),
-        ("twitch", "Twitch"),
-        ("custom", custom),
-    ]
+    crate::i18n::labels::platform_names(crate::i18n::Language::from_vi(vi))
 }

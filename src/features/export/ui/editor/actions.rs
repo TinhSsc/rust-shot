@@ -2,19 +2,19 @@ use super::*;
 
 pub(crate) fn editor_actions(ui: &mut Ui, a: &mut Ctx, cmd: &mut Option<Action>) {
     let toggle = if a.export.large {
-        tr(a, "Thu nhỏ", "Shrink")
+        a.prefs.lang.text().shrink
     } else {
-        tr(a, "Phóng lớn", "Enlarge")
+        a.prefs.lang.text().enlarge
     };
     if ui.link(toggle).clicked() {
         a.export.large = !a.export.large;
     }
-    ui.menu_button(tr(a, "Ảnh thử", "Source"), |ui| {
-        if ui.button(tr(a, "Mở ảnh từ máy…", "Open image…")).clicked() {
+    ui.menu_button(a.prefs.lang.text().source_2, |ui| {
+        if ui.button(a.prefs.lang.text().open_image_2).clicked() {
             *cmd = Some(Action::PickExportSource);
             ui.close_menu();
         }
-        if ui.button(tr(a, "Chụp nguồn", "Grab source")).clicked() {
+        if ui.button(a.prefs.lang.text().grab_source).clicked() {
             *cmd = Some(Action::GrabExportSource);
             ui.close_menu();
         }
@@ -96,11 +96,11 @@ pub(crate) fn editor_header(
             if back.hovered() { p.blue } else { p.muted },
             18.,
         );
-        let back = back.on_hover_text(tr(a, "Quay lại", "Back"));
+        let back = back.on_hover_text(a.prefs.lang.text().back_2);
         if back.clicked() {
             keep = false;
         }
-        ui.label(RichText::new(tr(a, "Chỉnh khung hình", "Frame editor")).font(theme::strong(18.)));
+        ui.label(RichText::new(a.prefs.lang.text().frame_editor).font(theme::strong(18.)));
         {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 editor_actions(ui, a, cmd);
@@ -132,7 +132,7 @@ pub(crate) fn editor_sync_staged(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState,
 
 pub(crate) fn editor_zoom_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
     ui.horizontal(|ui| {
-        ui.label(tr(a, "Zoom", "Zoom"));
+        ui.label(a.prefs.lang.text().zoom);
         if ui.button("−").clicked() {
             let z = ed.draft.comp().zoom;
             set_zoom(ed, z * 0.88);
@@ -152,7 +152,7 @@ pub(crate) fn editor_zoom_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
             RichText::new(format!("{}%", (ed.draft.comp().zoom * 100.).round()))
                 .font(theme::strong(13.)),
         );
-        if ui.link(tr(a, "Căn giữa", "Centre")).clicked() {
+        if ui.link(a.prefs.lang.text().centre).clicked() {
             centre(ed);
         }
     });
@@ -176,8 +176,8 @@ pub(crate) fn editor_layout_row(
 fn editor_ratio_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
     let selected = ratio_text(&ed.draft, vi(a));
     let current = ratio_key(&ed.draft);
-    let source_label = tr(a, "Theo nguồn", "Source");
-    let custom_label = tr(a, "Tuỳ chỉnh", "Custom");
+    let source_label = a.prefs.lang.text().source;
+    let custom_label = a.prefs.lang.text().custom;
     let mut picked: Option<&'static str> = None;
     combo("ed-ratio")
         .selected_text(selected)
@@ -246,7 +246,7 @@ fn editor_layout_bg_row(
         set_background(ed, pick_bg, a, cmd);
     }
     if ui
-        .selectable_label(ed.detail, tr(a, "Chi tiết", "Detail"))
+        .selectable_label(ed.detail, a.prefs.lang.text().detail)
         .clicked()
     {
         ed.detail = !ed.detail;

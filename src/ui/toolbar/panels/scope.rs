@@ -92,13 +92,12 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.prefs.lang.text(),
         a.prefs.lang == Language::Vi,
     );
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
     ui.spacing_mut().item_spacing.y = 3.;
     if a.scope_sub.is_some() {
         return scope_submenu(ui, a);
     }
-    if close_row(ui, tr("Phạm vi", "Scope"), tr("Đóng", "Close")) {
+    if close_row(ui, a.prefs.lang.text().scope, a.prefs.lang.text().close_2) {
         a.panel = Panel::None;
         return None;
     }
@@ -107,7 +106,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         &p,
         Icon::Maximize,
         t.scope_region,
-        tr("Kéo chuột để xác định vùng.", "Drag to define the area."),
+        a.prefs.lang.text().drag_to_define_the_area,
         a.scope_kind == ScopeKind::Region,
         true,
         t.scope_region,
@@ -123,7 +122,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         &p,
         Icon::Window,
         t.scope_window,
-        tr("Chọn từ danh sách cửa sổ.", "Choose from open windows."),
+        a.prefs.lang.text().choose_from_open_windows,
         a.scope_kind == ScopeKind::Window,
         true,
         t.scope_window,
@@ -135,7 +134,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         &p,
         Icon::Monitor,
         t.screen,
-        tr("Bao gồm tất cả màn hình.", "Capture all displays."),
+        a.prefs.lang.text().capture_all_displays,
         a.scope_kind == ScopeKind::Screen,
         true,
         t.screen,
@@ -149,10 +148,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
             &p,
             Icon::Monitors,
             t.scope_monitor,
-            tr(
-                "Dành cho máy có nhiều màn hình.",
-                "For multi-monitor setups.",
-            ),
+            a.prefs.lang.text().for_multi_monitor_setups,
             a.scope_kind == ScopeKind::Monitor,
             true,
             t.scope_monitor,
@@ -162,16 +158,16 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     }
     let recent = recent_area(a);
     let recent_tip = if recent.is_some() {
-        tr("Vùng gần nhất", "Most recent")
+        a.prefs.lang.text().most_recent
     } else {
-        tr("Chưa có vùng gần nhất", "No recent area yet")
+        a.prefs.lang.text().no_recent_area_yet
     };
     if scope_desc_row(
         ui,
         &p,
         Icon::History,
-        tr("Vùng gần nhất", "Most recent"),
-        tr("Sử dụng lại vùng trước đó.", "Reuse the previous area."),
+        a.prefs.lang.text().most_recent,
+        a.prefs.lang.text().reuse_the_previous_area,
         a.scope_kind == ScopeKind::Recent,
         recent.is_some(),
         recent_tip,
@@ -196,7 +192,6 @@ fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let t = a.prefs.lang.text();
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
     let sub = a.scope_sub?;
 
@@ -218,7 +213,7 @@ fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     ui.separator();
     if window {
         if a.windows.is_empty() {
-            ui.label(tr("Không có cửa sổ khả dụng.", "No available windows."));
+            ui.label(crate::i18n::text(vi).no_available_windows);
         }
         for (name, r) in &a.windows {
             if choice(ui, &p, Icon::Window, name, *r) {
@@ -228,11 +223,11 @@ fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     } else {
         for (i, r) in super::platform_monitors().into_iter().enumerate() {
             let primary = if r.x == 0 && r.y == 0 {
-                tr(" · Chính", " · Primary")
+                crate::i18n::text(vi).primary
             } else {
                 ""
             };
-            let name = format!("{} {}{}", tr("Màn hình", "Display"), i + 1, primary);
+            let name = format!("{} {}{}", crate::i18n::text(vi).display, i + 1, primary);
             if choice(ui, &p, Icon::Monitor, &name, r) {
                 cmd = Some(Command::Select(r));
             }

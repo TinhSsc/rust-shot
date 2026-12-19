@@ -11,9 +11,9 @@ pub(crate) fn advanced(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     }
     ui.spacing_mut().item_spacing.y = 3.;
     let groups = [
-        (AdvGroup::Encode, tr(a, "Mã hóa", "Encode")),
-        (AdvGroup::Audio, tr(a, "Âm thanh", "Audio")),
-        (AdvGroup::File, tr(a, "Tệp lưu", "File")),
+        (AdvGroup::Encode, a.prefs.lang.text().encode),
+        (AdvGroup::Audio, a.prefs.lang.text().audio_2),
+        (AdvGroup::File, a.prefs.lang.text().file),
     ];
     ui.horizontal_wrapped(|ui| {
         for (group, label) in groups {
@@ -22,7 +22,7 @@ pub(crate) fn advanced(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
             }
         }
         if ui
-            .selectable_label(false, tr(a, "Khung hình", "Frame"))
+            .selectable_label(false, a.prefs.lang.text().frame)
             .clicked()
         {
             let i = a.export.editing;
@@ -66,7 +66,7 @@ pub(crate) fn encode_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
 
 fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Chất lượng", "Quality"));
+        row_label(ui, p, a.prefs.lang.text().quality);
         let mut rate = a.prefs.export.draft.outputs[index].encode.rate;
         for (r, name) in [
             (RateControl::Vbr, "VBR"),
@@ -113,7 +113,7 @@ fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize)
         }
         _ => {
             ui.horizontal(|ui| {
-                row_label(ui, p, tr(a, "Tốc độ bit", "Bitrate"));
+                row_label(ui, p, a.prefs.lang.text().bitrate);
                 let mut kbps = a.prefs.export.draft.outputs[index].encode.video_kbps;
                 if ui
                     .add(DragValue::new(&mut kbps).range(100..=100_000).speed(100.))
@@ -130,16 +130,16 @@ fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize)
 
 fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Khung chính", "Keyframes"));
+        row_label(ui, p, a.prefs.lang.text().keyframes);
         let mut gop = a.prefs.export.draft.outputs[index].encode.gop;
         if ui.add(DragValue::new(&mut gop).range(0..=1200)).changed() {
             a.prefs.export.draft.outputs[index].encode.gop = gop;
         }
         ui.label(
             RichText::new(if gop == 0 {
-                tr(a, "tự động · 2 giây", "auto · 2s")
+                a.prefs.lang.text().auto_2s
             } else {
-                tr(a, "khung", "frames")
+                a.prefs.lang.text().frames
             })
             .size(11.)
             .color(p.muted),
@@ -149,7 +149,7 @@ fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
 
 fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Bộ mã hóa", "Encoder"));
+        row_label(ui, p, a.prefs.lang.text().encoder);
         let mut encoder = a.prefs.export.draft.outputs[index].encode.encoder;
         combo("adv-encoder")
             .selected_text(encoder.label(vi(a)))
@@ -166,7 +166,7 @@ fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize
 fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let index = a.export.editing;
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Định dạng", "Format"));
+        row_label(ui, p, a.prefs.lang.text().format);
         let mut container = a.prefs.export.draft.outputs[index].encode.container;
         combo("adv-container")
             .selected_text(container.label())
@@ -198,17 +198,17 @@ fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
 fn encode_fps_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let index = a.export.editing;
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Tốc độ khung hình", "Frame rate"));
+        row_label(ui, p, a.prefs.lang.text().frame_rate);
         let mut fps = a.prefs.export.draft.outputs[index].fps.max(1);
         ui.add(DragValue::new(&mut fps).range(1..=120).speed(1.));
         let uses_source = a.prefs.export.draft.outputs[index].fps_source;
         let label = if uses_source {
-            tr(a, "Theo nguồn", "Follow source")
+            a.prefs.lang.text().follow_source
         } else {
             "FPS"
         };
         ui.label(RichText::new(label).size(12.).color(p.muted));
-        let follow_label = tr(a, "Theo nguồn", "Source");
+        let follow_label = a.prefs.lang.text().source;
         ui.checkbox(
             &mut a.prefs.export.draft.outputs[index].fps_source,
             follow_label,
