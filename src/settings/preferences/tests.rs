@@ -242,6 +242,7 @@ fn migration_is_idempotent_and_maps_old_fields() {
 
 #[test]
 fn theme_and_font_round_trip_and_invalid_values_fall_back() {
+    let _env = crate::core::export::env_lock();
     let saved = Preferences {
         theme: 4,
         font: 5,
