@@ -109,7 +109,6 @@ fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool
     }
 }
 
-#[allow(unused_mut)]
 pub(super) fn group_0(
     ui: &mut Ui,
     p: &mut Preferences,
@@ -179,7 +178,6 @@ pub(super) fn group_0(
     None
 }
 
-#[allow(unused_mut)]
 pub(super) fn group_1(
     ui: &mut Ui,
     p: &mut Preferences,

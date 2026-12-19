@@ -315,7 +315,7 @@ pub fn builtin_templates_localized(vi: bool) -> Vec<ExportSet> {
         .collect()
 }
 
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn builtin_template(index: usize) -> Option<ExportSet> {
     builtin_templates().get(index).cloned()
 }

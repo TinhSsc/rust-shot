@@ -26,7 +26,7 @@ extern "system" {
 pub fn current() -> Option<PackageIdentity> {
     #[cfg(test)]
     {
-        return None;
+        None
     }
     #[cfg(not(test))]
     unsafe {

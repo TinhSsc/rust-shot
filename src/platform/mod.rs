@@ -1,5 +1,4 @@
 pub mod accessibility;
-pub mod capture;
 pub mod clipboard;
 pub mod hotkeys;
 pub mod keys;

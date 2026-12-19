@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
+pub fn page(ui: &mut Ui, a: &mut Ctx) {
     let p = theme::panels(ui);
     let vi = a.prefs.lang == Language::Vi;
     a.sc.row_rects.clear();
@@ -14,7 +14,6 @@ pub fn page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     }
     page_footer(ui, a, &p, vi);
     paint_overlays(ui, a, &p);
-    None
 }
 
 fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {

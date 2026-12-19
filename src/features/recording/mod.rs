@@ -8,9 +8,7 @@ mod recover;
 use crate::{i18n::Text, platform::bitmap::Bitmap, settings::Settings, Region};
 pub use clock::{Control, Snapshot};
 use encode::encode;
-#[allow(unused_imports)]
 pub use encode::CANCELLED;
-#[allow(unused_imports)]
 pub use multi::{BranchState, BranchStatus, OutputResult, SessionOutcome};
 pub use recover::recover;
 pub(crate) use recover::valid_mp4;

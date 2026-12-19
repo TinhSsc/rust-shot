@@ -1,6 +1,7 @@
 # Build output
 /target/
 /dist/
+/release/
 output/
 *.log
 
@@ -8,3 +9,4 @@ output/
 .env
 .serena/
 review/
+release/

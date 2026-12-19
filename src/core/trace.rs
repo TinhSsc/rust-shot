@@ -84,15 +84,6 @@ pub(crate) fn hidden() {
     with_log(|log| log.change("NAV hidden".into()));
 }
 
-#[allow(dead_code)]
-pub(crate) fn sample(theme: &str, index: usize) {
-    with_log(|log| {
-        log.previous.clear();
-        log.frame = 0;
-        log.line(&format!("SAMPLE {theme}/{index:02} overlay=unavailable"));
-    });
-}
-
 pub(crate) fn icon(icon: Icon, center: Pos2, opacity: f32, alpha: u8) {
     if opacity > 0. && alpha > 0 {
         with_log(|log| {

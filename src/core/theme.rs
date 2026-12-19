@@ -5,17 +5,6 @@ pub const BAR_RADIUS: f32 = 24.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
 
-#[allow(dead_code)]
-pub mod timing {
-    pub const BUTTON_MS: u64 = 100;
-    pub const MENU_MS: u64 = 120;
-    pub const PANEL_MS: u64 = 180;
-    pub const TOOLTIP_MS: u64 = 600;
-    pub const SPINNER_MS: u64 = 200;
-    pub const PROGRESS_MS: u64 = 1000;
-    pub const DETAIL_MS: u64 = 5000;
-}
-
 pub struct Palette {
     pub surface: Color32,
     pub text: Color32,

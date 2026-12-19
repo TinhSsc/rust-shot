@@ -11,7 +11,6 @@ const ROTATIONS: usize = 3;
 struct Logger {
     dir: PathBuf,
     file: Option<File>,
-    #[allow(dead_code)]
     bytes: u64,
 }
 

@@ -45,6 +45,7 @@ pub fn copy(img: &RgbaImage) -> Result<(), String> {
 pub fn copy_with(img: &RgbaImage, protect: bool) -> Result<(), String> {
     crate::platform::clipboard::copy_image(img, protect)
 }
+#[cfg(test)]
 pub fn save(img: &RgbaImage, path: &Path) -> Result<std::path::PathBuf, String> {
     save_quality(img, path, 90)
 }
@@ -99,8 +100,8 @@ pub fn save_quality(
     Ok(path.into())
 }
 
-#[allow(dead_code)]
 impl Output {
+    #[cfg(test)]
     pub fn deliver(
         img: RgbaImage,
         path: Option<&Path>,

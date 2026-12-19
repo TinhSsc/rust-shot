@@ -7,7 +7,6 @@ pub enum Severity {
     Warning,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IssueCode {
     NoOutputs,
@@ -35,8 +34,6 @@ pub enum IssueCode {
     BadZoom,
     MissingBackgroundImage,
     NoSources,
-    TooManySources,
-    QualityUnsupported,
 }
 
 impl IssueCode {
@@ -118,16 +115,6 @@ impl IssueCode {
             }
             (Self::NoSources, true) => "Chưa có nguồn nào được chọn để quay".into(),
             (Self::NoSources, false) => "No source is selected for recording".into(),
-            (Self::TooManySources, true) => "Quá nhiều nguồn vượt giới hạn cho phép".into(),
-            (Self::TooManySources, false) => "Too many sources for the allowed limit".into(),
-            (Self::QualityUnsupported, true) => {
-                "Chưa có cấu hình chất lượng nhanh kiểm chứng cho tổ hợp này; hãy dùng tùy chỉnh."
-                    .into()
-            }
-            (Self::QualityUnsupported, false) => {
-                "No verified quick-quality setting exists for this combination; use custom."
-                    .into()
-            }
         }
     }
 }

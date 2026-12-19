@@ -12,16 +12,6 @@ pub enum FrameLayout {
     Free,
 }
 impl FrameLayout {
-    #[allow(dead_code)]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Contain => "contain",
-            Self::Fill => "fill",
-            Self::Top => "top",
-            Self::Bottom => "bottom",
-            Self::Free => "free",
-        }
-    }
     pub fn label(self, vi: bool) -> &'static str {
         match (self, vi) {
             (Self::Contain, true) => "Giữ đủ",

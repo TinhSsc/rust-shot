@@ -200,13 +200,3 @@ pub struct ResolvedPlan {
     pub mode: RunMode,
     pub outputs: Vec<OutputPlan>,
 }
-#[allow(dead_code)]
-impl ResolvedPlan {
-    pub fn capture_size(&self) -> (i32, i32) {
-        let merged = self.outputs.iter().find(|o| o.sources.len() > 1);
-        match merged {
-            Some(o) => (o.source_w as i32, o.source_h as i32),
-            None => (self.source.w, self.source.h),
-        }
-    }
-}

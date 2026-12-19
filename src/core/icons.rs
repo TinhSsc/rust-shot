@@ -1,5 +1,4 @@
 use eframe::egui::*;
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
     Warning,
@@ -16,13 +15,12 @@ pub enum Icon {
     Stop,
     Sliders,
     Keyboard,
-    #[allow(dead_code)]
+    #[cfg(test)]
     Bell,
     Palette,
     ChevronRight,
     ChevronLeft,
     ChevronDown,
-    #[allow(dead_code)]
     ArrowLeft,
     Check,
     Window,
@@ -30,6 +28,7 @@ pub enum Icon {
     Monitors,
     Loader,
     Mic,
+    #[cfg(test)]
     Volume,
     History,
     Download,
@@ -76,6 +75,7 @@ impl Icon {
             Self::Reset => asset!("nav-reset"),
             Self::Sliders => asset!("sliders-horizontal"),
             Self::Keyboard => asset!("keyboard"),
+            #[cfg(test)]
             Self::Bell => asset!("bell"),
             Self::Palette => asset!("palette"),
             Self::ChevronRight => asset!("nav-open"),
@@ -88,6 +88,7 @@ impl Icon {
             Self::Monitors => asset!("monitors"),
             Self::Loader => asset!("nav-load"),
             Self::Mic => asset!("nav-mic"),
+            #[cfg(test)]
             Self::Volume => asset!("volume"),
             Self::History => asset!("history"),
             Self::Download => asset!("download"),

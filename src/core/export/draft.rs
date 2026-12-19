@@ -110,10 +110,6 @@ impl Default for OutputDraft {
     }
 }
 impl OutputDraft {
-    #[allow(dead_code)]
-    pub fn video_kbps(&self) -> u32 {
-        self.encode.video_kbps
-    }
     pub fn comp(&self) -> Composition {
         self.composition.clone().unwrap_or_default()
     }

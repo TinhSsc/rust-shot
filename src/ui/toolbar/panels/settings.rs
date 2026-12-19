@@ -64,14 +64,6 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     cmd
 }
 
-#[allow(dead_code)]
-pub(crate) fn enter_export(a: &mut State) {
-    a.group = EXPORT_GROUP;
-    a.export.view = ExportView::Basic;
-    a.export.editor = None;
-    a.export.large = false;
-}
-
 pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let t = a.prefs.lang.text();
