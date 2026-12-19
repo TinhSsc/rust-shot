@@ -177,10 +177,12 @@ fn logo_rgba(px: u32) -> Vec<u8> {
         &Default::default(),
     )
     .expect("brand logo SVG");
+    let size = tree.size();
+    let scale = px as f32 / size.width();
     let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("logo pixmap");
     resvg::render(
         &tree,
-        tiny_skia::Transform::from_scale(px as f32 / 64., px as f32 / 64.),
+        tiny_skia::Transform::from_scale(scale, px as f32 / size.height()),
         &mut pixmap.as_mut(),
     );
     let mut rgba = pixmap.data().to_vec();
@@ -404,6 +406,24 @@ mod tests {
         assert_eq!(
             actual, expected,
             "idle tray icon must render assets/rust-shot-v2.svg"
+        );
+    }
+
+    #[test]
+    fn tray_icon_logo_fills_the_whole_tile() {
+        const PX: usize = 32;
+        let logo = logo_rgba(PX as u32);
+        let opaque = logo.chunks_exact(4).filter(|pixel| pixel[3] > 200).count();
+        assert!(
+            opaque > 700,
+            "logo raster is cropped to a corner: only {opaque} of {} pixels are opaque",
+            PX * PX
+        );
+        let top = (4 * PX + 16) * 4;
+        assert!(logo[top + 3] > 200, "top edge must be filled");
+        assert!(
+            logo[top] > 230 && logo[top + 1] > 90 && logo[top + 2] < 80,
+            "top edge must keep the orange logo gradient"
         );
     }
 
