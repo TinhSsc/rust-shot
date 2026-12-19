@@ -74,7 +74,7 @@ fn moving_nav_snaps_width_instead_of_tweening() {
         let _ = ctx.run(
             RawInput {
                 time: Some(time),
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(850., 480.))),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(850., 480.))),
                 ..Default::default()
             },
             |ctx| {
