@@ -101,7 +101,7 @@ impl Nav<'_> {
         let mode_at_start = a.mode;
         let ready = a.can_start();
         let video = mode_at_start == Mode::Video;
-        let tab = slide(self.ui, Id::new("mode.tab"), video, self.reduce);
+        let tab = if video { 1. } else { 0. };
         let lit = slide(self.ui, Id::new("mode.tab.lit"), a.selecting, self.reduce);
         let step = 36. + 50. * expand;
         let center = 25. + 29. * expand;

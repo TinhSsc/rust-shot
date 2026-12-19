@@ -217,6 +217,32 @@ fn labelled_tab_has_active_background_only_while_selecting() {
 }
 
 #[test]
+fn tab_pill_follows_the_selected_mode_without_sliding() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        selecting: true,
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.nav = true;
+    let bg = theme::palette(false).tab_active;
+    let has_bg = |out: &FullOutput, x: f32| {
+        out.shapes.iter().any(|sh| {
+            matches!(&sh.shape, Shape::Rect(rc)
+                if rc.fill == bg && rc.rect.contains(pos2(x, HEIGHT / 2.)))
+        })
+    };
+    for _ in 0..20 {
+        frame(&ctx, &mut s, vec![]);
+    }
+    s.mode = Mode::Video;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(has_bg(&out, 140.), "video tab is active on the first frame");
+    assert!(!has_bg(&out, 20.), "photo tab has no pill after switching");
+}
+
+#[test]
 fn rapid_tab_switches_keep_the_action_and_tabs_in_place() {
     let ctx = Context::default();
     setup(&ctx);
