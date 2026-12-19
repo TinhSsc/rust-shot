@@ -88,18 +88,7 @@ impl Quality {
         [Self::Saving, Self::Standard, Self::High, Self::VeryHigh]
     }
     pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Saving, true) => "Tiết kiệm",
-            (Self::Saving, false) => "Saving",
-            (Self::Standard, true) => "Tiêu chuẩn",
-            (Self::Standard, false) => "Standard",
-            (Self::High, true) => "Cao",
-            (Self::High, false) => "High",
-            (Self::VeryHigh, true) => "Rất cao",
-            (Self::VeryHigh, false) => "Very high",
-            (Self::Custom, true) => "Tuỳ chỉnh",
-            (Self::Custom, false) => "Custom",
-        }
+        crate::i18n::labels::quality(self, crate::i18n::Language::from_vi(vi))
     }
     fn tier(self) -> Option<usize> {
         match self {
@@ -268,14 +257,7 @@ pub enum Encoder {
 }
 impl Encoder {
     pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Auto, true) => "Tự động",
-            (Self::Auto, false) => "Automatic",
-            (Self::Cpu, true) => "CPU (x264)",
-            (Self::Cpu, false) => "CPU (x264)",
-            (Self::Gpu, true) => "Phần cứng",
-            (Self::Gpu, false) => "Hardware",
-        }
+        crate::i18n::labels::encoder(self, crate::i18n::Language::from_vi(vi))
     }
 }
 

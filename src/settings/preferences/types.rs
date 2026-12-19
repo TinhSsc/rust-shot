@@ -33,16 +33,7 @@ impl MotionLevel {
         [Self::System, Self::Full, Self::Reduced, Self::Off]
     }
     pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::System, true) => "Theo Windows",
-            (Self::System, false) => "Follow Windows",
-            (Self::Full, true) => "Đầy đủ",
-            (Self::Full, false) => "Full",
-            (Self::Reduced, true) => "Giảm",
-            (Self::Reduced, false) => "Reduced",
-            (Self::Off, true) => "Tắt",
-            (Self::Off, false) => "Off",
-        }
+        crate::i18n::labels::motion_level(self, crate::i18n::Language::from_vi(vi))
     }
 }
 
@@ -82,32 +73,7 @@ pub enum LoadIssue {
 
 impl LoadIssue {
     pub fn text(&self, vi: bool) -> String {
-        match (self, vi) {
-            (Self::NewerVersion(v), true) => format!(
-                "Tệp cấu hình thuộc phiên bản mới hơn ({v}). Đang dùng mặc định và không ghi đè tệp này."
-            ),
-            (Self::NewerVersion(v), false) => format!(
-                "The settings file is from a newer version ({v}). Running on defaults and keeping the file untouched."
-            ),
-            (Self::CorruptRecovered, true) => {
-                "Tệp cấu hình bị hỏng; đã dùng bản dự phòng hợp lệ gần nhất.".into()
-            }
-            (Self::CorruptRecovered, false) => {
-                "The settings file was corrupt; restored the last valid backup.".into()
-            }
-            (Self::CorruptReset, true) => {
-                "Tệp cấu hình bị hỏng và không có bản dự phòng; đang dùng mặc định.".into()
-            }
-            (Self::CorruptReset, false) => {
-                "The settings file was corrupt and no backup was available; using defaults.".into()
-            }
-            (Self::BackupRecovered, true) => {
-                "Đã khôi phục cấu hình từ bản dự phòng hợp lệ gần nhất.".into()
-            }
-            (Self::BackupRecovered, false) => {
-                "Settings were restored from the last valid backup.".into()
-            }
-        }
+        crate::i18n::labels::load_issue(self, crate::i18n::Language::from_vi(vi))
     }
 }
 
