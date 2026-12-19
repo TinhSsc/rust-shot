@@ -237,7 +237,7 @@ impl Overlay {
         if !self.sync_surface(bounds) {
             return;
         }
-        let layout = (nav, panel, select, bounds);
+        let layout = (nav, panel, select, bounds, moving);
         if self.layout == Some(layout) && scale == self.scale {
             return;
         }

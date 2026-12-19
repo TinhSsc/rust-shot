@@ -204,6 +204,22 @@ pub(super) fn active_geometry_changed(
 ) -> bool {
     published.is_some_and(|p| p.layout.nav != nav || p.layout.panel != panel)
 }
+fn geometry_bounds(layout: &render::ActiveLayout) -> Region {
+    let mut r = render::union(layout.bounds, layout.nav);
+    if let Some(p) = layout.panel {
+        r = render::union(r, p);
+    }
+    r
+}
+pub(super) fn active_dirty_bounds(
+    published: &render::ActiveLayout,
+    layout: &render::ActiveLayout,
+    full: Region,
+) -> Region {
+    let bounds = render::union(published.bounds, layout.bounds);
+    let geometry = render::union(geometry_bounds(published), geometry_bounds(layout));
+    render::clip(render::expand(render::union(bounds, geometry), 2), full)
+}
 pub(super) fn passive_needs_publish(
     published: Option<&PublishedPassive>,
     valid: bool,
@@ -286,7 +302,7 @@ impl Overlay {
         }
         let mut layout =
             render::active_layout(self.screen, selection, self.scale, pill_extent, hint_extent);
-        if let Some((nav, panel, _, _)) = self.layout {
+        if let Some((nav, panel, _, _, _)) = self.layout {
             layout.nav = render::local(self.screen, nav);
             layout.panel = panel.map(|p| render::local(self.screen, p));
         }
@@ -326,13 +342,12 @@ impl Overlay {
     ) -> (Region, bool) {
         let published = self.published_active.as_ref();
         let dirty_full = !self.active_valid
-            || published.is_none_or(|p| p.dragging != dragging || p.opacity != opacity)
-            || active_geometry_changed(published, layout.nav, layout.panel);
+            || published.is_none_or(|p| p.dragging != dragging || p.opacity != opacity);
         if dirty_full {
             (full, true)
         } else {
             (
-                render::union(published.unwrap().layout.bounds, layout.bounds),
+                active_dirty_bounds(&published.unwrap().layout, layout, full),
                 false,
             )
         }
@@ -346,12 +361,14 @@ impl Overlay {
         let phase = if dragging { self.fx.phase } else { 0 };
         let opacity = self.fx.opacity;
         let hint_on = self.wanted_hint_on && selection.is_some();
-        let (nav, panel) = self.layout.map_or((render::empty(), None), |(n, p, _, _)| {
-            (
-                render::local(self.screen, n),
-                p.map(|r| render::local(self.screen, r)),
-            )
-        });
+        let (nav, panel) = self
+            .layout
+            .map_or((render::empty(), None), |(n, p, _, _, _)| {
+                (
+                    render::local(self.screen, n),
+                    p.map(|r| render::local(self.screen, r)),
+                )
+            });
         if active_unchanged(
             self.published_active.as_ref(),
             selection,

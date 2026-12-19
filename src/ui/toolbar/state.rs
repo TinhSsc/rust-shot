@@ -165,6 +165,33 @@ impl State {
         self.selection = self.source;
         self.dragging = false;
     }
+    pub fn switch_mode(&mut self, target: Mode) {
+        if self.panel == Panel::Scope {
+            self.panel = Panel::None;
+            self.scope_sub = None;
+        }
+        if target == self.mode {
+            return;
+        }
+        match self.mode {
+            Mode::Photo => self.photo_draft = self.selection,
+            Mode::Video => {
+                if let Some(r) = self.selection {
+                    if self.sources.selected().is_some() {
+                        self.sources.update_selected(r);
+                    } else {
+                        self.sources
+                            .add(crate::core::source::SourceKind::Region, r, None);
+                    }
+                }
+            }
+        }
+        self.mode = target;
+        self.selection = match target {
+            Mode::Photo => self.photo_draft,
+            Mode::Video => self.sources.selected().map(|s| s.area),
+        };
+    }
     pub fn starting(&self) -> bool {
         self.status
             .is_some_and(|s| !s.stopped && !s.paused && s.elapsed.is_zero())
@@ -410,7 +437,7 @@ impl State {
         let width = animated_width(
             ctx,
             self.target_width(),
-            self.prefs.reduced_motion() || !self.prefs.effects.nav,
+            self.prefs.reduced_motion() || !self.prefs.effects.nav || self.moving_nav,
         )
         .min(limit.max(1.));
         let h = match self.panel {
@@ -450,7 +477,11 @@ impl State {
         let fade = ctx.animate_bool_with_time(
             Id::new("panel-fade"),
             tool,
-            if !self.prefs.effects.menus || self.prefs.reduced_motion() || (open && !tool) {
+            if !self.prefs.effects.menus
+                || self.prefs.reduced_motion()
+                || self.moving_nav
+                || (open && !tool)
+            {
                 0.
             } else {
                 0.12

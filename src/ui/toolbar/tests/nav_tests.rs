@@ -23,6 +23,77 @@ fn tabs_preserve_region_and_panel() {
 }
 
 #[test]
+fn switching_mode_closes_scope_menu_and_restores_each_mode_selection() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let photo = Region::between((10, 10), (210, 210)).unwrap();
+    let video = Region::between((300, 300), (500, 500)).unwrap();
+    let mut s = State {
+        mode: Mode::Photo,
+        selection: Some(photo),
+        photo_draft: Some(photo),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.sources
+        .add(crate::core::source::SourceKind::Region, video, None);
+    s.panel = Panel::Scope;
+    s.scope_sub = Some(ScopeKind::Window);
+    s.scope_kind = ScopeKind::Screen;
+    click(&ctx, &mut s, 140.);
+    assert_eq!(s.mode, Mode::Video);
+    assert_eq!(s.panel, Panel::None);
+    assert_eq!(s.scope_sub, None);
+    assert_eq!(s.scope_kind, ScopeKind::Screen);
+    assert_eq!(s.selection, Some(video));
+    assert_eq!(s.photo_draft, Some(photo));
+    s.panel = Panel::Scope;
+    s.scope_sub = Some(ScopeKind::Monitor);
+    click(&ctx, &mut s, 54.);
+    assert_eq!(s.mode, Mode::Photo);
+    assert_eq!(s.panel, Panel::None);
+    assert_eq!(s.scope_sub, None);
+    assert_eq!(s.scope_kind, ScopeKind::Screen);
+    assert_eq!(s.selection, Some(photo));
+    assert_eq!(s.sources.selected().map(|s| s.area), Some(video));
+}
+
+#[test]
+fn moving_nav_snaps_width_instead_of_tweening() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    let width = |s: &mut State, time: f64| {
+        let mut w = 0.;
+        let _ = ctx.run(
+            RawInput {
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(850., 480.))),
+                ..Default::default()
+            },
+            |ctx| {
+                w = s.dimensions(ctx, 850.).0;
+            },
+        );
+        w
+    };
+    assert!((width(&mut s, 0.) - 538.).abs() < 0.1);
+    s.moving_nav = true;
+    s.mode = Mode::Photo;
+    let snapped = width(&mut s, 0.01);
+    assert!(
+        (snapped - 442.).abs() < 0.1,
+        "moving nav must snap width, got {snapped}"
+    );
+}
+
+#[test]
 fn settings_button_keeps_behavior_when_update_arrow_is_visible() {
     use crate::core::update::{UpdateStatus, UpdateUi, Version4};
     let ctx = Context::default();

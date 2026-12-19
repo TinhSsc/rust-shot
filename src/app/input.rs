@@ -3,6 +3,9 @@ use crate::ui::toolbar::{ExportView, Panel};
 use eframe::egui::{self, Key};
 impl App {
     pub(super) fn keys(&mut self, ctx: &egui::Context) {
+        if self.bar.moving_nav {
+            return;
+        }
         let key = |k| ctx.input(|i| i.key_pressed(k));
         if key(Key::Escape) {
             self.tips.dismiss();
@@ -27,29 +30,7 @@ impl App {
             } else {
                 Mode::Video
             };
-            if target != self.bar.mode {
-                match self.bar.mode {
-                    Mode::Photo => self.bar.photo_draft = self.bar.selection,
-                    Mode::Video => {
-                        if let Some(r) = self.bar.selection {
-                            if self.bar.sources.selected().is_some() {
-                                self.bar.sources.update_selected(r);
-                            } else {
-                                self.bar.sources.add(
-                                    crate::core::source::SourceKind::Region,
-                                    r,
-                                    None,
-                                );
-                            }
-                        }
-                    }
-                }
-                self.bar.mode = target;
-                self.bar.selection = match target {
-                    Mode::Photo => self.bar.photo_draft,
-                    Mode::Video => self.bar.sources.selected().map(|s| s.area),
-                };
-            }
+            self.bar.switch_mode(target);
             self.bar.folded = false;
             self.bar.selecting = self.jobs.video.is_none() || self.bar.mode == Mode::Photo;
         }

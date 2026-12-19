@@ -173,7 +173,10 @@ pub(crate) struct PanelPaint {
     shapes: Arc<Vec<epaint::ClippedShape>>,
 }
 pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) -> Option<Command> {
-    let (p, reduced) = (theme::active(ctx), app.prefs.reduced_motion());
+    let (p, reduced) = (
+        theme::active(ctx),
+        app.prefs.reduced_motion() || app.moving_nav,
+    );
     #[cfg(debug_assertions)]
     trace::begin(app, nav, panel);
     let initial = app.panel;

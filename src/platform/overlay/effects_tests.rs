@@ -1,4 +1,6 @@
-use super::effects::{active_geometry_changed, active_unchanged, passive_needs_publish};
+use super::effects::{
+    active_dirty_bounds, active_geometry_changed, active_unchanged, passive_needs_publish,
+};
 use super::{Effects, PublishedActive, PublishedPassive};
 use crate::core::anim_report::{emit, Layer, Record, RecordVerdict};
 use crate::platform::overlay::render;
@@ -74,6 +76,61 @@ fn nav_geometry_change_invalidates_the_dim_layer_publish() {
     ));
     assert!(active_geometry_changed(Some(&p), nav, None));
     assert!(!active_geometry_changed(None, nav, Some(panel)));
+}
+
+#[test]
+fn nav_geometry_change_repaints_only_old_and_new_bounds() {
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: 800,
+        h: 600,
+    };
+    let sel = Region {
+        x: 500,
+        y: 400,
+        w: 100,
+        h: 80,
+    };
+    let old = render::ActiveLayout {
+        bounds: render::expand(sel, 2),
+        nav: Region {
+            x: 10,
+            y: 10,
+            w: 120,
+            h: 40,
+        },
+        panel: Some(Region {
+            x: 10,
+            y: 56,
+            w: 200,
+            h: 100,
+        }),
+        ..Default::default()
+    };
+    let new = render::ActiveLayout {
+        nav: Region {
+            x: 10,
+            y: 10,
+            w: 180,
+            h: 40,
+        },
+        panel: None,
+        ..old
+    };
+    let dirty = active_dirty_bounds(&old, &new, full);
+    assert_ne!(
+        dirty, full,
+        "geometry changes must stay a partial dirty rect"
+    );
+    for r in [old.nav, new.nav, old.panel.unwrap(), sel] {
+        let grown = render::expand(r, 2);
+        assert_eq!(
+            grown.intersection(dirty),
+            Some(grown),
+            "dirty must cover {r:?}"
+        );
+    }
 }
 
 #[test]
