@@ -56,7 +56,7 @@ pub struct Text {
     pub notice_unsaved: &'static str,
 }
 
-#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 pub enum Language {
     Vi,
     #[default]
