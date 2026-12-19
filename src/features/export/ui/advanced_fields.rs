@@ -5,7 +5,7 @@ pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.horizontal(|ui| {
         row_label(ui, p, tr(a, "Âm thanh", "Audio"));
         let mut mode = a.prefs.export.draft.outputs[index].audio.mode;
-        ComboBox::from_id_salt("adv-audio")
+        combo("adv-audio")
             .selected_text(match mode {
                 AudioMode::Off => tr(a, "Tắt", "Off"),
                 AudioMode::IfPresent => tr(a, "Theo nguồn", "If present"),

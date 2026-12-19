@@ -179,7 +179,7 @@ fn editor_ratio_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
     let source_label = tr(a, "Theo nguồn", "Source");
     let custom_label = tr(a, "Tuỳ chỉnh", "Custom");
     let mut picked: Option<&'static str> = None;
-    ComboBox::from_id_salt("ed-ratio")
+    combo("ed-ratio")
         .selected_text(selected)
         .width(86.)
         .show_ui(ui, |ui| {
@@ -213,7 +213,7 @@ fn editor_layout_bg_row(
 ) {
     let layout = ed.draft.comp().layout;
     let mut pick_layout = layout;
-    ComboBox::from_id_salt("ed-layout")
+    combo("ed-layout")
         .selected_text(layout.label(vi(a)))
         .width(101.)
         .show_ui(ui, |ui| {
@@ -228,7 +228,7 @@ fn editor_layout_bg_row(
     }
     let bg = ed.draft.comp().background;
     let mut pick_bg = bg.clone();
-    ComboBox::from_id_salt("ed-bg")
+    combo("ed-bg")
         .selected_text(bg.label(vi(a)))
         .width(101.)
         .show_ui(ui, |ui| {

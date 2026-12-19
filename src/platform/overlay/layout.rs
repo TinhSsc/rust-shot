@@ -49,6 +49,8 @@ impl Overlay {
             screen: bounds,
             last: None,
             layout: None,
+            region: None,
+            placement: None,
             excluded: super::exclude(toolbar) && super::exclude(input_hwnd) && safe,
             wanted_hint_on: false,
             wanted_hint_text: String::new(),
@@ -120,46 +122,88 @@ impl Overlay {
             false
         }
     }
-    fn place_toolbar(&mut self, nav: Region, panel: Option<Region>, area: Region, scale: f32) {
+    fn place_toolbar(
+        &mut self,
+        nav: Region,
+        panel: Option<Region>,
+        area: Region,
+        scale: f32,
+        moving: bool,
+    ) {
+        self.apply_region(nav, panel, area, scale);
+        if !moving {
+            self.place_window(area, panel.is_some(), scale);
+        }
+    }
+    fn apply_region(&mut self, nav: Region, panel: Option<Region>, area: Region, scale: f32) {
+        let local = |r: Region| Region {
+            x: r.x - area.x,
+            y: r.y - area.y,
+            w: r.w,
+            h: r.h,
+        };
+        let nav_local = local(nav);
+        let panel_local = panel.map(local);
+        let radius = (32. * scale) as i32;
+        let key = (nav_local, panel_local, radius);
+        if self.region == Some(key) {
+            return;
+        }
         unsafe {
             let rounded = |r: Region, d: i32| {
                 CreateRoundRectRgn(
-                    r.x - 2 - area.x,
-                    r.y - 2 - area.y,
-                    r.x - 2 - area.x + r.w + 5,
-                    r.y - 2 - area.y + r.h + 5,
+                    r.x - 2,
+                    r.y - 2,
+                    r.x - 2 + r.w + 5,
+                    r.y - 2 + r.h + 5,
                     d + 4,
                     d + 4,
                 )
             };
-            let shape = if nav.w == 0 {
+            let shape = if nav_local.w == 0 {
                 CreateRectRgn(0, 0, 0, 0)
             } else {
-                rounded(nav, nav.h)
+                rounded(nav_local, nav_local.h)
             };
-            if let Some(r) = panel {
-                let extra = rounded(r, (32. * scale) as i32);
+            if let Some(r) = panel_local {
+                let extra = rounded(r, radius);
                 CombineRgn(shape, shape, extra, RGN_OR);
                 DeleteObject(extra);
             }
             if SetWindowRgn(self.toolbar, shape, 0) == 0 {
                 DeleteObject(shape);
+            } else {
+                self.region = Some(key);
             }
-            SetWindowPos(
+        }
+    }
+    fn place_window(&mut self, area: Region, panel_open: bool, scale: f32) {
+        let w = area
+            .w
+            .max((crate::core::layout::MAX_WIDTH * scale).round() as i32);
+        let h = area.h
+            + if panel_open {
+                0
+            } else {
+                (2. * scale).ceil() as i32
+            };
+        let key = (area.x, area.y, w, h);
+        if self.placement == Some(key) {
+            return;
+        }
+        unsafe {
+            if SetWindowPos(
                 self.toolbar,
                 HWND_TOPMOST,
                 area.x,
                 area.y,
-                area.w
-                    .max((crate::core::layout::MAX_WIDTH * scale).round() as i32),
-                area.h
-                    + if panel.is_none() {
-                        (2. * scale).ceil() as i32
-                    } else {
-                        0
-                    },
+                w,
+                h,
                 SWP_NOACTIVATE,
-            );
+            ) != 0
+            {
+                self.placement = Some(key);
+            }
         }
     }
     fn show_input(&mut self, select: bool, bounds: Region, area: Region, redraw: bool) {
@@ -189,7 +233,14 @@ impl Overlay {
             self.input.hide();
         }
     }
-    pub fn layout(&mut self, nav: Region, panel: Option<Region>, select: bool, scale: f32) {
+    pub fn layout(
+        &mut self,
+        nav: Region,
+        panel: Option<Region>,
+        select: bool,
+        scale: f32,
+        moving: bool,
+    ) {
         let bounds = super::screen();
         if !self.sync_surface(bounds) {
             return;
@@ -217,7 +268,7 @@ impl Overlay {
             w: (r.x + r.w).max(nav.x + nav.w) - r.x.min(nav.x),
             h: (r.y + r.h).max(nav.y + nav.h) - r.y.min(nav.y),
         });
-        self.place_toolbar(nav, panel, area, scale);
+        self.place_toolbar(nav, panel, area, scale, moving);
         self.show_input(select, bounds, area, redraw);
     }
 }

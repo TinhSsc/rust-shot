@@ -304,7 +304,7 @@ fn narrow_display_keeps_record_cancel_and_window_controls() {
 }
 
 #[test]
-fn nav_drag_closes_the_stack_without_triggering_actions() {
+fn nav_drag_keeps_the_stack_without_triggering_actions() {
     let ctx = Context::default();
     setup(&ctx);
     for panel in [
@@ -338,9 +338,11 @@ fn nav_drag_closes_the_stack_without_triggering_actions() {
         assert!(!s.moving_nav && s.panel == panel);
         let (_, cmd) = frame(&ctx, &mut s, vec![Event::PointerMoved(pos + vec2(0., 30.))]);
         assert!(s.moving_nav && cmd.is_none());
-        assert!(s.scope_sub.is_none() && s.confirm.is_none() && s.panel == Panel::None);
+        assert_eq!(s.panel, panel);
+        assert_eq!(s.scope_sub, Some(ScopeKind::Window));
+        assert_eq!(s.confirm.as_deref(), Some("example.png"));
         assert_eq!(s.selection, original);
-        assert_eq!(s.dimensions(&ctx, 850.).1, 0.);
+        assert!(s.dimensions(&ctx, 850.).1 > 0.);
         frame(
             &ctx,
             &mut s,

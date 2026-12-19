@@ -100,34 +100,26 @@ impl Bus {
     }
 }
 pub(super) struct DragSignals {
-    moved: AtomicBool,
     ended: AtomicBool,
 }
 impl DragSignals {
     fn new() -> Self {
         Self {
-            moved: AtomicBool::new(false),
             ended: AtomicBool::new(false),
         }
     }
     pub(super) fn on_message(&self, msg: u32) -> bool {
-        match msg {
-            WM_MOVE | WM_WINDOWPOSCHANGED => {
-                self.moved.store(true, Ordering::Release);
-                true
-            }
-            WM_EXITSIZEMOVE => {
-                self.ended.store(true, Ordering::Release);
-                true
-            }
-            _ => false,
+        if matches!(msg, WM_EXITSIZEMOVE | WM_CANCELMODE) {
+            self.ended.store(true, Ordering::Release);
+            true
+        } else {
+            false
         }
     }
     pub(super) fn take_ended(&self) -> bool {
         self.ended.swap(false, Ordering::AcqRel)
     }
     pub(super) fn reset(&self) {
-        self.moved.store(false, Ordering::Release);
         self.ended.store(false, Ordering::Release);
     }
 }
@@ -149,25 +141,63 @@ pub struct Shell {
     labels: [MenuItem; 5],
 }
 
-fn icon(active: bool, paused: bool) -> tray_icon::Icon {
-    let mut rgba = Vec::new();
-    for y in -16..16i32 {
-        for x in -16..16i32 {
-            let d = x * x + y * y;
-            rgba.extend_from_slice(if d > 225 {
-                &[0, 0, 0, 0]
-            } else if paused {
-                &[245, 166, 20, 255]
-            } else if active {
-                &[245, 60, 68, 255]
-            } else if (42..90).contains(&d) {
-                &[255, 255, 255, 255]
-            } else {
-                &[22, 138, 140, 255]
-            });
+fn icon_rgba(active: bool, paused: bool) -> Vec<u8> {
+    const PX: usize = 32;
+    let mut rgba = logo_rgba(PX as u32);
+    if active || paused {
+        let state = if paused {
+            [245, 166, 20, 255]
+        } else {
+            [245, 60, 68, 255]
+        };
+        for y in 0..PX as i32 {
+            for x in 0..PX as i32 {
+                let dx = x - 25;
+                let dy = y - 25;
+                let d = dx * dx + dy * dy;
+                let pixel = if d <= 20 {
+                    state
+                } else if d <= 36 {
+                    [255, 255, 255, 255]
+                } else {
+                    continue;
+                };
+                let i = (y as usize * PX + x as usize) * 4;
+                rgba[i..i + 4].copy_from_slice(&pixel);
+            }
         }
     }
-    tray_icon::Icon::from_rgba(rgba, 32, 32).unwrap()
+    rgba
+}
+
+fn logo_rgba(px: u32) -> Vec<u8> {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_str(
+        include_str!("../../assets/rust-shot-v2.svg"),
+        &Default::default(),
+    )
+    .expect("brand logo SVG");
+    let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("logo pixmap");
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(px as f32 / 64., px as f32 / 64.),
+        &mut pixmap.as_mut(),
+    );
+    let mut rgba = pixmap.data().to_vec();
+    for pixel in rgba.chunks_exact_mut(4) {
+        let a = pixel[3] as u16;
+        if a == 0 || a == 255 {
+            continue;
+        }
+        for channel in &mut pixel[..3] {
+            *channel = (*channel as u16 * 255 / a).min(255) as u8;
+        }
+    }
+    rgba
+}
+
+fn icon(active: bool, paused: bool) -> tray_icon::Icon {
+    tray_icon::Icon::from_rgba(icon_rgba(active, paused), 32, 32).unwrap()
 }
 
 unsafe extern "system" fn wake(
@@ -363,6 +393,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tray_icon_idle_matches_brand_logo() {
+        let expected = logo_rgba(32);
+        let actual = icon_rgba(false, false);
+        assert_eq!(
+            actual.len(),
+            expected.len(),
+            "icon size must match logo raster"
+        );
+        assert_eq!(
+            actual, expected,
+            "idle tray icon must render assets/rust-shot-v2.svg"
+        );
+    }
+
+    #[test]
+    fn tray_icon_state_keeps_brand_logo_and_adds_badge() {
+        const PX: usize = 32;
+        let idle = logo_rgba(PX as u32);
+        let active = icon_rgba(true, false);
+        let paused = icon_rgba(true, true);
+        assert_ne!(active, idle);
+        let center = (16 * PX + 16) * 4;
+        assert_eq!(&active[center..center + 4], &idle[center..center + 4]);
+        let badge = (25 * PX + 25) * 4;
+        assert_eq!(&active[badge..badge + 4], &[245, 60, 68, 255]);
+        assert_eq!(&paused[badge..badge + 4], &[245, 166, 20, 255]);
+    }
+
+    #[test]
     fn focus_raise_only_happens_for_explicit_user_actions() {
         assert!(focuses(&Action::Show));
         assert!(focuses(&Action::Open(crate::Mode::Photo)));
@@ -381,18 +440,19 @@ mod tests {
     }
 
     #[test]
-    fn drag_signals_mark_move_and_end_without_sticking() {
+    fn drag_signals_only_end_on_move_loop_exit() {
         let s = DragSignals::new();
         assert!(!s.on_message(WM_MOUSEMOVE));
         assert!(!s.take_ended());
-        assert!(s.on_message(WM_MOVE));
-        assert!(s.on_message(WM_WINDOWPOSCHANGED));
+        assert!(!s.on_message(WM_MOVE));
+        assert!(!s.on_message(WM_WINDOWPOSCHANGED));
+        assert!(!s.take_ended());
         assert!(s.on_message(WM_EXITSIZEMOVE));
         assert!(s.take_ended());
         assert!(!s.take_ended());
         s.reset();
-        assert!(s.on_message(WM_MOVE));
-        assert!(s.on_message(WM_EXITSIZEMOVE));
+        assert!(!s.on_message(WM_MOVE));
+        assert!(s.on_message(WM_CANCELMODE));
         assert!(s.take_ended());
         s.reset();
         assert!(!s.take_ended());

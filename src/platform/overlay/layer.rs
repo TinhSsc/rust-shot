@@ -1,7 +1,7 @@
 use super::Drag;
 use crate::Region;
 use eframe::egui;
-use std::{ptr::null_mut, sync::mpsc::Sender};
+use std::{cell::Cell, ptr::null_mut, sync::mpsc::Sender};
 use windows_sys::{
     core::w,
     Win32::{
@@ -60,7 +60,11 @@ pub(super) unsafe extern "system" fn mouse(
     0
 }
 
-pub(super) struct Layer(pub(super) HWND);
+pub(super) struct Layer(
+    pub(super) HWND,
+    Cell<Option<(Region, isize)>>,
+    Cell<Option<(Region, Region)>>,
+);
 impl Layer {
     pub(super) fn new() -> std::io::Result<Self> {
         unsafe {
@@ -81,10 +85,14 @@ impl Layer {
             if hwnd.is_null() {
                 return Err(std::io::Error::last_os_error());
             }
-            Ok(Self(hwnd))
+            Ok(Self(hwnd, Cell::new(None), Cell::new(None)))
         }
     }
     pub(super) fn show(&self, behind: HWND, screen: Region) {
+        let key = (screen, behind as isize);
+        if self.1.get() == Some(key) {
+            return;
+        }
         unsafe {
             SetWindowPos(
                 self.0,
@@ -96,13 +104,21 @@ impl Layer {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
+        self.1.set(Some(key));
     }
     pub(super) fn hide(&self) {
+        if self.1.get().is_none() {
+            return;
+        }
+        self.1.set(None);
         unsafe {
             ShowWindow(self.0, SW_HIDE);
         }
     }
     pub(super) fn difference(&self, outer: Region, inner: Region) {
+        if self.2.get() == Some((outer, inner)) {
+            return;
+        }
         unsafe {
             let region = |r: Region| CreateRectRgn(r.x, r.y, r.x + r.w, r.y + r.h);
             let shape = region(outer);
@@ -111,6 +127,8 @@ impl Layer {
             DeleteObject(hole);
             if SetWindowRgn(self.0, shape, 1) == 0 {
                 DeleteObject(shape);
+            } else {
+                self.2.set(Some((outer, inner)));
             }
         }
     }

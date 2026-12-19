@@ -151,7 +151,7 @@ fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize
     ui.horizontal(|ui| {
         row_label(ui, p, tr(a, "Bộ mã hóa", "Encoder"));
         let mut encoder = a.prefs.export.draft.outputs[index].encode.encoder;
-        ComboBox::from_id_salt("adv-encoder")
+        combo("adv-encoder")
             .selected_text(encoder.label(vi(a)))
             .width(150.)
             .show_ui(ui, |ui| {
@@ -168,7 +168,7 @@ fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.horizontal(|ui| {
         row_label(ui, p, tr(a, "Định dạng", "Format"));
         let mut container = a.prefs.export.draft.outputs[index].encode.container;
-        ComboBox::from_id_salt("adv-container")
+        combo("adv-container")
             .selected_text(container.label())
             .width(110.)
             .show_ui(ui, |ui| {

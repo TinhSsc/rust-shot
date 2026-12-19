@@ -41,15 +41,18 @@ impl Nav<'_> {
         let (video, ready, w) = self.idle_tabs(a);
         let narrow = a.narrow;
         let x = if narrow { 88. } else { 192. };
+        let photo_countdown = !video && a.countdown.is_some();
         let photo_busy = !video && (a.processing || a.countdown.is_some());
-        let mut cmd = self.idle_scope(a, x, photo_busy, ready);
+        let photo_loading = !video && a.photo_loading(std::time::Instant::now());
+        let scope_ready = ready || (!video && a.processing);
+        let mut cmd = self.idle_scope(a, x, photo_countdown, scope_ready);
         let base = if narrow { 228. } else { 406. };
         let extra = (w - base).round().clamp(0., 96.);
         cmd = self
             .idle_video_button(a, x, ready, video, extra, narrow)
             .or(cmd);
         cmd = self
-            .idle_action_button(a, x, ready, photo_busy, video, extra)
+            .idle_action_button(a, x, ready, photo_busy, photo_loading, video, extra)
             .or(cmd);
         let shift = (w - base).clamp(-8., 96.);
         if !narrow && self.reveal(350. + shift) {
@@ -136,13 +139,13 @@ impl Nav<'_> {
         &mut self,
         a: &mut State,
         x: f32,
-        photo_busy: bool,
+        photo_countdown: bool,
         ready: bool,
     ) -> Option<Command> {
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;
-        if !photo_busy && self.reveal(x + 56.) {
+        if !photo_countdown && self.reveal(x + 56.) {
             self.line(x);
             let kind = match a.scope_kind {
                 ScopeKind::Window => Icon::Window,
@@ -174,7 +177,7 @@ impl Nav<'_> {
             );
             Icon::ChevronDown.paint(self.ui, self.at(x + 46.), p.text, 14.);
         }
-        if !photo_busy
+        if !photo_countdown
             && self.reveal(x + 89.)
             && self.tool(x + 73., Icon::Reset, t.reset, false, ready)
         {
@@ -241,6 +244,7 @@ impl Nav<'_> {
         x: f32,
         ready: bool,
         photo_busy: bool,
+        photo_loading: bool,
         video: bool,
         extra: f32,
     ) -> Option<Command> {
@@ -251,10 +255,11 @@ impl Nav<'_> {
             let cx = x + if video { 139. } else { 49. };
             if self.reveal(cx + 43.) {
                 let action = self.slot(cx, 86.).expand2(vec2(0., 2.));
-                let busy = photo_busy || a.starting() || a.countdown.is_some();
+                let busy = photo_loading || a.starting() || a.countdown.is_some();
+                let ready_visual = ready || (photo_busy && !photo_loading && a.countdown.is_none());
                 let bg = if busy {
                     p.tab_active
-                } else if ready {
+                } else if ready_visual {
                     self.red()
                 } else {
                     p.well
@@ -275,8 +280,9 @@ impl Nav<'_> {
                 } else if busy {
                     self.spinner(cx);
                 } else {
-                    let c = if !ready { p.muted } else { p.on_danger };
-                    if ready && self.button("start", action, &record_tip(a, t)) {
+                    let c = if !ready_visual { p.muted } else { p.on_danger };
+                    let clicked = self.button("start", action, &record_tip(a, t));
+                    if ready && clicked {
                         cmd = Some(Command::Start);
                     }
                     self.ui.painter().circle_filled(self.at(cx - 23.), 6., c);

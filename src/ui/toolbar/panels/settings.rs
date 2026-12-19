@@ -6,13 +6,31 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     let mut cmd = None;
     a.sc.bounds = ui.max_rect();
-    if close_row(
-        ui,
-        tr("Cài đặt rust-shot", "rust-shot Settings"),
-        tr("Đóng", "Close"),
-    ) {
+    let compact = ui.available_width() < 510.;
+    let large = a.export_large();
+    let show_sidebar = !compact && !large;
+    let collapsed = a.prefs.sidebar_collapsed;
+    let toggle = show_sidebar.then(|| {
+        if collapsed {
+            (
+                Icon::ChevronRight,
+                tr("Mở rộng sidebar", "Expand sidebar"),
+            )
+        } else {
+            (
+                Icon::ChevronLeft,
+                tr("Thu gọn sidebar", "Collapse sidebar"),
+            )
+        }
+    });
+    let (close, toggle_clicked) =
+        close_row_action(ui, tr("Cài đặt", "Settings"), tr("Đóng", "Close"), toggle);
+    if close {
         a.panel = Panel::None;
         a.section = false;
+    }
+    if toggle_clicked {
+        a.prefs.sidebar_collapsed = !collapsed;
     }
     ui.separator();
     let items = options::group_items(a);
@@ -23,44 +41,60 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.group
     };
     let export_mode = a.group == EXPORT_GROUP;
-    let large = a.export_large();
-    let compact = ui.available_width() < 510.;
-    if settings_search_ui(ui, a, &p) {
-        return cmd;
-    }
     if compact {
-        ComboBox::from_id_salt("settings-section")
+        options::combo("settings-section")
             .selected_text(items[group].1.clone())
+            .width(ui.available_width())
             .show_ui(ui, |ui| {
                 for (i, (_, item_name)) in items.iter().enumerate() {
                     let name = item_name.clone();
                     if ui.selectable_label(i == group, name).clicked() {
                         a.group = i;
+                        a.settings_search.clear();
+                        a.settings_search_prev = None;
+                        a.settings_jump = None;
                     }
                 }
             });
+        ui.add_space(4.);
     }
     ui.horizontal_top(|ui| {
-        if !compact && !large {
+        if show_sidebar {
             settings_sidebar(ui, a, &p, &items, group, export_mode);
             ui.separator();
         }
         ui.vertical(|ui| {
-            if export_mode {
-                cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
-            } else {
-                let (title, desc) = options::group_header(a, group);
-                ui.label(RichText::new(title).font(theme::strong(18.)));
-                ui.label(RichText::new(desc).color(p.muted).size(13.));
-                ui.add_space(6.);
-                ScrollArea::vertical()
-                    .id_salt(("settings", group))
-                    .show(ui, |ui| {
-                        cmd = options::show(ui, a).or(cmd.take());
-                    });
-            }
+            cmd = settings_content(ui, a, &p, group, export_mode).or(cmd.take());
         });
     });
+    cmd
+}
+
+fn settings_content(
+    ui: &mut Ui,
+    a: &mut State,
+    p: &theme::Palette,
+    group: usize,
+    export_mode: bool,
+) -> Option<Command> {
+    let mut cmd = None;
+    let searching = settings_search_bar(ui, a, p);
+    ui.add_space(4.);
+    if searching {
+        settings_search_results(ui, a, p);
+    } else if export_mode {
+        cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
+    } else {
+        let (title, desc) = options::group_header(a, group);
+        ui.label(RichText::new(title).font(theme::strong(18.)));
+        ui.label(RichText::new(desc).color(p.muted).size(13.));
+        ui.add_space(6.);
+        ScrollArea::vertical()
+            .id_salt(("settings", group))
+            .show(ui, |ui| {
+                cmd = options::show(ui, a).or(cmd.take());
+            });
+    }
     cmd
 }
 
@@ -168,54 +202,145 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     None
 }
 
-fn settings_search_ui(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
+fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
     let lang = a.prefs.lang;
     let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
     let mut query = a.settings_search.clone();
-    ui.horizontal(|ui| {
-        Icon::Search.paint(
-            ui,
-            pos2(ui.cursor().left() + 8., ui.cursor().top() + 15.),
-            p.muted,
-            13.,
-        );
-        ui.add(
-            TextEdit::singleline(&mut query)
-                .hint_text(tr("Tìm cài đặt...", "Search settings..."))
-                .desired_width(f32::INFINITY)
-                .margin(Margin::symmetric(22, 5)),
-        );
-    });
+    let mut clear = false;
+    Frame::new()
+        .fill(p.well)
+        .stroke(Stroke::new(1_f32, p.edge))
+        .corner_radius(8)
+        .inner_margin(Margin::symmetric(10, 4))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let row_w = ui.available_width();
+                let icon_w = 16.;
+                let spacing = ui.spacing().item_spacing.x;
+                let clear_w = if query.is_empty() { 0. } else { 24. };
+                let reserved = icon_w
+                    + spacing
+                    + if query.is_empty() {
+                        0.
+                    } else {
+                        clear_w + spacing
+                    };
+                let edit_w = (row_w - reserved - 6.).max(60.);
+                let (icon_rect, _) = ui.allocate_exact_size(vec2(icon_w, 24.), Sense::hover());
+                Icon::Search.paint(ui, icon_rect.center(), p.muted, 14.);
+                ui.add_sized(
+                    [edit_w, 24.],
+                    TextEdit::singleline(&mut query)
+                        .frame(false)
+                        .hint_text(tr("Tìm cài đặt...", "Search settings..."))
+                        .desired_width(edit_w)
+                        .margin(Margin::symmetric(0, 2)),
+                );
+                if !query.is_empty() {
+                    let (r, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
+                    let b = interactive_row(ui, p, r, tr("Xóa tìm kiếm", "Clear search"), false);
+                    Icon::Close.paint(
+                        ui,
+                        r.center(),
+                        if b.hovered() { p.text } else { p.muted },
+                        12.,
+                    );
+                    if b.clicked() {
+                        clear = true;
+                    }
+                }
+            });
+        });
+    if clear {
+        query.clear();
+    }
+    let was_empty = a.settings_search.trim().is_empty();
+    let now_empty = query.trim().is_empty();
     if query != a.settings_search {
+        if was_empty && !now_empty {
+            a.settings_search_prev = Some(a.group);
+        } else if !was_empty && now_empty {
+            a.settings_jump = None;
+            if let Some(prev) = a.settings_search_prev.take() {
+                a.group = prev;
+            }
+        }
         a.settings_search = query;
     }
-    if a.settings_search.trim().is_empty() {
-        return false;
-    }
-    let hits = options::search_pages(&a.settings_search, lang == Language::Vi);
+    !a.settings_search.trim().is_empty()
+}
+
+fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
+    let lang = a.prefs.lang;
+    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
+    let hits = options::search_hits(&a.settings_search, lang == Language::Vi);
     ScrollArea::vertical()
         .id_salt("settings-search")
         .show(ui, |ui| {
             if hits.is_empty() {
-                ui.label(
-                    RichText::new(tr("Không tìm thấy cài đặt", "No settings found")).color(p.muted),
-                );
-                if ui.button(tr("Xóa tìm kiếm", "Clear search")).clicked() {
-                    a.settings_search.clear();
-                }
-            } else {
-                for (page, name) in hits {
-                    let sel = page == a.group;
-                    let (r, _) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 28.), Sense::hover());
-                    if interactive_row(ui, p, r, name, sel).clicked() {
-                        a.group = page;
+                ui.add_space(24.);
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        RichText::new(tr("Không tìm thấy cài đặt", "No settings found"))
+                            .font(theme::strong(15.))
+                            .color(p.text),
+                    );
+                    ui.label(
+                        RichText::new(tr(
+                            "Thử từ khóa khác hoặc xóa tìm kiếm.",
+                            "Try another keyword or clear the search.",
+                        ))
+                        .size(12.)
+                        .color(p.muted),
+                    );
+                    if ui.button(tr("Xóa tìm kiếm", "Clear search")).clicked() {
                         a.settings_search.clear();
+                        a.settings_jump = None;
+                        if let Some(prev) = a.settings_search_prev.take() {
+                            a.group = prev;
+                        }
+                    }
+                });
+            } else {
+                for hit in hits {
+                    let sel = hit.page == a.group;
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 44.), Sense::hover());
+                    let b = interactive_row(ui, p, r, hit.title, sel);
+                    label(
+                        ui,
+                        pos2(r.left() + 12., r.center().y - 8.),
+                        Align2::LEFT_CENTER,
+                        hit.title,
+                        14.,
+                        if sel { p.blue } else { p.text },
+                    );
+                    label(
+                        ui,
+                        pos2(r.left() + 12., r.center().y + 9.),
+                        Align2::LEFT_CENTER,
+                        hit.group,
+                        11.,
+                        p.muted,
+                    );
+                    Icon::ChevronRight.paint(
+                        ui,
+                        pos2(r.right() - 14., r.center().y),
+                        p.muted,
+                        12.,
+                    );
+                    if b.clicked() {
+                        a.group = hit.page;
+                        a.settings_jump = Some(SettingsJump {
+                            section: hit.section,
+                            anchor: hit.anchor,
+                        });
+                        a.settings_search.clear();
+                        a.settings_search_prev = None;
                     }
                 }
             }
         });
-    true
 }
 
 fn settings_sidebar(
@@ -226,9 +351,6 @@ fn settings_sidebar(
     group: usize,
     export_mode: bool,
 ) {
-    let lang = a.prefs.lang;
-    let tr = |v: &'static str, e: &'static str| if lang == Language::Vi { v } else { e };
-
     let collapsed = a.prefs.sidebar_collapsed;
     let side_w = if collapsed { 46. } else { 148. };
     ScrollArea::vertical()
@@ -238,22 +360,15 @@ fn settings_sidebar(
             ui.vertical(|ui| {
                 ui.set_width(side_w);
                 ui.spacing_mut().item_spacing.y = 2.;
-                let toggle = if collapsed { "▶" } else { "◀" };
-                if ui
-                    .small_button(toggle)
-                    .on_hover_text(tr("Thu gọn/mở sidebar", "Collapse/expand sidebar"))
-                    .clicked()
-                {
-                    a.prefs.sidebar_collapsed = !collapsed;
-                }
                 for (i, (icon, name)) in items.iter().enumerate() {
                     let sel = i == group && !export_mode;
                     let (r, _) =
                         ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
                     let b = interactive_row(ui, p, r, name, sel);
+                    let icon_x = if collapsed { r.center().x } else { r.left() + 14. };
                     icon.paint(
                         ui,
-                        pos2(r.left() + 14., r.center().y),
+                        pos2(icon_x, r.center().y),
                         if sel { p.blue } else { p.muted },
                         16.,
                     );
@@ -279,6 +394,9 @@ fn settings_sidebar(
                     }
                     if b.clicked() {
                         a.group = i;
+                        a.settings_search.clear();
+                        a.settings_search_prev = None;
+                        a.settings_jump = None;
                     }
                 }
             });

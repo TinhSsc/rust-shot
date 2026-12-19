@@ -115,7 +115,7 @@ fn output_row_trailing(
 pub(crate) fn quality_combo(ui: &mut Ui, a: &mut Ctx, index: usize) {
     let current = a.prefs.export.draft.outputs[index].quality;
     let mut picked = current;
-    ComboBox::from_id_salt(("export-quality", index))
+    combo(("export-quality", index))
         .selected_text(current.label(vi(a)))
         .width(96.)
         .show_ui(ui, |ui| {

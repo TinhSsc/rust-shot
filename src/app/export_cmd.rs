@@ -164,16 +164,18 @@ impl App {
     }
     pub(super) fn import_export(&mut self) {
         let bus = self.shell.bus.clone();
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+        else {
+            return;
+        };
         let invalid = self
             .bar
             .prefs
             .tr("Không phải bộ xuất hợp lệ", "Not a valid export set")
             .to_owned();
         std::thread::spawn(move || {
-            let Some(path) = rfd::FileDialog::new()
-                .add_filter("JSON", &["json"])
-                .pick_file()
-            else {
+            let _guard = guard;
+            let Some(path) = dialog.add_filter("JSON", &["json"]).pick_file() else {
                 return;
             };
             let result = std::fs::read(&path)
@@ -186,14 +188,19 @@ impl App {
         if self.bar.export.picking_source {
             return;
         }
-        self.bar.export.picking_source = true;
         let bus = self.shell.bus.clone();
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+        else {
+            return;
+        };
+        self.bar.export.picking_source = true;
         let cancelled = self
             .bar
             .prefs
             .tr("Đã hủy chọn ảnh thử", "Test image selection cancelled");
         std::thread::spawn(move || {
-            let result = rfd::FileDialog::new()
+            let _guard = guard;
+            let result = dialog
                 .add_filter("Image", &["png", "jpg", "jpeg", "webp", "bmp"])
                 .pick_file()
                 .ok_or_else(|| cancelled.to_owned())
@@ -231,10 +238,15 @@ impl App {
         if self.bar.export.picking_bg {
             return;
         }
-        self.bar.export.picking_bg = true;
         let bus = self.shell.bus.clone();
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+        else {
+            return;
+        };
+        self.bar.export.picking_bg = true;
         std::thread::spawn(move || {
-            if let Some(path) = rfd::FileDialog::new()
+            let _guard = guard;
+            if let Some(path) = dialog
                 .add_filter("Image", &["png", "jpg", "jpeg", "webp", "bmp"])
                 .pick_file()
             {
@@ -245,8 +257,13 @@ impl App {
     pub(super) fn export_json(&mut self) {
         let set = self.bar.prefs.export.draft.clone();
         let bus = self.shell.bus.clone();
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+        else {
+            return;
+        };
         std::thread::spawn(move || {
-            let Some(path) = rfd::FileDialog::new()
+            let _guard = guard;
+            let Some(path) = dialog
                 .set_file_name("rust-shot-export.json")
                 .add_filter("JSON", &["json"])
                 .save_file()

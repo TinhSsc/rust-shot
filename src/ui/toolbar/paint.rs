@@ -195,7 +195,7 @@ pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) ->
             #[cfg(debug_assertions)]
             trace::finish();
             if let Some(r) = panel {
-                if app.moving_nav || initial != app.panel {
+                if initial != app.panel {
                     crate::ui::repaint::now(ctx);
                     return;
                 }

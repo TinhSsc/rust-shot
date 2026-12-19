@@ -30,7 +30,10 @@ impl Nav<'_> {
         );
     }
     pub(crate) fn interactive(&self, r: Rect) -> bool {
-        self.ui.opacity() >= 0.5 && self.ui.is_enabled() && self.r.expand(0.5).contains_rect(r)
+        !self.moving
+            && self.ui.opacity() >= 0.5
+            && self.ui.is_enabled()
+            && self.r.expand(0.5).contains_rect(r)
     }
     pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
         if !self.interactive(r) {
@@ -129,7 +132,7 @@ impl Nav<'_> {
         let angle = if self.reduce {
             0.
         } else {
-            crate::ui::repaint::now(self.ui.ctx());
+            crate::ui::repaint::rate(self.ui.ctx(), 30.);
             self.ui.input(|i| i.time.fract() as f32) * std::f32::consts::TAU
         };
         Icon::Loader.paint_rotated(self.ui, self.at(x), self.p.blue, 20., angle);

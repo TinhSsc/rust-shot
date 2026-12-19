@@ -1,4 +1,4 @@
-use super::super::slider;
+use super::super::{anchor, collapsing, combo, scroll_target, slider};
 use crate::ui::toolbar::*;
 
 pub(super) fn group_2(
@@ -6,14 +6,17 @@ pub(super) fn group_2(
     p: &mut Preferences,
     pp: &theme::Palette,
     vi: bool,
+    advanced_open: Option<bool>,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.add_sized([90., 28.], Label::new(tr("Tốc độ nguồn", "Source rate")));
-        for f in [30, 60] {
-            ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
-        }
+    anchor(ui, "video.top", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.add_sized([90., 28.], Label::new(tr("Tốc độ nguồn", "Source rate")));
+            for f in [30, 60] {
+                ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
+            }
+        });
     });
     if crate::ui::toolbar::panels::toggle_row(
         ui,
@@ -32,44 +35,52 @@ pub(super) fn group_2(
         " s",
     );
     ui.separator();
-    ui.label(
-        RichText::new(tr(
-            "Âm thanh: Chưa hỗ trợ 🔒 — chưa thu được micrô hoặc âm thanh máy tính trong bản này.",
-            "Audio: Not supported 🔒 — microphone and system audio are not captured in this build.",
-        ))
-        .size(12.)
-        .color(pp.muted),
-    );
+    anchor(ui, "video.audio", |ui| {
+        ui.label(
+            RichText::new(tr(
+                "Âm thanh: Chưa hỗ trợ 🔒 — chưa thu được micrô hoặc âm thanh máy tính trong bản này.",
+                "Audio: Not supported 🔒 — microphone and system audio are not captured in this build.",
+            ))
+            .size(12.)
+            .color(pp.muted),
+        );
+    });
     ui.separator();
     let count = p.export.applied_outputs().max(1);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(format!(
-            "{} · {count} {}",
-            tr("Mỗi lần quay", "Per recording"),
-            tr("tệp", "file(s)")
-        ));
-        if ui
-            .button(tr("Cấu hình xuất…", "Configure export…"))
-            .clicked()
-        {
-            cmd = Some(Command::OpenExport);
-        }
-    });
-    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
-        .default_open(false)
-        .show(ui, |ui| {
-            quality_row(ui, p, vi);
-            keep_row(ui, p, vi);
-            if crate::ui::toolbar::panels::toggle_row(
-                ui,
-                pp,
-                None,
-                tr("Nhiều nguồn", "Multiple sources"),
-                p.video.multi_source,
-            ) {
-                p.video.multi_source = !p.video.multi_source;
+    anchor(ui, "video.export", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!(
+                "{} · {count} {}",
+                tr("Mỗi lần quay", "Per recording"),
+                tr("tệp", "file(s)")
+            ));
+            if ui
+                .button(tr("Cấu hình xuất…", "Configure export…"))
+                .clicked()
+            {
+                cmd = Some(Command::OpenExport);
             }
         });
+    });
+    let resp = collapsing(
+        "settings-video-advanced",
+        tr("Nâng cao", "Advanced"),
+        advanced_open,
+    )
+    .show(ui, |ui| {
+        quality_row(ui, p, vi);
+        anchor(ui, "video.keep", |ui| keep_row(ui, p, vi));
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            tr("Nhiều nguồn", "Multiple sources"),
+            p.video.multi_source,
+        ) {
+            p.video.multi_source = !p.video.multi_source;
+        }
+    });
+    scroll_target(ui, "video.advanced", resp.header_response.rect);
     cmd
 }
 
@@ -93,7 +104,7 @@ fn keep_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     ui.horizontal(|ui| {
         ui.label(tr("Giữ nguồn sau khi xuất", "Keep source after export"));
-        ComboBox::from_id_salt("keep-source")
+        combo("keep-source")
             .selected_text(match p.keep_source {
                 crate::settings::preferences::KeepSource::Off => tr("Tắt", "Off"),
                 crate::settings::preferences::KeepSource::Day1 => tr("1 ngày", "1 day"),

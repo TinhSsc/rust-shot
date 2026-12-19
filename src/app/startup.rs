@@ -69,7 +69,7 @@ impl App {
             anchor: None,
             quitting: false,
             pos,
-            offset: (0, 0),
+            offset: (0., 0.),
             previous: None,
             last_prefs: prefs.clone(),
             last_status: None,

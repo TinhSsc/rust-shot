@@ -149,6 +149,20 @@ impl Default for ExportUi {
         }
     }
 }
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsSection {
+    #[default]
+    None,
+    Effects,
+    PhotoAdvanced,
+    VideoAdvanced,
+    StorageAdvanced,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SettingsJump {
+    pub section: SettingsSection,
+    pub anchor: &'static str,
+}
 #[derive(Clone)]
 pub struct NoticeRow {
     pub label: String,
