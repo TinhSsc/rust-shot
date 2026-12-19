@@ -279,10 +279,14 @@ impl Nav<'_> {
             if self.reveal(cx + 43.) {
                 let action = self.slot(cx, 86.).expand2(vec2(0., 2.));
                 let busy = photo_loading || a.starting() || a.countdown.is_some();
-                let ready_visual = ready || (photo_busy && !photo_loading && a.countdown.is_none());
-                let bg = if busy {
+                // During the short grace window after a capture (`processing`
+                // is set but the spinner is deliberately delayed), keep the
+                // button in the busy tone. Lighting it red here makes the nav
+                // flash back to the ready-to-capture state right after a shot.
+                let settling = photo_busy && !photo_loading && a.countdown.is_none();
+                let bg = if busy || settling {
                     p.tab_active
-                } else if ready_visual {
+                } else if ready {
                     self.red()
                 } else {
                     p.well
@@ -303,7 +307,11 @@ impl Nav<'_> {
                 } else if busy {
                     self.spinner(cx);
                 } else {
-                    let c = if !ready_visual { p.muted } else { p.on_danger };
+                    let c = if !ready || settling {
+                        p.muted
+                    } else {
+                        p.on_danger
+                    };
                     let clicked = self.button("start", action, &record_tip(a, t));
                     if ready && clicked {
                         cmd = Some(Command::Start);

@@ -10,6 +10,8 @@ pub(super) struct ActiveLayout {
     pub pill: Option<Region>,
     pub hint: Option<Region>,
     pub bounds: Region,
+    pub nav: Region,
+    pub panel: Option<Region>,
 }
 pub(super) fn empty() -> Region {
     Region {
@@ -156,6 +158,7 @@ pub(super) fn active_pixels(
             }
             mask::outline_clipped(pixels, stride, sel, MASK_EDGE, Some(phase), scale, dirty);
         }
+        cut_exclusions(pixels, stride, scale, layout, dirty);
     } else {
         let full = Region {
             x: 0,
@@ -174,6 +177,23 @@ pub(super) fn active_pixels(
                 mask::outline_clipped(pixels, stride, sel, MASK_HANDLE, None, scale, dirty);
             }
         }
+        cut_exclusions(pixels, stride, scale, layout, dirty);
+    }
+}
+
+fn cut_exclusions(
+    pixels: &mut [u32],
+    stride: usize,
+    scale: f32,
+    layout: &ActiveLayout,
+    dirty: Region,
+) {
+    if !is_empty(layout.nav) {
+        mask::cut_rounded(pixels, stride, layout.nav, layout.nav.h as f32 * 0.5, dirty);
+    }
+    if let Some(panel) = layout.panel {
+        let radius = crate::core::theme::PANEL_RADIUS * scale;
+        mask::cut_rounded(pixels, stride, panel, radius, dirty);
     }
 }
 

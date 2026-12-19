@@ -193,6 +193,17 @@ pub(super) fn active_unchanged(
             && (!hint_on || p.hint_text == hint_text)
     })
 }
+
+/// The dim layer cuts a hole around the nav and panel. Those regions change
+/// independently of the selection (drag, fold, panel open, width animation),
+/// so a publish that only compares selection would leave a stale square hole.
+pub(super) fn active_geometry_changed(
+    published: Option<&PublishedActive>,
+    nav: Region,
+    panel: Option<Region>,
+) -> bool {
+    published.is_some_and(|p| p.layout.nav != nav || p.layout.panel != panel)
+}
 pub(super) fn passive_needs_publish(
     published: Option<&PublishedPassive>,
     valid: bool,
@@ -273,7 +284,13 @@ impl Overlay {
             hint_extent = Some(self.hint_extent(&text));
             self.wanted_hint_text = text;
         }
-        render::active_layout(self.screen, selection, self.scale, pill_extent, hint_extent)
+        let mut layout =
+            render::active_layout(self.screen, selection, self.scale, pill_extent, hint_extent);
+        if let Some((nav, panel, _, _)) = self.layout {
+            layout.nav = render::local(self.screen, nav);
+            layout.panel = panel.map(|p| render::local(self.screen, p));
+        }
+        layout
     }
     fn record_active(
         &mut self,
@@ -307,19 +324,15 @@ impl Overlay {
         opacity: u8,
         full: Region,
     ) -> (Region, bool) {
+        let published = self.published_active.as_ref();
         let dirty_full = !self.active_valid
-            || self
-                .published_active
-                .as_ref()
-                .is_none_or(|p| p.dragging != dragging || p.opacity != opacity);
+            || published.is_none_or(|p| p.dragging != dragging || p.opacity != opacity)
+            || active_geometry_changed(published, layout.nav, layout.panel);
         if dirty_full {
             (full, true)
         } else {
             (
-                render::union(
-                    self.published_active.as_ref().unwrap().layout.bounds,
-                    layout.bounds,
-                ),
+                render::union(published.unwrap().layout.bounds, layout.bounds),
                 false,
             )
         }
@@ -333,6 +346,12 @@ impl Overlay {
         let phase = if dragging { self.fx.phase } else { 0 };
         let opacity = self.fx.opacity;
         let hint_on = self.wanted_hint_on && selection.is_some();
+        let (nav, panel) = self.layout.map_or((render::empty(), None), |(n, p, _, _)| {
+            (
+                render::local(self.screen, n),
+                p.map(|r| render::local(self.screen, r)),
+            )
+        });
         if active_unchanged(
             self.published_active.as_ref(),
             selection,
@@ -341,7 +360,8 @@ impl Overlay {
             opacity,
             hint_on,
             &self.wanted_hint_text,
-        ) {
+        ) && !active_geometry_changed(self.published_active.as_ref(), nav, panel)
+        {
             return;
         }
         let full = render::full_local(self.screen);
