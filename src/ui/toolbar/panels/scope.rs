@@ -87,11 +87,7 @@ pub(crate) fn scope_desc_row(
 }
 
 pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
-    let (p, t, vi) = (
-        theme::panels(ui),
-        a.prefs.lang.text(),
-        a.prefs.lang == Language::Vi,
-    );
+    let (p, t) = (theme::panels(ui), a.prefs.lang.text());
     let mut cmd = None;
     ui.spacing_mut().item_spacing.y = 3.;
     if a.scope_sub.is_some() {

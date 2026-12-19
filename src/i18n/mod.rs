@@ -1,6 +1,7 @@
 mod en;
 pub mod labels;
 pub mod messages;
+pub mod search_keys;
 mod vi;
 macro_rules! text {
     ($($field:ident),* $(,)?) => {
