@@ -100,7 +100,13 @@ pub(crate) fn collapsing(
             );
         })
 }
-fn header_button(ui: &mut Ui, p: &theme::Palette, center: Pos2, icon: Icon, tip: &str) -> bool {
+pub(crate) fn header_button(
+    ui: &mut Ui,
+    p: &theme::Palette,
+    center: Pos2,
+    icon: Icon,
+    tip: &str,
+) -> bool {
     let b = interactive_row(
         ui,
         p,

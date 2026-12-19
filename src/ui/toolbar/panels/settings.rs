@@ -2,28 +2,18 @@ use super::*;
 
 pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
-    let lang = a.prefs.lang;
     let mut cmd = None;
     a.sc.bounds = ui.max_rect();
     let compact = ui.available_width() < 510.;
     let large = a.export_large();
     let show_sidebar = !compact && !large;
-    let collapsed = a.prefs.sidebar_collapsed;
-    let toggle = show_sidebar.then(|| {
-        if collapsed {
-            (Icon::ChevronRight, lang.text().expand_sidebar)
-        } else {
-            (Icon::ChevronLeft, lang.text().collapse_sidebar)
-        }
-    });
-    let (close, toggle_clicked) =
-        close_row_action(ui, lang.text().settings, lang.text().close_2, toggle);
+    let (close, toggle_clicked, searching) = settings_header(ui, a, &p, show_sidebar);
     if close {
         a.panel = Panel::None;
         a.section = false;
     }
     if toggle_clicked {
-        a.prefs.sidebar_collapsed = !collapsed;
+        a.prefs.sidebar_collapsed = !a.prefs.sidebar_collapsed;
     }
     ui.separator();
     let items = options::group_items(a);
@@ -57,10 +47,60 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
             ui.separator();
         }
         ui.vertical(|ui| {
-            cmd = settings_content(ui, a, &p, group, export_mode).or(cmd.take());
+            cmd = settings_content(ui, a, &p, group, export_mode, searching).or(cmd.take());
         });
     });
     cmd
+}
+
+fn settings_header(
+    ui: &mut Ui,
+    a: &mut State,
+    p: &theme::Palette,
+    show_sidebar: bool,
+) -> (bool, bool, bool) {
+    let t = a.prefs.lang.text();
+    let collapsed = a.prefs.sidebar_collapsed;
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.), Sense::hover());
+    ui.painter().text(
+        r.left_center() + vec2(6., 0.),
+        Align2::LEFT_CENTER,
+        t.settings,
+        theme::strong(16.),
+        p.text,
+    );
+    let close_x = r.right() - 15.;
+    let buttons_left = if show_sidebar {
+        close_x - 32. - 14.
+    } else {
+        close_x - 14.
+    };
+    let search_right = buttons_left - 8.;
+    let search_left_min = r.left() + 78.;
+    let available = (search_right - search_left_min).max(0.);
+    let searching = if available >= 80. {
+        let rect = Rect::from_min_size(
+            pos2(search_right - available, r.center().y - 16.),
+            vec2(available, 32.),
+        );
+        ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            settings_search_bar(ui, a, p)
+        })
+        .inner
+    } else {
+        false
+    };
+    let close = header_button(ui, p, pos2(close_x, r.center().y), Icon::Close, t.close_2);
+    let mut toggle_clicked = false;
+    if show_sidebar {
+        let (icon, tip) = if collapsed {
+            (Icon::ChevronRight, t.expand_sidebar)
+        } else {
+            (Icon::ChevronLeft, t.collapse_sidebar)
+        };
+        toggle_clicked = header_button(ui, p, pos2(close_x - 32., r.center().y), icon, tip);
+    }
+    (close, toggle_clicked, searching)
 }
 
 fn settings_content(
@@ -69,19 +109,14 @@ fn settings_content(
     p: &theme::Palette,
     group: usize,
     export_mode: bool,
+    searching: bool,
 ) -> Option<Command> {
     let mut cmd = None;
-    let searching = settings_search_bar(ui, a, p);
-    ui.add_space(4.);
     if searching {
         settings_search_results(ui, a, p);
     } else if export_mode {
         cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
     } else {
-        let (title, desc) = options::group_header(a, group);
-        ui.label(RichText::new(title).font(theme::strong(18.)));
-        ui.label(RichText::new(desc).color(p.muted).size(13.));
-        ui.add_space(6.);
         ScrollArea::vertical()
             .id_salt(("settings", group))
             .show(ui, |ui| {

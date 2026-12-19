@@ -217,36 +217,6 @@ fn group_label(page: usize, vi: bool) -> &'static str {
     }
 }
 
-pub(super) fn group_header(a: &State, group: usize) -> (&'static str, &'static str) {
-    let vi = a.prefs.lang == Language::Vi;
-    match group {
-        0 => (
-            crate::i18n::text(vi).general_settings,
-            crate::i18n::text(vi).startup_closing_appearance_and_notifications,
-        ),
-        1 => (
-            crate::i18n::text(vi).photo_2,
-            crate::i18n::text(vi).image_format_auto_save_copy_and_capture_delay,
-        ),
-        2 => (
-            crate::i18n::text(vi).record_video,
-            crate::i18n::text(vi).quality_frame_rate_audio_and_export,
-        ),
-        3 => (
-            crate::i18n::text(vi).storage,
-            crate::i18n::text(vi).folders_file_name_template_and_temporary_data,
-        ),
-        4 => (
-            crate::i18n::text(vi).shortcuts,
-            crate::i18n::text(vi).enable_and_rebind_global_shortcuts,
-        ),
-        _ => (
-            crate::i18n::text(vi).about,
-            crate::i18n::text(vi).about_this_app,
-        ),
-    }
-}
-
 pub(crate) fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {

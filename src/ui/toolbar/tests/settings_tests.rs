@@ -126,16 +126,10 @@ fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
 
 #[test]
 fn shortcuts_capture_group_is_shortcuts_page_not_about() {
-    let ctx = Context::default();
-    setup(&ctx);
-    let mut s = State::default();
-    s.prefs.reduce_motion = true;
-    s.panel(Panel::Settings);
-    s.group = SHORTCUTS_GROUP;
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(texts(&out)
+    let hits = options::search_hits("phim tat", true);
+    assert!(hits
         .iter()
-        .any(|t| t == options::group_header(&s, SHORTCUTS_GROUP).0));
+        .any(|hit| hit.page == SHORTCUTS_GROUP && hit.title == "Phím tắt"));
     assert_eq!(options::PAGE_COUNT, 6);
     assert_ne!(SHORTCUTS_GROUP, options::PAGE_COUNT - 1);
 }
@@ -370,13 +364,26 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
         };
         a.prefs.lang = Language::Vi;
         a.prefs.reduce_motion = true;
+        let descriptions = [
+            "Khởi động, đóng cửa sổ, giao diện và thông báo.",
+            "Định dạng, tự lưu, sao chép và hẹn giờ chụp.",
+            "Chất lượng, tốc độ khung hình, âm thanh và xuất video.",
+            "Thư mục, mẫu tên tệp và dữ liệu tạm.",
+            "Bật/tắt và đổi phím tắt toàn cục.",
+            "Thông tin về ứng dụng.",
+        ];
         for group in 0..options::PAGE_COUNT {
             a.group = group;
             let (out, _) = frame(&ctx, &mut a, vec![]);
-            let title = options::group_header(&a, group).0;
-            assert!(texts(&out).iter().any(|t| t == title), "{title}");
+            let all = texts(&out);
+            assert!(
+                !all.iter().any(|t| t == descriptions[group]),
+                "page header description should be removed: {}",
+                descriptions[group]
+            );
             if group == 0 {
-                let mut all = texts(&out);
+                assert!(!all.iter().any(|t| t == "Cài đặt chung"));
+                let mut all = all;
                 all.extend(texts_after_scroll(&ctx, &mut a));
                 for label in ["Chủ đề", "Loại chữ", "Ghim mở rộng", "Báo hoàn tất"]
                 {
