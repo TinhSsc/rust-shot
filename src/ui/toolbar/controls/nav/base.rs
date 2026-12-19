@@ -140,9 +140,9 @@ impl Nav<'_> {
     pub(crate) fn fold(&mut self, a: &mut State) {
         let x = self.r.width() - 23.;
         let tip = if a.folded {
-            a.prefs.tr("Mở rộng", "Expand")
+            a.prefs.lang.text().expand
         } else {
-            a.prefs.tr("Thu gọn", "Collapse")
+            a.prefs.lang.text().collapse
         };
         if a.countdown.is_some() || a.starting() {
             Icon::ChevronLeft.paint(self.ui, self.at(x), self.p.text, 20.);
@@ -186,7 +186,7 @@ impl Nav<'_> {
 pub(crate) fn record_tip(a: &State, t: &crate::i18n::Text) -> String {
     let count = a.prefs.export.applied_outputs();
     if count > 1 {
-        format!("{} · {count} {}", t.record, a.prefs.tr("đầu ra", "outputs"))
+        format!("{} · {count} {}", t.record, a.prefs.lang.text().outputs)
     } else {
         t.record.to_owned()
     }

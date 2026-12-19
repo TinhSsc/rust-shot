@@ -156,12 +156,7 @@ impl App {
             Command::SaveAs(_) | Command::CopyImage(_) | Command::Copy(_)
         ) {
             if self.jobs.file_ops >= 4 {
-                return self.error(
-                    self.bar
-                        .prefs
-                        .tr("Dang x? ly t?p", "Busy processing files")
-                        .into(),
-                );
+                return self.error(self.bar.prefs.lang.text().busy_processing_files.into());
             }
             self.jobs.file_ops += 1;
         }
@@ -236,25 +231,19 @@ impl App {
         if !path.exists() {
             if reveal {
                 if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
-                    let msg = self.bar.prefs.tr(
-                        "Tệp đã bị di chuyển hoặc xóa. Đang mở thư mục chứa.",
-                        "File was moved or deleted. Opening its folder.",
-                    );
+                    let msg = self.bar.prefs.lang.text().file_moved_opening_folder;
                     self.notice(msg.into(), path.display().to_string(), false, None, None);
                     if let Err(e) = Process::new("explorer.exe").arg(dir).spawn() {
                         crate::logging::event("EXPLORER", &e.to_string());
                     }
                 } else {
-                    let msg = self
-                        .bar
-                        .prefs
-                        .tr("Không còn đường dẫn hợp lệ", "No valid path remains");
+                    let msg = self.bar.prefs.lang.text().no_valid_path;
                     self.notice(msg.into(), String::new(), false, None, None);
                 }
             } else {
                 self.error(format!(
                     "{} · {}",
-                    self.bar.prefs.tr("Không tìm thấy", "Missing"),
+                    self.bar.prefs.lang.text().missing,
                     path.display()
                 ));
             }

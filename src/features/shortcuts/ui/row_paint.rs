@@ -112,7 +112,7 @@ pub(crate) fn row_caps(
             ui,
             p,
             cap_area,
-            a.prefs.tr("Gán phím", "Assign"),
+            a.prefs.lang.text().assign_key,
             cap_hovered,
             if item.enabled { 1. } else { 0.55 },
         );
@@ -148,7 +148,7 @@ pub(crate) fn paint_capture_box(
         ui.painter().text(
             cap_area.center(),
             Align2::CENTER_CENTER,
-            a.prefs.tr("Nhấn tổ hợp phím…", "Press a combination…"),
+            a.prefs.lang.text().press_combination,
             FontId::proportional(12.),
             p.blue,
         );

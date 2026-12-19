@@ -107,7 +107,7 @@ pub(crate) fn switch(ui: &Ui, p: &theme::Palette, r: Rect, on: bool, t: f32) {
 pub(crate) fn row_status(a: &Ctx, p: &theme::Palette, id: Id) -> Option<(String, Color32)> {
     let item = a.prefs.shortcuts.get(id);
     if !item.enabled {
-        return Some((a.prefs.tr("Đang tắt", "Off").to_owned(), p.muted));
+        return Some((a.prefs.lang.text().off.to_owned(), p.muted));
     }
     if let Some(error) = registration_error(a, id) {
         return Some((error, p.danger));
@@ -122,11 +122,7 @@ pub(crate) fn row_status(a: &Ctx, p: &theme::Palette, id: Id) -> Option<(String,
         .flatten()
     {
         return Some((
-            format!(
-                "{} {}",
-                a.prefs.tr("Trùng với", "Same as"),
-                action_name(a, other)
-            ),
+            format!("{} {}", a.prefs.lang.text().same_as, action_name(a, other)),
             p.warning,
         ));
     }

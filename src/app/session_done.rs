@@ -9,11 +9,7 @@ impl App {
             Ok(o) => o,
             Err(e) => {
                 self.error(e);
-                let title = self
-                    .bar
-                    .prefs
-                    .tr("Chưa chụp được ảnh", "Unable to capture")
-                    .into();
+                let title = self.bar.prefs.lang.text().unable_to_capture.into();
                 if let Some(n) = self.bar.visible_notice_mut() {
                     n.title = title;
                     n.kind = crate::ui::toolbar::NoticeKind::Pending;
@@ -125,11 +121,11 @@ impl App {
                 .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
                 .collect();
             let title = if out.saved() == out.outputs.len() {
-                self.bar.prefs.tr("Đã lưu video", "Videos saved").to_owned()
+                self.bar.prefs.lang.text().videos_saved.to_owned()
             } else {
                 format!(
                     "{} {}/{}",
-                    self.bar.prefs.tr("Đã lưu", "Saved"),
+                    self.bar.prefs.lang.text().saved_short,
                     out.saved(),
                     out.outputs.len()
                 )
@@ -182,11 +178,7 @@ impl App {
         outputs: &[recording::OutputResult],
         retry: Option<&str>,
     ) -> Vec<toolbar::NoticeRow> {
-        let unknown = self
-            .bar
-            .prefs
-            .tr("lỗi không rõ", "unknown error")
-            .to_owned();
+        let unknown = self.bar.prefs.lang.text().unknown_error.to_owned();
         outputs
             .iter()
             .enumerate()
@@ -250,7 +242,7 @@ impl App {
                 self.feedback.saved = Some((v.area, Instant::now()));
                 self.remember(&v.path);
                 self.notice(
-                    self.bar.prefs.tr("Đã lưu video", "Video saved").into(),
+                    self.bar.prefs.lang.text().video_saved.into(),
                     format!(
                         "MP4  •  {:02}:{:02}  •  {} × {}",
                         elapsed.as_secs() / 60,
@@ -269,11 +261,7 @@ impl App {
                 if !elapsed.is_zero() {
                     self.bar.source = Some(v.area);
                     self.bar.failed_video = Some(v.path);
-                    let fail_title: String = self
-                        .bar
-                        .prefs
-                        .tr("Lỗi lưu video", "Video save failed")
-                        .into();
+                    let fail_title: String = self.bar.prefs.lang.text().video_save_failed.into();
                     if let Some(n) = self.bar.visible_notice_mut() {
                         n.title = fail_title;
                         n.kind = crate::ui::toolbar::NoticeKind::Error;
@@ -302,19 +290,13 @@ impl App {
     ) -> &'static str {
         let t = self.bar.prefs.lang.text();
         let title = if manual {
-            self.bar
-                .prefs
-                .tr("Đã chụp · Chưa lưu", "Captured · Not saved")
+            self.bar.prefs.lang.text().captured_not_saved
         } else if saved_ok && copied_ok {
-            self.bar.prefs.tr("Đã lưu và sao chép", "Saved and copied")
+            self.bar.prefs.lang.text().saved_and_copied
         } else if saved_ok && copy_failed {
-            self.bar
-                .prefs
-                .tr("Ảnh đã lưu, chưa sao chép được", "Saved, copy failed")
+            self.bar.prefs.lang.text().saved_copy_failed
         } else if copied_ok && save_failed {
-            self.bar
-                .prefs
-                .tr("Đã sao chép, chưa lưu được ảnh", "Copied, save failed")
+            self.bar.prefs.lang.text().copied_save_failed
         } else if error {
             t.notice_photo_fail
         } else if copied_ok {
