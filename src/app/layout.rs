@@ -17,14 +17,8 @@ impl App {
             self.pos = Some((current.left + self.offset.0, current.top + self.offset.1));
             self.bar.prefs.position = self.pos.filter(|_| self.bar.prefs.remember_position);
         }
-        let monitors = crate::platform::overlay::monitors();
         let (x, y) = self.pos.unwrap_or_default();
-        let b = monitors
-            .iter()
-            .copied()
-            .find(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
-            .or_else(|| monitors.first().copied())
-            .unwrap_or(self.overlay.screen);
+        let b = crate::platform::overlay::monitor_at_or_first(x, y).unwrap_or(self.overlay.screen);
         self.bar.narrow = b.w as f32 / s < toolbar::MAX_WIDTH;
         let (width, h) = self.bar.dimensions(ctx, b.w as f32 / s);
         let px = |v: f32| (v * s).round() as i32;
@@ -56,28 +50,8 @@ impl App {
             }
         });
         if self.hidden {
-            if let Some(mut r) = panel {
-                r.x = b.x + b.w - r.w - px(12.).min(b.w - r.w);
-                r.y = (b.y + b.h - r.h - px(62.)).max(b.y);
-                self.overlay.layout(
-                    Region {
-                        x: r.x,
-                        y: r.y,
-                        w: 0,
-                        h: 0,
-                    },
-                    Some(r),
-                    false,
-                    s,
-                );
-                self.previous = None;
-                return (
-                    egui::Rect::NOTHING,
-                    Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(r.w as f32 / s, r.h as f32 / s),
-                    )),
-                );
+            if let Some(out) = self.hidden_panel_layout(b, panel, s) {
+                return out;
             }
         }
         let left = panel.map_or(nav.x, |r| nav.x.min(r.x));
@@ -92,16 +66,19 @@ impl App {
             && self.jobs.pending.is_none()
             && (self.jobs.video.is_none() || self.bar.mode == Mode::Photo);
         self.overlay.layout(nav, panel, select, s);
+        self.feedback
+            .tick_snap(select && self.bar.prefs.effects.snap);
         self.paint_effects(ctx, select);
         if select {
             self.overlay.selection(self.bar.selection);
         }
-        #[cfg(debug_assertions)]
-        crate::ui::toolbar::trace::overlay(select, self.overlay.published_selection());
         self.overlay.hint(
             select && self.bar.mode == Mode::Photo && self.anchor.is_some(),
             self.bar.prefs.tr("Thả chuột để chụp", "Release to capture"),
         );
+        self.overlay.commit();
+        #[cfg(debug_assertions)]
+        crate::ui::toolbar::trace::overlay(select, self.overlay.published_selection());
         let local = |r: Region| {
             egui::Rect::from_min_size(
                 egui::pos2((r.x - left) as f32 / s, (r.y - top) as f32 / s),
@@ -109,5 +86,35 @@ impl App {
             )
         };
         (local(nav), panel.map(local))
+    }
+    fn hidden_panel_layout(
+        &mut self,
+        b: Region,
+        panel: Option<Region>,
+        s: f32,
+    ) -> Option<(egui::Rect, Option<egui::Rect>)> {
+        let px = |v: f32| (v * s).round() as i32;
+        let mut r = panel?;
+        r.x = b.x + b.w - r.w - px(12.).min(b.w - r.w);
+        r.y = (b.y + b.h - r.h - px(62.)).max(b.y);
+        self.overlay.layout(
+            Region {
+                x: r.x,
+                y: r.y,
+                w: 0,
+                h: 0,
+            },
+            Some(r),
+            false,
+            s,
+        );
+        self.previous = None;
+        Some((
+            egui::Rect::NOTHING,
+            Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(r.w as f32 / s, r.h as f32 / s),
+            )),
+        ))
     }
 }

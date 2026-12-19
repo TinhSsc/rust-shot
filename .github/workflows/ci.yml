@@ -47,6 +47,26 @@ jobs:
       - name: Unit tests
         run: cargo test --locked
 
+      - name: Synthetic performance harness
+        shell: pwsh
+        env:
+          RUST_SHOT_PERF: "1"
+        run: |
+          cargo test --release --locked app::perf_tests::perf_acceptance -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath perf-app.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked app::perf_animation_tests::perf_animation_acceptance -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath perf-animation.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --locked features::recording::perf_tests -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath perf-recording.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload synthetic performance logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-performance-logs
+          path: perf-*.log
+          if-no-files-found: ignore
+
       - name: Build release
         env:
           RUST_SHOT_BUILD_ID: ci-${{ github.run_number }}-${{ github.sha }}

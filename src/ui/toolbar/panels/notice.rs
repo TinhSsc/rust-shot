@@ -3,20 +3,20 @@ use super::*;
 pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let card = ui.max_rect();
     let tr = |vi: &'static str, en: &'static str| a.prefs.tr(vi, en);
-    let p = theme::palette(ui.visuals().dark_mode);
+    let p = theme::active(ui.ctx());
     let quit = a.confirm_open();
     let to_tray = a.panel == Panel::StopAndHide;
     if !quit && a.visible_notice_index().is_none() {
         return bell_card(ui, a, a.prefs.lang == Language::Vi);
     }
-    let t = if !quit && a.prefs.effects.toast && !a.prefs.reduce_motion {
+    let t = if !quit && a.prefs.effects.toast && !a.prefs.reduced_motion() {
         a.notice_at
             .map_or(1., |at| (at.elapsed().as_secs_f32() / 0.25).min(1.))
     } else {
         1.
     };
     if t < 1. {
-        ui.ctx().request_repaint();
+        crate::ui::repaint::now(ui.ctx());
     }
     let mut prompt = prompt_notice(a.prefs.lang == Language::Vi, to_tray);
     let n = if quit {

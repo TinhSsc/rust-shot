@@ -1,7 +1,4 @@
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
+use std::path::PathBuf;
 mod branch;
 #[cfg(test)]
 mod multi_tests;
@@ -59,9 +56,3 @@ impl SessionOutcome {
         self.saved() == self.outputs.len() && !self.outputs.is_empty()
     }
 }
-
-pub(super) struct Slot {
-    pub(super) seq: u64,
-    pub(super) frame: Option<Arc<Vec<u8>>>,
-}
-pub(super) type Shared = Arc<Mutex<Slot>>;

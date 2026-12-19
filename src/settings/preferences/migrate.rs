@@ -92,8 +92,18 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
     v.quality = v.quality.min(100);
     v.nav_opacity = v.nav_opacity.clamp(30, 100);
     v.nav_wait = v.nav_wait.clamp(0, 30);
+    normalize_theme_font(&mut v);
     v.schema_version = SCHEMA_VERSION;
     v
+}
+
+fn normalize_theme_font(v: &mut Preferences) {
+    if v.theme >= crate::core::theme::THEME_COUNT {
+        v.theme = 0;
+    }
+    if v.font >= crate::core::theme::FONT_COUNT {
+        v.font = 0;
+    }
 }
 
 pub(super) fn migrate_files_from(legacy: &std::path::Path, current: &std::path::Path) {

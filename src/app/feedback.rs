@@ -46,6 +46,9 @@ pub struct Feedback {
     pub snap: [Option<i32>; 2],
     pub edges: Vec<Region>,
     pub recording: Option<(u64, bool, bool)>,
+    pub(super) snap_generation: u64,
+    pub(super) snap_receiver: Option<std::sync::mpsc::Receiver<(u64, Vec<Region>)>>,
+    pub(super) snap_scanned: Option<Instant>,
     last: Option<(Instant, u8)>,
     sender: Option<SyncSender<(Instant, Cue, u8)>>,
 }
@@ -173,6 +176,20 @@ impl App {
         }
     }
 }
+fn saved_color(ms: u128, motion: bool) -> u32 {
+    use crate::core::theme::native;
+    if motion && ms > 350 {
+        let k = 500 - ms;
+        u32::from_ne_bytes(
+            native::SAVED
+                .to_ne_bytes()
+                .map(|c| (c as u128 * k / 150) as u8),
+        )
+    } else {
+        native::SAVED
+    }
+}
+
 #[test]
 fn sound_defaults_and_pcm() {
     let mut p = Effects::default();
@@ -185,6 +202,13 @@ fn sound_defaults_and_pcm() {
 }
 
 impl Feedback {
+    pub fn stop_motion(&mut self) {
+        self.selected = None;
+        self.leaving = None;
+        self.shot = None;
+        self.saved = None;
+        self.tick = None;
+    }
     pub fn snap_point(&mut self, (x, y): (i32, i32), scale: f32) -> (i32, i32) {
         let near = (scale * 6.).round() as i32;
         let far = (scale * 10.).round() as i32;
@@ -226,7 +250,8 @@ impl App {
             dragging: select && self.anchor.is_some(),
             ..Default::default()
         };
-        let mut animate = false;
+        let mut transient = false;
+        let mut steady: Option<f32> = None;
         let phase = (ctx.input(|i| i.time) * 28.) as usize;
         if select {
             self.feedback.leaving = None;
@@ -234,11 +259,11 @@ impl App {
             *last = self.bar.selection;
             if motion && e.mask && start.elapsed().as_millis() < 120 {
                 fx.opacity = (start.elapsed().as_millis() * 255 / 120) as u8;
-                animate = true;
+                transient = true;
             }
             if fx.dragging && motion && e.dashes {
                 fx.phase = phase;
-                animate = true;
+                steady = Some(30.0);
             }
         } else if let Some((_, r)) = self.feedback.selected.take() {
             if self.jobs.pending.is_none()
@@ -254,7 +279,7 @@ impl App {
                 let ms = at.elapsed().as_millis();
                 if ms < 180 {
                     fx.fade = Some((r, ((180 - ms) * 255 / 180) as u8));
-                    animate = true;
+                    transient = true;
                 }
             }
         }
@@ -262,9 +287,7 @@ impl App {
             if let Some((r, at)) = self.feedback.shot {
                 let ms = at.elapsed().as_millis();
                 if ms < 240 && (e.region_flash || p.flash) {
-                    let full = crate::platform::overlay::monitors()
-                        .iter()
-                        .any(|m| r.intersection(*m) == Some(*m));
+                    let full = crate::platform::overlay::is_full_monitor(r);
                     let alpha = if e.region_flash && !full {
                         (180u128.saturating_sub(ms) * 255 * e.brightness as u128 / 18000) as u8
                     } else {
@@ -276,7 +299,7 @@ impl App {
                         0
                     };
                     fx.flash = Some((r, alpha, edge));
-                    animate = true;
+                    transient = true;
                 }
             }
         }
@@ -297,7 +320,7 @@ impl App {
                         (native::PAUSE, Some(0))
                     } else {
                         let shift = if motion && e.march {
-                            animate = true;
+                            steady = Some(30.0);
                             phase
                         } else {
                             0
@@ -308,7 +331,7 @@ impl App {
                 }
             } else if let Some((_, r, _, _)) = self.jobs.pending.as_ref() {
                 let shift = if motion && e.count {
-                    animate = true;
+                    steady = Some(30.0);
                     phase
                 } else {
                     0
@@ -317,24 +340,17 @@ impl App {
             } else if let Some((r, at)) = self.feedback.saved {
                 let ms = at.elapsed().as_millis();
                 if ms < 500 && !select {
-                    let color = if motion && ms > 350 {
-                        let k = 500 - ms;
-                        u32::from_ne_bytes(
-                            native::SAVED
-                                .to_ne_bytes()
-                                .map(|c| (c as u128 * k / 150) as u8),
-                        )
-                    } else {
-                        native::SAVED
-                    };
+                    let color = saved_color(ms, motion);
                     fx.recording = Some((r, color, String::new(), None));
-                    animate = true;
+                    transient = true;
                 }
             }
         }
-        self.overlay.effects(fx, select);
-        if animate {
-            ctx.request_repaint_after(Duration::from_millis(33));
+        self.overlay.effects(fx);
+        if transient {
+            crate::ui::repaint::now(ctx);
+        } else if let Some(fps) = steady {
+            crate::ui::repaint::rate(ctx, fps);
         }
     }
 }
@@ -352,4 +368,31 @@ fn snap_has_release_margin() {
     assert_eq!(f.snap_point((-95, 20), 1.), (-100, 20));
     assert_eq!(f.snap_point((-91, 20), 1.), (-100, 20));
     assert_eq!(f.snap_point((-89, 20), 1.), (-89, 20));
+}
+
+#[test]
+fn stop_motion_clears_transient_animation_state() {
+    let now = Instant::now();
+    let region = Region {
+        x: 1,
+        y: 2,
+        w: 30,
+        h: 40,
+    };
+    let mut f = Feedback {
+        selected: Some((now, None)),
+        leaving: Some((now, Some(region))),
+        shot: Some((region, now)),
+        saved: Some((region, now)),
+        tick: Some(2),
+        edges: vec![region],
+        ..Default::default()
+    };
+    f.stop_motion();
+    assert!(f.selected.is_none());
+    assert!(f.leaving.is_none());
+    assert!(f.shot.is_none());
+    assert!(f.saved.is_none());
+    assert!(f.tick.is_none());
+    assert_eq!(f.edges, vec![region]);
 }

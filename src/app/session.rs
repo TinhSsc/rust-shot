@@ -220,18 +220,19 @@ impl App {
                         let deferred = pl.mode == crate::features::export::RunMode::Deferred;
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
+                        let grabber = recording::Grabber::new();
                         let out = if deferred {
                             recording::deferred::record_with_keep(
                                 pl,
                                 control,
                                 statuses,
                                 *t,
-                                |bmp| recording::grab(bmp, r, show_cursor),
+                                |bmp| grabber.grab(bmp, r, show_cursor),
                                 p.keep_source,
                             )
                         } else {
                             recording::multi::run(pl, control, statuses, *t, |bmp| {
-                                recording::grab(bmp, r, show_cursor)
+                                grabber.grab(bmp, r, show_cursor)
                             })
                         };
                         bus.send(Action::Session(id, out));

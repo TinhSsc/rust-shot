@@ -14,10 +14,11 @@ use std::time::Duration;
 use ui::toolbar;
 fn main() -> eframe::Result {
     logging::init();
-    let prefs = settings::preferences::Preferences::load();
-    let autostart = launched_by_autostart(std::env::args());
-    if std::env::args().any(|a| a == "--help" || a == "-h") {
+    let args: Vec<String> = std::env::args().collect();
+    let autostart = launched_by_autostart(args.iter().cloned());
+    if args.iter().any(|a| a == "--help" || a == "-h") {
         logging::event("EXIT", "help");
+        let prefs = settings::preferences::Preferences::load();
         println!("rust-shot · {}", prefs.lang.text().help);
         return Ok(());
     }
@@ -60,6 +61,7 @@ fn main() -> eframe::Result {
     }
     logging::event("SINGLE_INSTANCE", "first");
     instance::write(&mine);
+    let prefs = settings::preferences::Preferences::load();
 
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([toolbar::INITIAL_WIDTH, toolbar::HEIGHT])
@@ -68,7 +70,8 @@ fn main() -> eframe::Result {
         .with_decorations(false)
         .with_always_on_top()
         .with_transparent(true)
-        .with_taskbar(false);
+        .with_taskbar(false)
+        .with_visible(!autostart);
     let result = eframe::run_native(
         "rust-shot",
         eframe::NativeOptions {

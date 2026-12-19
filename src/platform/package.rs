@@ -29,6 +29,14 @@ pub fn current() -> Option<PackageIdentity> {
         None
     }
     #[cfg(not(test))]
+    {
+        static CACHE: std::sync::OnceLock<Option<PackageIdentity>> = std::sync::OnceLock::new();
+        CACHE.get_or_init(read_current).clone()
+    }
+}
+
+#[cfg(not(test))]
+fn read_current() -> Option<PackageIdentity> {
     unsafe {
         let mut len = 0u32;
         let rc = GetCurrentPackageFullName(&mut len, std::ptr::null_mut());

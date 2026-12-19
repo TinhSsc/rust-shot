@@ -27,13 +27,13 @@ impl Nav<'_> {
             }
             item.1
         });
-        let t = if !a.prefs.reduce_motion && a.prefs.effects.count {
+        let t = if !a.prefs.reduced_motion() && a.prefs.effects.count {
             ((now - beat) / 0.22).clamp(0., 1.) as f32
         } else {
             1.
         };
         if t < 1. {
-            self.ui.ctx().request_repaint();
+            crate::ui::repaint::now(self.ui.ctx());
         }
         t
     }

@@ -75,11 +75,20 @@ if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
 Set-Content -LiteralPath $stateFile -Value $version -NoNewline -Encoding ascii
 
 $installer = @'
+param([switch]$MachineTrust)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cer = Join-Path $root 'RustShot-Dev-Cert.cer'
 $msix = Get-ChildItem -LiteralPath $root -Filter 'rust-shot-*-beta-x64.msix' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $msix) { throw 'No MSIX package found in release folder' }
+if ($MachineTrust) {
+    foreach ($store in 'Root','TrustedPeople') {
+        Import-Certificate -FilePath $cer -CertStoreLocation ("Cert:\LocalMachine\" + $store) | Out-Null
+    }
+    Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown
+    Write-Host ("Installed " + $msix.Name)
+    exit 0
+}
 Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\CurrentUser\TrustedPeople' | Out-Null
 try {
     Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
@@ -88,7 +97,15 @@ try {
     Write-Host 'Could not add the certificate to CurrentUser Root automatically.'
     Write-Host 'Open RustShot-Dev-Cert.cer -> Install Certificate -> Current User -> Trusted Root Certification Authorities, then run this script again.'
 }
-Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown
+try {
+    Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown
+} catch {
+    if ($_.Exception.Message -notmatch '0x800B0109') { throw }
+    Write-Host 'Windows requires this certificate to be trusted for the local machine. Approve the admin prompt to continue.'
+    $p = Start-Process powershell -Verb RunAs -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$PSCommandPath,'-MachineTrust') -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw 'Installation failed. Run this script as administrator and try again.' }
+    exit 0
+}
 Write-Host ("Installed " + $msix.Name)
 '@
 Set-Content -LiteralPath (Join-Path $release 'install-latest.ps1') -Value $installer -Encoding UTF8

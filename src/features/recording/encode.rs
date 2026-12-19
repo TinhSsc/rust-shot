@@ -1,13 +1,20 @@
-use super::{recover::valid_mp4, Control};
+use super::{encoder::VideoEncoder, feed::Feed, pump, recover::valid_mp4, Control};
 use crate::{i18n::Text, platform::bitmap::Bitmap, settings::Settings, Region};
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader},
     os::windows::process::CommandExt,
     path::Path,
     process::{Child, Command, Stdio},
+    sync::Arc,
     thread,
-    time::{Duration, Instant},
 };
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct EncodeStats {
+    pub frames: u64,
+    pub dropped: u64,
+    pub skipped: u64,
+}
 
 pub(super) fn encode(
     r: Region,
@@ -15,12 +22,28 @@ pub(super) fn encode(
     control: Control,
     settings: &Settings,
     t: &Text,
-    mut grab: impl FnMut(&mut Bitmap) -> bool,
+    grab: impl FnMut(&mut Bitmap) -> bool,
 ) -> Result<String, String> {
-    ensure_space(path)?;
-    let mut frame = Bitmap::new(r.w, r.h).map_err(|e| e.to_string())?;
-    let fps = settings.fps;
-    let mut child = spawn_encoder(r, path, settings, t, fps)?;
+    encode_stats(r, path, control, settings, t, grab).0
+}
+
+pub(super) fn encode_stats(
+    r: Region,
+    path: &Path,
+    control: Control,
+    settings: &Settings,
+    t: &Text,
+    mut grab: impl FnMut(&mut Bitmap) -> bool,
+) -> (Result<String, String>, EncodeStats) {
+    if let Err(e) = ensure_space(path) {
+        return (Err(e), EncodeStats::default());
+    }
+    let fps = settings.fps.max(1);
+    let encoder = super::encoder::select(r.w as u32, r.h as u32, fps);
+    let mut child = match spawn_encoder(r, path, settings, t, fps, encoder) {
+        Ok(child) => child,
+        Err(e) => return (Err(e), EncodeStats::default()),
+    };
     let stderr = child.stderr.take().unwrap();
     let errors = thread::spawn(move || {
         BufReader::new(stderr)
@@ -29,13 +52,63 @@ pub(super) fn encode(
             .last()
             .unwrap_or_default()
     });
-    let mut pipe = child.stdin.take().unwrap();
-    let monitor = spawn_monitor(child, control.clone());
-    let (written, failed) = pump_frames(&control, fps, &mut pipe, &mut frame, &mut grab);
-    control.stop();
-    drop(pipe);
-    let status = monitor.join().map_err(|_| t.interrupted)?;
+    let pipe = child.stdin.take().unwrap();
+    let feed = Arc::new(Feed::new());
+    let writer_feed = feed.clone();
+    let writer_control = control.clone();
+    let writer = thread::spawn(move || pump::writer(writer_feed, writer_control, pipe, child, fps));
+    let mut frame = match Bitmap::new(r.w, r.h) {
+        Ok(frame) => frame,
+        Err(e) => {
+            control.stop();
+            feed.close();
+            let _ = writer.join();
+            let _ = std::fs::remove_file(path);
+            return (Err(e.to_string()), EncodeStats::default());
+        }
+    };
+    let mut skipped = 0u64;
+    let grab_failed = pump::produce(&control, fps, &feed, &mut frame, &mut grab, &mut skipped);
+    if grab_failed {
+        control.stop();
+    }
+    feed.close();
+    let (written, failed, status) = match writer.join() {
+        Ok(result) => result,
+        Err(_) => {
+            let _ = std::fs::remove_file(path);
+            return (Err(t.interrupted.into()), EncodeStats::default());
+        }
+    };
     let error = errors.join().unwrap_or_default();
+    let stats = EncodeStats {
+        frames: written,
+        dropped: feed.dropped(),
+        skipped,
+    };
+    crate::logging::event(
+        "RECORD",
+        &format!(
+            "encoder={} frames={} dropped={} skipped={}",
+            encoder.name(),
+            stats.frames,
+            stats.dropped,
+            stats.skipped
+        ),
+    );
+    let failed = failed || grab_failed;
+    let result = finish(path, written, failed, status, error, t);
+    (result, stats)
+}
+
+fn finish(
+    path: &Path,
+    written: u64,
+    failed: bool,
+    status: Result<bool, String>,
+    error: String,
+    t: &Text,
+) -> Result<String, String> {
     if written == 0 && !failed {
         let _ = std::fs::remove_file(path);
         return Ok(CANCELLED.into());
@@ -95,39 +168,47 @@ fn spawn_encoder(
     settings: &Settings,
     t: &Text,
     fps: u32,
+    encoder: VideoEncoder,
 ) -> Result<Child, String> {
+    let mut args = vec![
+        "-hide_banner".to_owned(),
+        "-loglevel".to_owned(),
+        "error".to_owned(),
+        "-nostdin".to_owned(),
+        "-n".to_owned(),
+        "-f".to_owned(),
+        "rawvideo".to_owned(),
+        "-pixel_format".to_owned(),
+        "bgra".to_owned(),
+        "-video_size".to_owned(),
+        format!("{}x{}", r.w, r.h),
+        "-framerate".to_owned(),
+        fps.to_string(),
+        "-i".to_owned(),
+        "pipe:0".to_owned(),
+        "-an".to_owned(),
+        "-c:v".to_owned(),
+        encoder.name().to_owned(),
+    ];
+    if let Some((key, value)) = encoder.preset() {
+        args.extend(["-".to_owned() + key, value.to_owned()]);
+    }
+    if encoder == VideoEncoder::Nvenc {
+        args.extend(["-rc".to_owned(), "vbr".to_owned()]);
+    }
+    args.extend([
+        "-pix_fmt".to_owned(),
+        "yuv420p".to_owned(),
+        "-b:v".to_owned(),
+        format!("{}k", settings.bitrate_kbps),
+        "-g".to_owned(),
+        (fps * 2).to_string(),
+        "-movflags".to_owned(),
+        "+frag_keyframe+empty_moov+default_base_moof".to_owned(),
+    ]);
     let child = Command::new("ffmpeg.exe")
         .creation_flags(0x08000000)
-        .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-nostdin",
-            "-n",
-            "-f",
-            "rawvideo",
-            "-pixel_format",
-            "bgra",
-            "-video_size",
-            &format!("{}x{}", r.w, r.h),
-            "-framerate",
-            &fps.to_string(),
-            "-i",
-            "pipe:0",
-            "-an",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-b:v",
-            &format!("{}k", settings.bitrate_kbps),
-            "-g",
-            &(fps * 2).to_string(),
-            "-movflags",
-            "+frag_keyframe+empty_moov+default_base_moof",
-        ])
+        .args(&args)
         .arg(path)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -135,78 +216,4 @@ fn spawn_encoder(
         .spawn()
         .map_err(|e| format!("{} · {e}", t.ffmpeg_fail))?;
     Ok(child)
-}
-
-fn spawn_monitor(mut child: Child, control: Control) -> thread::JoinHandle<Result<bool, String>> {
-    let ctl = control;
-    thread::spawn(move || {
-        let mut stop_at = None;
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) => {
-                    ctl.stop();
-                    return Ok(status.success());
-                }
-                Err(e) => {
-                    ctl.stop();
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(e.to_string());
-                }
-                _ => {}
-            }
-            if ctl.snapshot().stopped
-                && stop_at.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(15)
-            {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(String::new());
-            }
-            thread::sleep(Duration::from_millis(40));
-        }
-    })
-}
-
-fn pump_frames(
-    control: &Control,
-    fps: u32,
-    pipe: &mut impl Write,
-    frame: &mut Bitmap,
-    grab: &mut impl FnMut(&mut Bitmap) -> bool,
-) -> (u64, bool) {
-    control.begin();
-    let mut written = 0u64;
-    let mut failed = false;
-    loop {
-        let state = control.snapshot();
-        let due = (state.elapsed.as_secs_f64() * fps as f64).ceil() as u64;
-        if state.stopped && written >= due {
-            break;
-        }
-        if written >= due || (state.paused && written == 0 && !state.stopped) {
-            thread::sleep(Duration::from_millis(if state.paused { 24 } else { 4 }));
-            continue;
-        }
-        if state.stopped && written == 0 {
-            break;
-        }
-        if !state.stopped && !state.paused && !grab(frame) {
-            failed = true;
-            break;
-        }
-        while written < due {
-            if pipe.write_all(frame.bytes()).is_err() {
-                failed = true;
-                break;
-            }
-            if written == 0 {
-                control.mark_ready();
-            }
-            written += 1;
-        }
-        if failed {
-            break;
-        }
-    }
-    (written, failed)
 }

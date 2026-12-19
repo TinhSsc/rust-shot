@@ -4,14 +4,14 @@ pub(crate) fn row_highlight(ui: &mut Ui, a: &Ctx, p: &theme::Palette, id: Id, r:
     if let Some((hl, at)) = a.sc.highlight {
         if hl == id {
             let t = at.elapsed().as_secs_f32() / 1.8;
-            let fade = if a.prefs.reduce_motion {
+            let fade = if a.prefs.reduced_motion() {
                 1.
             } else {
                 (1. - t).clamp(0., 1.)
             };
             ui.painter()
                 .rect_filled(r.shrink(1.), 8, p.tab_active.gamma_multiply(fade));
-            ui.ctx().request_repaint();
+            crate::ui::repaint::now(ui.ctx());
         }
     }
 }
@@ -130,7 +130,7 @@ pub(crate) fn paint_capture_box(
     let chips = cap_state.mods.labels();
     let has_mods = !cap_state.mods.empty();
     let chips: Vec<String> = chips.into_iter().map(str::to_owned).collect();
-    let caret_on = !a.prefs.reduce_motion && (ctx_time(ui) * 2.).fract() > 0.5;
+    let caret_on = !a.prefs.reduced_motion() && (ctx_time(ui) * 2.).fract() > 0.5;
     let border = Some(p.blue);
     ui.painter().rect_filled(cap_area, 8, p.tab_active);
     if has_mods {

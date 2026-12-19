@@ -59,6 +59,7 @@ pub struct Preferences {
     pub notice_bar: bool,
     pub notice_group: bool,
     pub theme: u8,
+    pub font: u8,
     pub startup: bool,
     pub on_close: CloseAction,
     pub on_launch: LaunchAction,
@@ -127,6 +128,7 @@ impl Default for Preferences {
             notice_bar: true,
             notice_group: true,
             theme: 0,
+            font: 0,
             startup: false,
             on_close: CloseAction::Hide,
             on_launch: LaunchAction::Nothing,
@@ -156,10 +158,12 @@ pub fn config() -> io::Result<PathBuf> {
         fs::create_dir_all(&path)?;
         return Ok(path.into());
     }
-    let path = BaseDirs::new()
+    static BASE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    let path = BASE
+        .get_or_init(|| BaseDirs::new().map(|dirs| dirs.config_dir().join("rust-shot")))
+        .as_ref()
         .ok_or(io::ErrorKind::NotFound)?
-        .config_dir()
-        .join("rust-shot");
+        .clone();
     fs::create_dir_all(&path)?;
     Ok(path)
 }
@@ -308,13 +312,11 @@ impl Preferences {
         }
     }
     pub fn reduced_motion(&self) -> bool {
-        match self.motion {
-            MotionLevel::Off | MotionLevel::Reduced => true,
-            MotionLevel::Full => self.reduce_motion,
-            MotionLevel::System => {
-                self.reduce_motion || !crate::platform::accessibility::animations_enabled()
-            }
-        }
+        effective_reduced_motion(
+            self.motion,
+            self.reduce_motion,
+            crate::platform::accessibility::animations_enabled(),
+        )
     }
     pub fn path(&self, mode: Mode, id: u64) -> PathBuf {
         let ext = if mode == Mode::Video {

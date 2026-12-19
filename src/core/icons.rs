@@ -17,7 +17,6 @@ pub enum Icon {
     Keyboard,
     #[cfg(test)]
     Bell,
-    Palette,
     ChevronRight,
     ChevronLeft,
     ChevronDown,
@@ -77,7 +76,6 @@ impl Icon {
             Self::Keyboard => asset!("keyboard"),
             #[cfg(test)]
             Self::Bell => asset!("bell"),
-            Self::Palette => asset!("palette"),
             Self::ChevronRight => asset!("nav-open"),
             Self::ChevronLeft => asset!("nav-fold"),
             Self::ChevronDown => asset!("nav-down"),
@@ -178,7 +176,6 @@ mod tests {
             Sliders,
             Keyboard,
             Bell,
-            Palette,
             ChevronRight,
             ChevronLeft,
             ChevronDown,

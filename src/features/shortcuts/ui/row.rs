@@ -61,7 +61,7 @@ fn row_buttons(
     let t = ui.ctx().animate_bool_with_time(
         eframe::egui::Id::new(("sc-switch", id.key())),
         item.enabled,
-        if a.prefs.reduce_motion { 0. } else { 0.12 },
+        if a.prefs.reduced_motion() { 0. } else { 0.12 },
     );
     switch(ui, p, sw_rect, item.enabled, t);
     if tog.has_focus() {

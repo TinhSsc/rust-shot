@@ -65,10 +65,8 @@ impl Nav<'_> {
             self.ui.painter().circle_filled(
                 self.at(24.),
                 6.,
-                if a.prefs.effects.pulse && !a.prefs.reduce_motion {
-                    self.ui
-                        .ctx()
-                        .request_repaint_after(std::time::Duration::from_millis(40));
+                if a.prefs.effects.pulse && !a.prefs.reduced_motion() {
+                    crate::ui::repaint::rate(self.ui.ctx(), 25.0);
                     self.red().gamma_multiply(
                         0.83 + 0.17 * (s.elapsed.as_secs_f32() * std::f32::consts::TAU / 1.6).cos(),
                     )

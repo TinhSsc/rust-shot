@@ -16,7 +16,9 @@ impl App {
         self.anchor = None;
         self.tips.dismiss();
         self.overlay.hide();
+        self.feedback.invalidate_snap();
         self.shell.bus.hide();
+        self.window_visible = false;
     }
     pub(super) fn error(&mut self, msg: String) {
         crate::logging::event("ERROR", &msg);

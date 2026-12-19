@@ -156,6 +156,6 @@ fn paint_toast(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, bounds: Rect, vi: b
                     ui.painter().rect_filled(bar, 1, p.blue);
                 });
         });
-        ui.ctx().request_repaint_after(Duration::from_millis(80));
+        crate::ui::repaint::after(ui.ctx(), Duration::from_millis(80));
     }
 }

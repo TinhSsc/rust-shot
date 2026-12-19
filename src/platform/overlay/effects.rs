@@ -1,13 +1,24 @@
-use super::layer::mouse;
-use super::{Effects, Overlay, PILL, PILL_TEXT};
+use super::render;
+use super::{
+    Effects, HintCache, LabelCache, Overlay, PillCache, PublishedActive, PublishedPassive, PILL,
+    PILL_TEXT,
+};
+use crate::platform::bitmap::Bitmap;
 use crate::Region;
 use std::ptr::null_mut;
 use windows_sys::Win32::{
-    Foundation::*,
-    Graphics::Gdi::*,
-    UI::{Shell::RemoveWindowSubclass, WindowsAndMessaging::*},
+    Foundation::*, Graphics::Gdi::*, UI::Shell::RemoveWindowSubclass, UI::WindowsAndMessaging::*,
 };
-fn pill_pixels(pixels: &mut [u32], stride: usize, x: i32, y: i32, w: i32, h: i32, fill: u32) {
+
+pub(super) fn pill_pixels(
+    pixels: &mut [u32],
+    stride: usize,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    fill: u32,
+) {
     if w <= 0 || h <= 0 {
         return;
     }
@@ -26,213 +37,473 @@ fn pill_pixels(pixels: &mut [u32], stride: usize, x: i32, y: i32, w: i32, h: i32
         }
     }
 }
-impl Overlay {
-    pub(super) fn paint(&mut self, selection: Option<Region>) {
-        let w = self.screen.w;
-        let h = self.screen.h;
-        let local = selection.map(|r| Region {
-            x: r.x - self.screen.x,
-            y: r.y - self.screen.y,
-            ..r
-        });
-        if self.fx.dragging {
-            self.canvas.pixels().fill(super::native::MASK_DIM);
-            if let Some(r) = local {
-                super::super::mask::flash(self.canvas.pixels(), w as usize, r, 1);
-                super::super::mask::outline(
-                    self.canvas.pixels(),
-                    w as usize,
-                    r,
-                    super::native::MASK_EDGE,
-                    Some(self.fx.phase),
-                    self.scale,
-                );
-            }
-        } else {
-            super::super::mask::draw(self.canvas.pixels(), w as usize, local, self.scale);
-            if let Some(r) = local {
-                super::super::mask::outline(
-                    self.canvas.pixels(),
-                    w as usize,
-                    r,
-                    super::native::MASK_HANDLE,
-                    None,
-                    self.scale,
-                );
-            }
-        }
-        if let Some(r) = selection {
-            let rx = r.x - self.screen.x;
-            let ry = r.y - self.screen.y;
-            let pad_x = (10. * self.scale).round() as i32;
-            let pad_y = (5. * self.scale).round() as i32;
-            let font = self.pill_font();
-            unsafe {
-                let dc = self.canvas.dc;
-                SetBkMode(dc, TRANSPARENT as i32);
-                SetTextColor(dc, PILL_TEXT);
-                let previous = SelectObject(dc, font);
-                let text: Vec<u16> = format!("{} × {}", r.w, r.h).encode_utf16().collect();
-                let mut size: SIZE = std::mem::zeroed();
-                GetTextExtentPoint32W(dc, text.as_ptr(), text.len() as _, &mut size);
-                let pw = size.cx + 2 * pad_x;
-                let ph = size.cy + 2 * pad_y;
-                let lx = (rx + (8. * self.scale).round() as i32).clamp(0, (w - pw).max(0));
-                let ly = if ry >= ph + 6 {
-                    ry - ph - 6
-                } else {
-                    (ry + 6).min((h - ph).max(0))
-                };
-                pill_pixels(self.canvas.pixels(), w as usize, lx, ly, pw, ph, PILL);
-                TextOutW(dc, lx + pad_x, ly + pad_y, text.as_ptr(), text.len() as _);
-                if self.hint_on {
-                    let ht: Vec<u16> = self.hint_text.encode_utf16().collect();
-                    let mut hs: SIZE = std::mem::zeroed();
-                    GetTextExtentPoint32W(dc, ht.as_ptr(), ht.len() as _, &mut hs);
-                    let hw = hs.cx + 2 * pad_x;
-                    let hh = hs.cy + 2 * pad_y;
-                    let hx = (rx + r.w / 2 - hw / 2).clamp(0, (w - hw).max(0));
-                    let hy =
-                        (ry + r.h + (36. * self.scale).round() as i32).clamp(0, (h - hh).max(0));
-                    pill_pixels(self.canvas.pixels(), w as usize, hx, hy, hw, hh, PILL);
-                    TextOutW(dc, hx + pad_x, hy + pad_y, ht.as_ptr(), ht.len() as _);
-                }
-                SelectObject(dc, previous);
-            }
-        }
-        if self.publish(self.input.0, self.fx.opacity.max(8)) {
-            self.last = selection;
-        }
+
+fn push_number(buf: &mut Vec<u16>, n: i32) {
+    let mut digits = [0u16; 12];
+    let mut len = 0;
+    let mut v = n.max(0) as u32;
+    if v == 0 {
+        buf.push(b'0' as u16);
+        return;
     }
-    fn publish(&self, hwnd: HWND, opacity: u8) -> bool {
-        let w = self.screen.w;
-        let h = self.screen.h;
-        let blend = BLENDFUNCTION {
-            BlendOp: AC_SRC_OVER as u8,
-            BlendFlags: 0,
-            SourceConstantAlpha: opacity,
-            AlphaFormat: AC_SRC_ALPHA as u8,
-        };
-        let origin = POINT { x: 0, y: 0 };
-        unsafe {
+    while v > 0 {
+        digits[len] = (b'0' + (v % 10) as u8) as u16;
+        len += 1;
+        v /= 10;
+    }
+    while len > 0 {
+        len -= 1;
+        buf.push(digits[len]);
+    }
+}
+
+fn encode_dimensions(buf: &mut Vec<u16>, w: i32, h: i32) {
+    buf.clear();
+    push_number(buf, w);
+    buf.push(b' ' as u16);
+    buf.push(0x00d7);
+    buf.push(b' ' as u16);
+    push_number(buf, h);
+}
+
+fn measure(dc: HDC, font: HFONT, buf: &[u16]) -> (i32, i32) {
+    unsafe {
+        let previous = SelectObject(dc, font);
+        let mut size: SIZE = std::mem::zeroed();
+        GetTextExtentPoint32W(dc, buf.as_ptr(), buf.len() as _, &mut size);
+        SelectObject(dc, previous);
+        (size.cx, size.cy)
+    }
+}
+
+fn default_measure(dc: HDC, buf: &[u16]) -> (i32, i32) {
+    unsafe {
+        let mut size: SIZE = std::mem::zeroed();
+        GetTextExtentPoint32W(dc, buf.as_ptr(), buf.len() as _, &mut size);
+        (size.cx, size.cy)
+    }
+}
+
+fn draw_active_text(
+    dc: HDC,
+    font: HFONT,
+    scale: f32,
+    layout: &render::ActiveLayout,
+    pill: &[u16],
+    hint: &[u16],
+) {
+    unsafe {
+        let previous = SelectObject(dc, font);
+        SetBkMode(dc, TRANSPARENT as i32);
+        SetTextColor(dc, PILL_TEXT);
+        let pad_x = (10. * scale).round() as i32;
+        let pad_y = (5. * scale).round() as i32;
+        if let Some(p) = layout.pill {
+            TextOutW(dc, p.x + pad_x, p.y + pad_y, pill.as_ptr(), pill.len() as _);
+        }
+        if let Some(h) = layout.hint {
+            TextOutW(dc, h.x + pad_x, h.y + pad_y, hint.as_ptr(), hint.len() as _);
+        }
+        SelectObject(dc, previous);
+    }
+}
+
+fn draw_label_text(dc: HDC, rect: Region, buf: &[u16]) {
+    unsafe {
+        SetBkMode(dc, TRANSPARENT as i32);
+        SetTextColor(dc, PILL_TEXT);
+        TextOutW(dc, rect.x + 10, rect.y + 5, buf.as_ptr(), buf.len() as _);
+    }
+}
+
+pub(super) fn publish_layered(
+    hwnd: HWND,
+    screen: Region,
+    dc: HDC,
+    opacity: u8,
+    dirty: Option<Region>,
+) -> bool {
+    let blend = BLENDFUNCTION {
+        BlendOp: AC_SRC_OVER as u8,
+        BlendFlags: 0,
+        SourceConstantAlpha: opacity,
+        AlphaFormat: AC_SRC_ALPHA as u8,
+    };
+    let dst = POINT {
+        x: screen.x,
+        y: screen.y,
+    };
+    let size = SIZE {
+        cx: screen.w,
+        cy: screen.h,
+    };
+    let src = POINT { x: 0, y: 0 };
+    unsafe {
+        if let Some(d) = dirty {
+            let rect = RECT {
+                left: d.x,
+                top: d.y,
+                right: d.x + d.w,
+                bottom: d.y + d.h,
+            };
+            let info = UPDATELAYEREDWINDOWINFO {
+                cbSize: std::mem::size_of::<UPDATELAYEREDWINDOWINFO>() as u32,
+                hdcDst: null_mut(),
+                pptDst: &dst,
+                psize: &size,
+                hdcSrc: dc,
+                pptSrc: &src,
+                crKey: 0,
+                pblend: &blend,
+                dwFlags: ULW_ALPHA,
+                prcDirty: &rect,
+            };
+            UpdateLayeredWindowIndirect(hwnd, &info) != 0
+        } else {
             UpdateLayeredWindow(
                 hwnd,
                 null_mut(),
-                &POINT {
-                    x: self.screen.x,
-                    y: self.screen.y,
-                },
-                &SIZE { cx: w, cy: h },
-                self.canvas.dc,
-                &origin,
+                &dst,
+                &size,
+                dc,
+                &src,
                 0,
                 &blend,
                 ULW_ALPHA,
             ) != 0
         }
     }
-    pub fn effects(&mut self, fx: Effects, select: bool) {
-        if self.fx == fx {
+}
+
+pub(super) fn active_unchanged(
+    published: Option<&PublishedActive>,
+    selection: Option<Region>,
+    dragging: bool,
+    phase: usize,
+    opacity: u8,
+    hint_on: bool,
+    hint_text: &str,
+) -> bool {
+    published.is_some_and(|p| {
+        p.selection == selection
+            && p.dragging == dragging
+            && p.phase == phase
+            && p.opacity == opacity
+            && p.hint_on == hint_on
+            && (!hint_on || p.hint_text == hint_text)
+    })
+}
+pub(super) fn passive_needs_publish(
+    published: Option<&PublishedPassive>,
+    valid: bool,
+    fx: &Effects,
+) -> bool {
+    !valid || published.is_none_or(|p| p.fx != *fx)
+}
+impl Overlay {
+    fn pill_extent(&mut self, r: Region) -> (i32, i32) {
+        let font_px = (13. * self.scale).round().max(8.) as i32;
+        if let Some(c) = &self.pill_cache {
+            if c.w == r.w && c.h == r.h && c.font_px == font_px {
+                return c.text;
+            }
+        }
+        self.pill_font();
+        encode_dimensions(&mut self.text_buf, r.w, r.h);
+        let dc = self.canvas.dc;
+        let size = measure(dc, self.font, &self.text_buf);
+        self.pill_cache = Some(PillCache {
+            w: r.w,
+            h: r.h,
+            font_px,
+            text: size,
+        });
+        size
+    }
+
+    fn hint_extent(&mut self, text: &str) -> (i32, i32) {
+        let font_px = (13. * self.scale).round().max(8.) as i32;
+        if let Some(c) = &self.hint_cache {
+            if c.text == text && c.font_px == font_px {
+                return c.size;
+            }
+        }
+        self.pill_font();
+        self.hint_buf.clear();
+        self.hint_buf.extend(text.encode_utf16());
+        let dc = self.canvas.dc;
+        let size = measure(dc, self.font, &self.hint_buf);
+        self.hint_cache = Some(HintCache {
+            text: text.to_owned(),
+            font_px,
+            size,
+        });
+        size
+    }
+
+    fn label_extent(&mut self, text: &str, dc: HDC) -> (i32, i32) {
+        if let Some(c) = &self.label_cache {
+            if c.text == text {
+                return c.size;
+            }
+        }
+        self.label_buf.clear();
+        self.label_buf.extend(text.encode_utf16());
+        let size = default_measure(dc, &self.label_buf);
+        self.label_cache = Some(LabelCache {
+            text: text.to_owned(),
+            size,
+        });
+        size
+    }
+
+    fn build_active_layout(
+        &mut self,
+        selection: Option<Region>,
+        hint_on: bool,
+    ) -> render::ActiveLayout {
+        let mut pill_extent = None;
+        if let Some(global) = selection {
+            let r = render::local(self.screen, global);
+            pill_extent = Some(self.pill_extent(r));
+        }
+        let mut hint_extent = None;
+        if hint_on {
+            let text = std::mem::take(&mut self.wanted_hint_text);
+            hint_extent = Some(self.hint_extent(&text));
+            self.wanted_hint_text = text;
+        }
+        render::active_layout(self.screen, selection, self.scale, pill_extent, hint_extent)
+    }
+    fn record_active(
+        &mut self,
+        selection: Option<Region>,
+        dragging: bool,
+        phase: usize,
+        opacity: u8,
+        hint_on: bool,
+        layout: render::ActiveLayout,
+    ) {
+        self.last = selection;
+        let hint_text = if hint_on {
+            self.wanted_hint_text.clone()
+        } else {
+            String::new()
+        };
+        self.published_active = Some(PublishedActive {
+            selection,
+            dragging,
+            phase,
+            opacity,
+            hint_on,
+            hint_text,
+            layout,
+        });
+    }
+    fn active_dirty(
+        &self,
+        layout: &render::ActiveLayout,
+        dragging: bool,
+        opacity: u8,
+        full: Region,
+    ) -> (Region, bool) {
+        let dirty_full = !self.active_valid
+            || self
+                .published_active
+                .as_ref()
+                .is_none_or(|p| p.dragging != dragging || p.opacity != opacity);
+        if dirty_full {
+            (full, true)
+        } else {
+            (
+                render::union(
+                    self.published_active.as_ref().unwrap().layout.bounds,
+                    layout.bounds,
+                ),
+                false,
+            )
+        }
+    }
+    fn commit_active(&mut self) {
+        if !self.visible {
             return;
         }
-        let changed = self.fx.dragging != fx.dragging
-            || self.fx.phase != fx.phase
-            || self.fx.opacity != fx.opacity;
-        self.fx = fx;
-        if select && changed {
-            self.paint(self.last);
+        let selection = self.wanted_selection;
+        let dragging = self.fx.dragging;
+        let phase = if dragging { self.fx.phase } else { 0 };
+        let opacity = self.fx.opacity;
+        let hint_on = self.wanted_hint_on && selection.is_some();
+        if active_unchanged(
+            self.published_active.as_ref(),
+            selection,
+            dragging,
+            phase,
+            opacity,
+            hint_on,
+            &self.wanted_hint_text,
+        ) {
+            return;
         }
-        if !self.excluded
-            || (self.fx.flash.is_none() && self.fx.recording.is_none() && self.fx.fade.is_none())
+        let full = render::full_local(self.screen);
+        let layout = self.build_active_layout(selection, hint_on);
+        let (dirty, dirty_full) = self.active_dirty(&layout, dragging, opacity, full);
+        if !dirty_full && render::is_empty(dirty) {
+            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+            return;
+        }
         {
+            let stride = self.screen.w as usize;
+            let pixels = self.canvas.pixels();
+            render::active_pixels(pixels, stride, self.scale, &layout, dragging, phase, dirty);
+            render::active_pills(pixels, stride, &layout);
+        }
+        let dc = self.canvas.dc;
+        let font = self.pill_font();
+        draw_active_text(
+            dc,
+            font,
+            self.scale,
+            &layout,
+            &self.text_buf,
+            &self.hint_buf,
+        );
+        let full_dirty = dirty == full;
+        let ok = publish_layered(
+            self.input.0,
+            self.screen,
+            dc,
+            opacity,
+            if full_dirty { None } else { Some(dirty) },
+        );
+        if ok {
+            self.active_valid = true;
+            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+        } else {
+            self.active_valid = false;
+        }
+    }
+
+    fn commit_passive(&mut self) {
+        let visible = self.excluded
+            && (self.fx.flash.is_some() || self.fx.recording.is_some() || self.fx.fade.is_some());
+        if !visible {
             if self.passive_on {
                 self.passive.hide();
                 self.passive_on = false;
             }
+            self.published_passive = None;
+            self.passive_valid = false;
             return;
         }
-        let screen = self.screen;
-        let local = |r: Region| Region {
-            x: r.x - screen.x,
-            y: r.y - screen.y,
-            ..r
+        if !passive_needs_publish(
+            self.published_passive.as_ref(),
+            self.passive_valid,
+            &self.fx,
+        ) {
+            return;
+        }
+        if self.passive_canvas.is_none() {
+            if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
+                self.passive_canvas = Some(bitmap);
+                self.passive_valid = false;
+            } else {
+                return;
+            }
+        }
+        let full = render::full_local(self.screen);
+        let label_text = self
+            .fx
+            .recording
+            .as_ref()
+            .and_then(|(_, _, label, _)| (!label.is_empty()).then(|| label.clone()));
+        let label_rect = if let Some(text) = &label_text {
+            let dc = self.passive_canvas.as_ref().unwrap().dc;
+            let extent = self.label_extent(text, dc);
+            let local = render::local(self.screen, self.fx.recording.as_ref().unwrap().0);
+            Some(render::label_rect(self.screen, local, extent))
+        } else {
+            None
         };
-        let w = screen.w as usize;
-        let pixels = self.canvas.pixels();
-        pixels.fill(0);
-        if let Some((area, opacity)) = self.fx.fade {
-            let dim = super::native::MASK_DIM;
-            pixels.fill(((dim >> 24) * opacity as u32 / 255) << 24);
-            if let Some(r) = area {
-                super::super::mask::flash(pixels, w, local(r), 0);
+        let bounds =
+            render::passive_bounds(self.screen, &self.fx, label_rect, label_text.is_some());
+        let dirty_full = !self.passive_valid
+            || self
+                .published_passive
+                .as_ref()
+                .is_none_or(|p| p.fx.fade.is_some() || self.fx.fade.is_some());
+        let dirty = if dirty_full {
+            full
+        } else {
+            render::union(self.published_passive.as_ref().unwrap().bounds, bounds)
+        };
+        if render::is_empty(dirty) && !dirty_full {
+            if !self.passive_on {
+                self.passive.show(self.toolbar, self.screen);
+                self.passive_on = true;
+            }
+            self.published_passive = Some(PublishedPassive {
+                fx: self.fx.clone(),
+                bounds,
+            });
+            return;
+        }
+        {
+            let canvas = self.passive_canvas.as_mut().unwrap();
+            let stride = self.screen.w as usize;
+            let pixels = canvas.pixels();
+            render::passive_pixels(pixels, stride, self.screen, self.scale, &self.fx, dirty);
+            if let Some(rect) = label_rect {
+                pill_pixels(pixels, stride, rect.x, rect.y, rect.w, rect.h, PILL);
             }
         }
-        if let Some((r, alpha, edge)) = self.fx.flash {
-            if alpha > 0 {
-                super::super::mask::flash(pixels, w, local(r), alpha);
-            }
-            if edge > 0 {
-                super::super::mask::outline(
-                    pixels,
-                    w,
-                    local(r),
-                    super::native::white(edge),
-                    None,
-                    self.scale,
-                );
-            }
+        let dc = self.passive_canvas.as_ref().unwrap().dc;
+        if let Some(rect) = label_rect {
+            draw_label_text(dc, rect, &self.label_buf);
         }
-        if let Some((r, color, label, phase)) = &self.fx.recording {
-            let r = local(*r);
-            super::super::mask::outline(pixels, w, r, *color, *phase, self.scale);
-            if !label.is_empty() {
-                let dc = self.canvas.dc;
-                let text = label.encode_utf16().collect::<Vec<_>>();
-                unsafe {
-                    let mut size: SIZE = std::mem::zeroed();
-                    GetTextExtentPoint32W(dc, text.as_ptr(), text.len() as _, &mut size);
-                    let x = r.x.clamp(0, (screen.w - size.cx - 20).max(0));
-                    let y = if r.y >= size.cy + 14 {
-                        r.y - size.cy - 14
-                    } else {
-                        r.y + 4
-                    }
-                    .clamp(0, (screen.h - size.cy - 10).max(0));
-                    pill_pixels(
-                        self.canvas.pixels(),
-                        w,
-                        x,
-                        y,
-                        size.cx + 20,
-                        size.cy + 10,
-                        PILL,
-                    );
-                    SetBkMode(dc, TRANSPARENT as i32);
-                    SetTextColor(dc, PILL_TEXT);
-                    TextOutW(dc, x + 10, y + 5, text.as_ptr(), text.len() as _);
-                }
+        let full_dirty = dirty == full;
+        let ok = publish_layered(
+            self.passive.0,
+            self.screen,
+            dc,
+            255,
+            if full_dirty { None } else { Some(dirty) },
+        );
+        if ok {
+            if !self.passive_on {
+                self.passive.show(self.toolbar, self.screen);
+                self.passive_on = true;
             }
-        }
-        if self.publish(self.passive.0, 255) && !self.passive_on {
-            self.passive.show(self.toolbar, screen);
-            self.passive_on = true;
+            self.passive_valid = true;
+            self.published_passive = Some(PublishedPassive {
+                fx: self.fx.clone(),
+                bounds,
+            });
+        } else {
+            self.passive_valid = false;
         }
     }
+
+    pub fn effects(&mut self, fx: Effects) {
+        self.fx = fx;
+    }
+
     pub fn hint(&mut self, on: bool, text: &str) {
-        let changed = self.hint_on != on || self.hint_text != text;
-        self.hint_on = on;
-        self.hint_text = text.into();
-        if changed {
-            if let Some(r) = self.last {
-                self.paint(Some(r));
-            }
+        if self.wanted_hint_on != on || self.wanted_hint_text != text {
+            self.wanted_hint_on = on;
+            self.wanted_hint_text.clear();
+            self.wanted_hint_text.push_str(text);
         }
     }
+
     pub fn selection(&mut self, r: Option<Region>) {
-        if r != self.last {
-            self.paint(r);
-        }
+        self.wanted_selection = r;
     }
+
+    pub fn commit(&mut self) {
+        self.commit_active();
+        self.commit_passive();
+    }
+
     #[cfg(debug_assertions)]
     pub(crate) fn published_selection(&self) -> Option<Region> {
         self.last
@@ -241,7 +512,7 @@ impl Overlay {
 impl Drop for Overlay {
     fn drop(&mut self) {
         unsafe {
-            RemoveWindowSubclass(self.input.0, Some(mouse), 1);
+            RemoveWindowSubclass(self.input.0, Some(super::layer::mouse), 1);
             if !self.font.is_null() {
                 DeleteObject(self.font);
             }

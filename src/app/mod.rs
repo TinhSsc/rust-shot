@@ -8,11 +8,16 @@ mod frame;
 mod input;
 mod layout;
 mod notify;
+#[cfg(test)]
+mod perf_animation_tests;
+#[cfg(test)]
+mod perf_tests;
 mod prefs;
 pub mod region;
 mod session;
 mod session_done;
 pub mod shell;
+mod snap;
 mod startup;
 pub mod storage;
 use crate::features::{capture, recording};
@@ -55,4 +60,5 @@ pub struct App {
     launch: Option<Mode>,
     pending_save: Option<Preferences>,
     focused: Option<bool>,
+    window_visible: bool,
 }

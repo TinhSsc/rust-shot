@@ -83,3 +83,55 @@ fn independent_destinations() {
     }
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn parallel_delivery_overlaps_copy_and_save_without_cross_failure() {
+    let img = RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255]));
+    let (copy_tx, copy_rx) = std::sync::mpsc::channel();
+    let (save_tx, save_rx) = std::sync::mpsc::channel();
+    let result = Output::deliver_with_fns(
+        img.clone(),
+        Some(std::path::Path::new("virtual.png")),
+        true,
+        move |_| {
+            copy_tx.send(()).unwrap();
+            save_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .map_err(|_| "save did not overlap".to_owned())
+        },
+        move |_, p| {
+            save_tx.send(()).unwrap();
+            copy_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .map_err(|_| "copy did not overlap".to_owned())?;
+            Ok(p.to_path_buf())
+        },
+    );
+    assert_eq!(result.copied.unwrap(), Ok(()));
+    assert_eq!(
+        result.saved.unwrap(),
+        Ok(std::path::PathBuf::from("virtual.png"))
+    );
+    assert_eq!(*result.image, img);
+}
+
+#[test]
+fn parallel_delivery_keeps_success_when_other_destination_fails() {
+    let img = RgbaImage::from_pixel(4, 4, image::Rgba([9, 8, 7, 255]));
+    let result = Output::deliver_with_fns(
+        img,
+        Some(std::path::Path::new("virtual.png")),
+        true,
+        |_| Err("busy".into()),
+        |_, p| Ok(p.to_path_buf()),
+    );
+    assert!(result.copied.unwrap().is_err());
+    assert!(result.saved.unwrap().is_ok());
+}
+
+#[test]
+fn rgba_from_pixels_swaps_bgra_and_forces_opaque_alpha() {
+    let image = rgba_from_pixels(&[0xff11_2233, 0x8040_5060], 2, 1);
+    assert_eq!(image.get_pixel(0, 0).0, [0x11, 0x22, 0x33, 0xff]);
+    assert_eq!(image.get_pixel(1, 0).0, [0x40, 0x50, 0x60, 0xff]);
+}

@@ -7,7 +7,8 @@ fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {
 }
 
 pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Option<Command> {
-    let reduce = a.prefs.reduced_motion() || !a.prefs.effects.nav;
+    let motion_reduced = a.prefs.reduced_motion();
+    let reduce = motion_reduced || !a.prefs.effects.nav;
     if ui
         .interact(r, Id::new("nav-drag"), Sense::click_and_drag())
         .on_hover_cursor(CursorIcon::Grab)
@@ -32,7 +33,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         ui.ctx()
             .animate_bool_with_time(Id::new("panel-fade"), false, 0.);
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
-        ui.ctx().request_repaint();
+        crate::ui::repaint::now(ui.ctx());
     }
     if !a.moving_nav && ui.rect_contains_pointer(r) && ui.input(|i| i.pointer.secondary_clicked()) {
         a.panel(Panel::More);
@@ -44,7 +45,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
             Stroke::new(2.5_f32, p.blue),
             StrokeKind::Inside,
         );
-        ui.ctx().request_repaint();
+        crate::ui::repaint::now(ui.ctx());
     }
     if a.moving_nav {
         ui.disable();
@@ -55,8 +56,8 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         r,
         p,
         reduce,
-        static_buttons: a.prefs.reduce_motion || !a.prefs.effects.buttons,
-        static_icons: a.prefs.reduce_motion || !a.prefs.effects.icons,
+        static_buttons: motion_reduced || !a.prefs.effects.buttons,
+        static_icons: motion_reduced || !a.prefs.effects.icons,
         opacity,
     };
     let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {

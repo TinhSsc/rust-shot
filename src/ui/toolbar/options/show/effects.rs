@@ -8,20 +8,6 @@ pub(super) fn group_10(
     vi: bool,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.horizontal(|ui| {
-        ui.label(tr("Chuyển động", "Motion"));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ComboBox::from_id_salt("effects-motion")
-                .selected_text(p.motion.label(vi))
-                .width(140.)
-                .show_ui(ui, |ui| {
-                    for level in crate::settings::preferences::MotionLevel::all() {
-                        ui.selectable_value(&mut p.motion, level, level.label(vi));
-                    }
-                });
-        });
-    });
-    ui.separator();
     effects_selection(ui, p, pp, vi);
     effects_recording(ui, p, pp, vi);
     effects_motion(ui, p, pp, vi);

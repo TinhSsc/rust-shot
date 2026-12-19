@@ -27,12 +27,85 @@ fn settings_menu_order_matches_spec5() {
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     let (out, _) = frame(&ctx, &mut s, vec![]);
+    let general = text_rect(&out, "Chung");
     let photo = text_rect(&out, "Chụp ảnh");
-    let _video = text_rect(&out, "Quay video");
-    let appearance = text_rect(&out, "Giao diện");
+    let video = text_rect(&out, "Quay video");
     let about = text_rect(&out, "Giới thiệu");
-    assert!(photo.min.y < appearance.min.y);
-    assert!(appearance.min.y < about.min.y);
+    assert!(general.min.y < photo.min.y);
+    assert!(photo.min.y < video.min.y);
+    assert!(video.min.y < about.min.y);
+    assert!(!texts(&out).iter().any(|t| t == "Giao diện"));
+}
+
+fn texts_after_scroll(ctx: &Context, s: &mut State) -> Vec<String> {
+    let mut all = Vec::new();
+    frame(ctx, s, vec![Event::PointerMoved(pos2(300., 300.))]);
+    for _ in 0..10 {
+        let (out, _) = frame(
+            ctx,
+            s,
+            vec![Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., -240.),
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        all.extend(texts(&out));
+    }
+    all
+}
+
+#[test]
+fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
+    for lang in [Language::Vi, Language::En] {
+        let ctx = Context::default();
+        setup(&ctx);
+        let mut s = State::default();
+        s.prefs.lang = lang;
+        s.prefs.reduce_motion = true;
+        s.panel(Panel::Settings);
+        s.group = 0;
+        let (out, _) = frame(&ctx, &mut s, vec![]);
+        let mut all = texts(&out);
+        all.extend(texts_after_scroll(&ctx, &mut s));
+        let labels: &[&str] = if lang == Language::Vi {
+            &[
+                "Chủ đề",
+                "Loại chữ",
+                "Tự thu gọn",
+                "Ghim mở rộng",
+                "Báo hoàn tất",
+            ]
+        } else {
+            &[
+                "Theme",
+                "Font",
+                "Auto collapse",
+                "Keep expanded",
+                "Success notifications",
+            ]
+        };
+        for label in labels {
+            assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+        }
+        assert!(!all.iter().any(|t| t == "Kích thước NAV" || t == "NAV size"));
+    }
+}
+
+#[test]
+fn shortcuts_capture_group_is_shortcuts_page_not_about() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    s.group = SHORTCUTS_GROUP;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(texts(&out)
+        .iter()
+        .any(|t| t == options::group_header(&s, SHORTCUTS_GROUP).0));
+    assert_eq!(options::PAGE_COUNT, 6);
+    assert_ne!(SHORTCUTS_GROUP, options::PAGE_COUNT - 1);
 }
 
 #[test]
@@ -183,7 +256,7 @@ fn about_shows_installed_version_update_status_and_install_link() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 6;
+    s.group = 5;
     s.update = UpdateUi {
         channel: Some(crate::core::update::ChannelKind::Beta),
         installed: Some(PackageIdentity {
@@ -215,7 +288,7 @@ fn about_shows_check_error_separately_and_deferred_install_state() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 6;
+    s.group = 5;
     s.update = UpdateUi {
         status: UpdateStatus::Failed(UpdateError::Network),
         pending_install: true,
@@ -263,8 +336,17 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
             let (out, _) = frame(&ctx, &mut a, vec![]);
             let title = options::group_header(&a, group).0;
             assert!(texts(&out).iter().any(|t| t == title), "{title}");
-            if group == 5 {
-                assert!(texts(&out).iter().any(|t| t == "Ghim mở rộng"));
+            if group == 0 {
+                let mut all = texts(&out);
+                all.extend(texts_after_scroll(&ctx, &mut a));
+                for label in ["Chủ đề", "Loại chữ", "Ghim mở rộng", "Báo hoàn tất"]
+                {
+                    assert!(
+                        all.iter().any(|t| t == label),
+                        "missing {label} in merged general page"
+                    );
+                }
+                assert!(!all.iter().any(|t| t == "Kích thước NAV"));
             }
             let p = theme::palette(dark);
             assert!(out.shapes.iter().any(

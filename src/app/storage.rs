@@ -33,15 +33,23 @@ use super::{preferences, Action, App, Command};
 use crate::features::recording;
 use std::{os::windows::process::CommandExt, process::Command as Process};
 fn remove_legacy_run() {
-    let mut reg = Process::new("reg.exe");
-    reg.creation_flags(0x08000000).args([
-        "delete",
-        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-        "/v",
-        "RustShot",
-        "/f",
-    ]);
-    let _ = reg.output();
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, HKEY_CURRENT_USER, KEY_SET_VALUE,
+    };
+    unsafe {
+        let mut key = std::ptr::null_mut();
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            windows_sys::core::w!(r"Software\Microsoft\Windows\CurrentVersion\Run"),
+            0,
+            KEY_SET_VALUE,
+            &mut key,
+        ) == 0
+        {
+            RegDeleteValueW(key, windows_sys::core::w!("RustShot"));
+            RegCloseKey(key);
+        }
+    }
 }
 
 pub fn startup(on: bool) -> Result<(), String> {

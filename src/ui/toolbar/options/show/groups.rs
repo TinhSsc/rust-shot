@@ -75,7 +75,7 @@ fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
         });
 }
 
-fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
+pub(super) fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let id = Id::new("reset-settings-confirm");
     let asking = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
@@ -173,8 +173,6 @@ pub(super) fn group_0(
     ) {
         p.remember_mode = !p.remember_mode;
     }
-    ui.separator();
-    reset_confirm(ui, p, pp, vi);
     None
 }
 

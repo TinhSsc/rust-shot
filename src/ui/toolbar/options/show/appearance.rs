@@ -7,56 +7,32 @@ pub(super) fn group_6(
     vi: bool,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.horizontal_wrapped(|ui| {
-        ui.add_sized([90., 28.], Label::new(tr("Chủ đề", "Theme")));
-        for (i, name) in ["Windows", tr("Sáng", "Light"), tr("Tối", "Dark")]
-            .into_iter()
-            .enumerate()
-        {
-            ui.selectable_value(&mut p.theme, i as u8, name);
-        }
-    });
-    ui.separator();
     ui.horizontal(|ui| {
-        ui.label(tr("Kích thước NAV", "NAV size"));
+        ui.label(tr("Chủ đề", "Theme"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ComboBox::from_id_salt("nav-level")
-                .selected_text(match p.nav_level {
-                    crate::settings::preferences::NavLevel::Full => tr("Đầy đủ", "Full"),
-                    crate::settings::preferences::NavLevel::Narrow => tr("Hẹp", "Narrow"),
-                    crate::settings::preferences::NavLevel::Folded => tr("Thu gọn", "Collapsed"),
-                })
-                .width(130.)
+            ComboBox::from_id_salt("theme-choice")
+                .selected_text(theme::theme_label(p.theme, vi))
+                .width(170.)
                 .show_ui(ui, |ui| {
-                    use crate::settings::preferences::NavLevel::*;
-                    for (v, label) in [
-                        (Full, tr("Đầy đủ", "Full")),
-                        (Narrow, tr("Hẹp", "Narrow")),
-                        (Folded, tr("Thu gọn", "Collapsed")),
-                    ] {
-                        ui.selectable_value(&mut p.nav_level, v, label);
+                    for id in 0..theme::THEME_COUNT {
+                        ui.selectable_value(&mut p.theme, id, theme::theme_label(id, vi));
                     }
                 });
         });
     });
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Tự thu gọn", "Auto collapse"),
-        p.auto_fold,
-    ) {
-        p.auto_fold = !p.auto_fold;
-    }
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Ghim mở rộng", "Keep expanded"),
-        p.pinned,
-    ) {
-        p.pinned = !p.pinned;
-    }
+    ui.horizontal(|ui| {
+        ui.label(tr("Loại chữ", "Font"));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ComboBox::from_id_salt("font-choice")
+                .selected_text(theme::font_label(p.font))
+                .width(150.)
+                .show_ui(ui, |ui| {
+                    for id in 0..theme::FONT_COUNT {
+                        ui.selectable_value(&mut p.font, id, theme::font_label(id));
+                    }
+                });
+        });
+    });
     ui.horizontal(|ui| {
         ui.label(tr("Chuyển động", "Motion"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -81,6 +57,24 @@ pub(super) fn group_6(
             .size(11.)
             .color(pp.muted),
         );
+    }
+    if crate::ui::toolbar::panels::toggle_row(
+        ui,
+        pp,
+        None,
+        tr("Tự thu gọn", "Auto collapse"),
+        p.auto_fold,
+    ) {
+        p.auto_fold = !p.auto_fold;
+    }
+    if crate::ui::toolbar::panels::toggle_row(
+        ui,
+        pp,
+        None,
+        tr("Ghim mở rộng", "Keep expanded"),
+        p.pinned,
+    ) {
+        p.pinned = !p.pinned;
     }
     None
 }
