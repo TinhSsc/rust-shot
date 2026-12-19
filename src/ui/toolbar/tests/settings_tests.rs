@@ -214,6 +214,7 @@ fn panel_dismissal_reverses_and_reduced_motion_skips_it() {
         ..Default::default()
     };
     a.prefs.reduce_motion = false;
+    a.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     for _ in 0..15 {
         frame(&ctx, &mut a, vec![]);
     }

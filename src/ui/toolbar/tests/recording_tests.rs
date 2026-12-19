@@ -51,6 +51,7 @@ fn actual_frames_keep_stop_fixed_through_reversal() {
         ..Default::default()
     };
     s.prefs.reduce_motion = false;
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     let mut previous = 434_f32;
     for frame in 0..80 {
         s.folded = (4..12).contains(&frame) || (34..56).contains(&frame);
