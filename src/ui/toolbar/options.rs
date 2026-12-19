@@ -148,6 +148,14 @@ const SEARCH_ENTRIES: &[(usize, &str, &str, &str, SettingsSection, &str)] = &[
     ),
     (
         2,
+        "Chất lượng nhanh",
+        "Quick quality",
+        "chat luong nhanh quick quality",
+        SettingsSection::None,
+        "video.quality",
+    ),
+    (
+        2,
         "Giữ nguồn sau khi xuất",
         "Keep source after export",
         "giu nguon sau khi xuat",
@@ -421,6 +429,27 @@ mod tests {
             hit.title == "Chất lượng ảnh"
                 && hit.section == SettingsSection::PhotoAdvanced
                 && hit.anchor == "photo.advanced"
+        }));
+    }
+
+    #[test]
+    fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
+        let hits = search_hits("chat luong", true);
+        assert!(hits.iter().any(|hit| {
+            hit.title == "Chất lượng nhanh"
+                && hit.group == "Quay video"
+                && hit.section == SettingsSection::None
+                && hit.anchor == "video.quality"
+        }));
+        assert!(!hits.iter().any(|hit| {
+            hit.title == "Chất lượng nhanh" && hit.section == SettingsSection::VideoAdvanced
+        }));
+        let en = search_hits("quality", false);
+        assert!(en.iter().any(|hit| {
+            hit.title == "Quick quality"
+                && hit.group == "Record video"
+                && hit.section == SettingsSection::None
+                && hit.anchor == "video.quality"
         }));
     }
 }
