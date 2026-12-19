@@ -15,7 +15,7 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 
 struct Parent(isize);
 
-unsafe impl HasWindowHandle for Parent {
+impl HasWindowHandle for Parent {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         let hwnd = NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?;
         Ok(unsafe {
@@ -24,7 +24,7 @@ unsafe impl HasWindowHandle for Parent {
     }
 }
 
-unsafe impl HasDisplayHandle for Parent {
+impl HasDisplayHandle for Parent {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
         Ok(unsafe {
             DisplayHandle::borrow_raw(RawDisplayHandle::Windows(WindowsDisplayHandle::new()))

@@ -202,7 +202,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 ui.label(path.file_name().unwrap_or_default().to_string_lossy());
                 if let Some(m) = &meta {
                     if m.exists {
-                        ui.small(format!("{} · {:.1} KB", m.date, m.len() as f64 / 1024.));
+                        ui.small(format!("{} · {:.1} KB", m.date, m.len as f64 / 1024.));
                     } else {
                         ui.label(tr("Không tìm thấy", "Missing"));
                     }
@@ -266,7 +266,7 @@ fn file_thumb(ui: &mut Ui, path: &std::path::Path, video: bool) {
             image::open(&owned).ok()
         };
         let result = img.map(|i| {
-            let small = image::imageops::thumbnail(&i, 96, 54).to_rgba8();
+            let small = image::imageops::thumbnail(&i, 96, 54);
             ctx.load_texture(
                 format!("history-{}", owned.display()),
                 ColorImage::from_rgba_unmultiplied([96, 54], &small),
