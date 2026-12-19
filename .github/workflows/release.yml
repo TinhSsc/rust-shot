@@ -130,8 +130,8 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $z = [IO.Compression.ZipFile]::OpenRead($portable.FullName)
           try {
-            $entry = $z.Entries | Where-Object FullName -eq 'rust-shot.exe'
-            if (-not $entry) { throw "Portable zip missing rust-shot.exe" }
+            $entry = $z.Entries | Where-Object FullName -eq 'current/rust-shot.exe'
+            if (-not $entry) { throw "Portable zip missing current/rust-shot.exe" }
           } finally { $z.Dispose() }
           Write-Host ("Velopack Setup: " + $setup.Name + " (" + $setup.Length + " bytes)")
           Write-Host ("Velopack Portable: " + $portable.Name + " (" + $portable.Length + " bytes)")
