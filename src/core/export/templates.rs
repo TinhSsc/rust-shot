@@ -94,75 +94,18 @@ fn container_from(value: Option<&str>) -> Container {
     }
 }
 
-fn display_name(output_id: &str, preset_id: &str, vi: bool) -> String {
-    let platform = preset_id.split('.').next().unwrap_or(preset_id);
-    if platform != "custom" {
-        return platform_label(platform, vi).to_owned();
-    }
-    match (output_id, vi) {
-        ("square", true) => "Vuông".into(),
-        ("square", false) => "Square".into(),
-        ("archive", true) => "Lưu trữ".into(),
-        ("archive", false) => "Archive".into(),
-        ("social", true) => "Mạng xã hội".into(),
-        ("social", false) => "Social".into(),
-        ("web", _) => "Web".into(),
-        ("reels", _) => "Reels".into(),
-        ("feed", true) => "Bảng tin".into(),
-        ("feed", false) => "Feed".into(),
-        ("lesson", true) => "Bài giảng".into(),
-        ("lesson", false) => "Lesson".into(),
-        ("small", true) => "Bản nhỏ".into(),
-        ("small", false) => "Small".into(),
-        ("main", _) => "Video".into(),
-        (other, _) => {
-            let mut chars = other.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => "Video".into(),
-            }
-        }
-    }
-}
-
 pub fn template_label(name: &str, vi: bool) -> &str {
-    match name {
-        "Một lần quay · Ba tỷ lệ" => {
-            if vi {
-                "Một lần quay · Ba tỷ lệ"
-            } else {
-                "One recording · Three ratios"
-            }
-        }
-        "Bài giảng · Chữ rõ" => {
-            if vi {
-                "Bài giảng · Chữ rõ"
-            } else {
-                "Lecture · Clear text"
-            }
-        }
-        "Ba định dạng tệp" => {
-            if vi {
-                "Ba định dạng tệp"
-            } else {
-                "Three file formats"
-            }
-        }
-        "Dọc và bảng tin" => {
-            if vi {
-                "Dọc và bảng tin"
-            } else {
-                "Vertical and feed"
-            }
-        }
-        other => other,
-    }
+    crate::i18n::labels::template_label(name, crate::i18n::Language::from_vi(vi))
 }
 
 pub fn localize_template(set: &ExportSet, vi: bool) -> ExportSet {
     let mut out = set.clone();
     for output in &mut out.outputs {
-        output.name = display_name(&output.id, &output.preset, vi);
+        output.name = crate::i18n::labels::display_name(
+            &output.id,
+            &output.preset,
+            crate::i18n::Language::from_vi(vi),
+        );
     }
     out
 }
@@ -235,7 +178,11 @@ fn template_output(
             out.id.clone()
         },
         enabled: true,
-        name: display_name(&out.id, &out.preset, vi),
+        name: crate::i18n::labels::display_name(
+            &out.id,
+            &out.preset,
+            crate::i18n::Language::from_vi(vi),
+        ),
         preset: out.preset.clone(),
         level: base.level().to_owned(),
         fit: fit_from(&out.fit),
