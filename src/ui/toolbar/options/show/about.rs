@@ -3,33 +3,29 @@ use crate::core::update::UpdateStatus;
 use crate::ui::toolbar::*;
 
 fn status_line(a: &State, pp: &theme::Palette, vi: bool) -> Option<(String, Color32)> {
-    match &a.update.status {
+    let t = crate::i18n::text(vi);
+    let checked = a
+        .update
+        .last_checked
+        .map(|at| format!("{}: {}", t.last_checked, at.format("%d/%m %H:%M")));
+    let base = match &a.update.status {
         UpdateStatus::Unavailable => None,
-        UpdateStatus::Idle => Some((
-            crate::i18n::text(vi).update_not_checked_yet.to_owned(),
-            pp.muted,
-        )),
-        UpdateStatus::Checking => Some((
-            crate::i18n::text(vi).checking_for_updates.to_owned(),
-            pp.muted,
-        )),
-        UpdateStatus::UpToDate => Some((
-            crate::i18n::text(vi).you_are_up_to_date.to_owned(),
-            pp.muted,
-        )),
-        UpdateStatus::Available(version) => Some((
-            format!("{} {version}", crate::i18n::text(vi).update_available),
-            pp.blue,
-        )),
+        UpdateStatus::Idle => Some((t.update_not_checked_yet.to_owned(), pp.muted)),
+        UpdateStatus::Checking => Some((t.checking_for_updates.to_owned(), pp.muted)),
+        UpdateStatus::UpToDate => Some((t.you_are_up_to_date.to_owned(), pp.muted)),
+        UpdateStatus::Available(version) => {
+            Some((format!("{} {version}", t.update_available), pp.blue))
+        }
         UpdateStatus::Failed(error) => Some((
-            format!(
-                "{} ({})",
-                crate::i18n::text(vi).could_not_check_for_updates,
-                error.code()
-            ),
+            format!("{} ({})", t.could_not_check_for_updates, error.code()),
             pp.warning,
         )),
-    }
+    }?;
+    let (text, color) = base;
+    Some(match checked {
+        Some(checked) => (format!("{text} · {checked}"), color),
+        None => (text, color),
+    })
 }
 
 fn update_notes(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool) {
@@ -155,11 +151,23 @@ pub(super) fn group_other(
         ui.label(format!("v{}", a.update.version_label()));
         ui.label(t.screenshot_and_video_capture_app_for_windows);
     });
+    let mut cmd = None;
+    let checking = matches!(a.update.status, UpdateStatus::Checking);
+    anchor_top(ui, "about.updates", |ui| {
+        ui.horizontal(|ui| {
+            ui.label(t.update);
+            if ui
+                .add_enabled(!checking, Button::new(t.check_for_updates))
+                .clicked()
+            {
+                cmd = Some(Command::CheckUpdate);
+            }
+        });
+    });
     if let Some((text, color)) = status_line(a, pp, vi) {
         ui.label(RichText::new(text).size(12.).color(color));
     }
     update_notes(ui, a, pp, vi);
-    let mut cmd = None;
     if ui.link(update_link(a, vi)).clicked() {
         cmd = Some(Command::InstallUpdate);
     }

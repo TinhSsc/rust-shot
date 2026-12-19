@@ -114,6 +114,7 @@ impl App {
             }
             Command::RetrySave => self.retry_save(),
             Command::InstallUpdate => self.install_update(),
+            Command::CheckUpdate => self.check_update(),
             Command::Cancel => {
                 self.jobs.pending = None;
                 self.bar.countdown = None;

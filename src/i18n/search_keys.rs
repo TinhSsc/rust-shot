@@ -23,6 +23,7 @@ pub const STORAGE: &str = "thu muc mau ten tien to hau to thu muc tam";
 pub const NAME_TEMPLATE: &str = "mau ten prefix suffix index";
 pub const SHORTCUTS_2: &str = "phim tat shortcut to hop";
 pub const ABOUT: &str = "gioi thieu phien ban an xuong khay thoat ung dung";
+pub const ABOUT_UPDATE: &str = "cap nhat kiem tra cap nhat";
 pub const ABOUT_LOGS: &str = "log thu muc nhat ky chuan doan";
 pub const ABOUT_DIAGNOSTICS: &str = "sao chep thong tin chuan doan copy diagnostics";
 pub const ABOUT_TECHNICAL: &str = "thong tin ky thuat windows kien truc duong dan du lieu";

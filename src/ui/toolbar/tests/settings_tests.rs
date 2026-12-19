@@ -427,6 +427,66 @@ fn about_copy_diagnostics_emits_copy_text_command() {
 }
 
 #[test]
+fn about_update_row_checks_manually_and_shows_last_checked_time() {
+    use crate::core::update::{ChannelKind, PackageIdentity, UpdateStatus, UpdateUi, Version4};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.update = UpdateUi {
+        channel: Some(ChannelKind::Beta),
+        installed: Some(PackageIdentity {
+            name: "TinhSsc.RustShot.Beta".into(),
+            version: Version4::parse("0.3.0.4").unwrap(),
+            architecture: "x64".into(),
+        }),
+        status: UpdateStatus::UpToDate,
+        last_checked: Some(
+            chrono::DateTime::parse_from_rfc3339("2026-12-20T09:05:00+07:00")
+                .unwrap()
+                .with_timezone(&chrono::Local),
+        ),
+        ..Default::default()
+    };
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Cập nhật"), "{all:?}");
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Bạn đang dùng bản mới nhất · Kiểm tra lần cuối: 20/12 09:05")),
+        "{all:?}"
+    );
+    let button = text_rect(&out, "Kiểm tra cập nhật").center();
+    let cmd = click_at(&ctx, &mut s, button);
+    assert!(matches!(cmd, Some(Command::CheckUpdate)));
+}
+
+#[test]
+fn about_update_button_is_disabled_while_checking() {
+    use crate::core::update::UpdateStatus;
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.update.status = UpdateStatus::Checking;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(
+        all.iter().any(|t| t.contains("Đang kiểm tra bản mới…")),
+        "{all:?}"
+    );
+    let button = text_rect(&out, "Kiểm tra cập nhật").center();
+    let cmd = click_at(&ctx, &mut s, button);
+    assert!(cmd.is_none());
+}
+
+#[test]
 fn settings_groups_and_keyboard_fields_follow_both_themes() {
     for dark in [false, true] {
         let ctx = Context::default();

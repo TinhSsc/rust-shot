@@ -98,6 +98,7 @@ pub struct UpdateUi {
     pub installed: Option<PackageIdentity>,
     pub status: UpdateStatus,
     pub next_due: Option<Instant>,
+    pub last_checked: Option<chrono::DateTime<chrono::Local>>,
     pub pending_install: bool,
     pub install_failed: bool,
 }
@@ -114,6 +115,7 @@ impl UpdateUi {
                 UpdateStatus::Unavailable
             },
             next_due: channel.map(|_| Instant::now() + STARTUP_DELAY),
+            last_checked: None,
             channel,
             installed,
             pending_install: false,
@@ -154,6 +156,7 @@ impl UpdateUi {
     }
 
     pub fn finish(&mut self, result: Result<CheckResult, UpdateError>, now: Instant) {
+        self.last_checked = Some(chrono::Local::now());
         self.status = match result {
             Ok(CheckResult::UpToDate) => UpdateStatus::UpToDate,
             Ok(CheckResult::Available(version)) => UpdateStatus::Available(version),

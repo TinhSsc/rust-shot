@@ -180,6 +180,13 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     ),
     (
         5,
+        |t| t.update,
+        crate::i18n::search_keys::ABOUT_UPDATE,
+        SettingsSection::None,
+        "about.updates",
+    ),
+    (
+        5,
         |t| t.logs_folder,
         crate::i18n::search_keys::ABOUT_LOGS,
         SettingsSection::AboutAdvanced,
@@ -386,6 +393,24 @@ mod tests {
             hit.title == "Chất lượng ảnh"
                 && hit.section == SettingsSection::PhotoAdvanced
                 && hit.anchor == "photo.advanced"
+        }));
+    }
+
+    #[test]
+    fn search_hits_about_update_entry_carries_update_anchor() {
+        let vi = search_hits("cap nhat", true);
+        assert!(vi.iter().any(|hit| {
+            hit.title == "Cập nhật"
+                && hit.group == "Giới thiệu"
+                && hit.section == SettingsSection::None
+                && hit.anchor == "about.updates"
+        }));
+        let en = search_hits("update", false);
+        assert!(en.iter().any(|hit| {
+            hit.title == "Update"
+                && hit.group == "About"
+                && hit.section == SettingsSection::None
+                && hit.anchor == "about.updates"
         }));
     }
 

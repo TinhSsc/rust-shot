@@ -50,6 +50,15 @@ fn timeout_result_is_reported_as_check_failure() {
 }
 
 #[test]
+fn finish_records_last_checked_after_every_completed_check() {
+    let mut ui = UpdateUi::detect(Some(pkg("TinhSsc.RustShot.Beta", "0.3.0.4", "x64")));
+    assert!(ui.last_checked.is_none());
+    ui.begin_check();
+    ui.finish(Ok(CheckResult::UpToDate), Instant::now());
+    assert!(ui.last_checked.is_some());
+}
+
+#[test]
 fn install_is_deferred_while_recording_or_exporting() {
     let mut ui = UpdateUi::default();
     assert!(!ui.queue_install(true));
