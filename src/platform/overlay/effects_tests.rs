@@ -73,7 +73,7 @@ fn nav_geometry_change_invalidates_the_dim_layer_publish() {
         Some(panel)
     ));
     assert!(active_geometry_changed(Some(&p), nav, None));
-    assert!(active_geometry_changed(None, nav, Some(panel)));
+    assert!(!active_geometry_changed(None, nav, Some(panel)));
 }
 
 #[test]

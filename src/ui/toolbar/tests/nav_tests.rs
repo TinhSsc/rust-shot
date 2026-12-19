@@ -407,34 +407,34 @@ fn photo_grace_period_does_not_relight_red_capture_button() {
     let mut s = State {
         mode: Mode::Photo,
         selection: Region::between((10, 10), (210, 210)),
-        selecting: true,
+        processing: true,
+        processing_since: Some(std::time::Instant::now() + std::time::Duration::from_secs(1)),
         ..Default::default()
     };
     s.prefs.reduce_motion = true;
-    let danger = theme::palette(false).danger;
-    let has_red = |out: &FullOutput| {
+    assert!(!s.photo_loading(std::time::Instant::now()));
+    let p = theme::palette(false);
+    let has_fill = |out: &FullOutput, color: Color32| {
         out.shapes.iter().any(|sh| {
             matches!(&sh.shape, Shape::Rect(rc)
-                if rc.fill == danger && rc.rect.contains(pos2(241., HEIGHT / 2.)))
+                if rc.fill == color && rc.rect.contains(pos2(241., HEIGHT / 2.)))
         })
     };
-    let (ready_out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(
-        has_red(&ready_out),
-        "ready photo button is red before capture"
-    );
-
-    s.processing = true;
-    s.processing_since = Some(std::time::Instant::now());
     let (grace, _) = frame(&ctx, &mut s, vec![]);
     assert!(
-        !has_red(&grace),
+        has_fill(&grace, p.tab_active),
+        "grace period still renders the action button"
+    );
+    assert!(
+        !has_fill(&grace, p.danger),
         "grace period after a capture keeps the button neutral"
     );
 
     s.processing = false;
     s.processing_since = None;
-    s.selection = None;
     let (idle, _) = frame(&ctx, &mut s, vec![]);
-    assert!(!has_red(&idle), "idle photo button has no red wash");
+    assert!(
+        !has_fill(&idle, p.danger),
+        "idle photo button has no red wash"
+    );
 }

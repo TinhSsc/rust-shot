@@ -213,6 +213,8 @@ pub fn flash_clipped(dst: &mut [u32], stride: usize, r: Region, alpha: u8, clip:
         dst[offset + l..offset + right].fill(crate::core::theme::native::white(alpha));
     }
 }
+const BYTE_MASK: u32 = u8::MAX as u32;
+
 pub fn cut_rounded(pixels: &mut [u32], stride: usize, r: Region, radius: f32, clip: Region) {
     if r.w <= 0 || r.h <= 0 {
         return;
@@ -271,9 +273,9 @@ pub fn cut_rounded(pixels: &mut [u32], stride: usize, r: Region, radius: f32, cl
                 continue;
             }
             let f = 1. - cov;
-            let b = ((old & 0xff) as f32 * f).round() as u32;
-            let g = (((old >> 8) & 0xff) as f32 * f).round() as u32;
-            let rr = (((old >> 16) & 0xff) as f32 * f).round() as u32;
+            let b = ((old & BYTE_MASK) as f32 * f).round() as u32;
+            let g = (((old >> 8) & BYTE_MASK) as f32 * f).round() as u32;
+            let rr = (((old >> 16) & BYTE_MASK) as f32 * f).round() as u32;
             let a = ((alpha as f32) * f).round() as u32;
             pixels[idx] = (a << 24) | (rr << 16) | (g << 8) | b;
         }
