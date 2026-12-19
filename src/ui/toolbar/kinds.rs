@@ -48,6 +48,7 @@ pub enum Command {
     Reveal(PathBuf),
     Copy(PathBuf),
     CopyPath(PathBuf),
+    CopyText(String),
     RetryDeferred(String),
     Remove(PathBuf),
     Forget(PathBuf),
@@ -157,6 +158,7 @@ pub enum SettingsSection {
     PhotoAdvanced,
     VideoAdvanced,
     StorageAdvanced,
+    AboutAdvanced,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SettingsJump {

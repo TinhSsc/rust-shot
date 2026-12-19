@@ -349,6 +349,80 @@ fn about_shows_check_error_separately_and_deferred_install_state() {
 }
 
 #[test]
+fn about_hide_button_uses_tray_label_and_advanced_group_is_collapsed() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Ẩn xuống khay"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Chạy ngầm"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Nâng cao"), "{all:?}");
+    assert!(
+        !all.iter().any(|t| t == "Sao chép thông tin chẩn đoán"),
+        "{all:?}"
+    );
+}
+
+#[test]
+fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    for label in [
+        "Thư mục log",
+        "Sao chép thông tin chẩn đoán",
+        "Thông tin kỹ thuật",
+        "Phiên bản Windows",
+        "Kiến trúc",
+        "Đường dẫn dữ liệu",
+    ] {
+        assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+    }
+}
+
+#[test]
+fn about_copy_diagnostics_emits_copy_text_command() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let copy = text_rect(&out, "Copy").center();
+    let cmd = click_at(&ctx, &mut s, copy);
+    match cmd {
+        Some(Command::CopyText(text)) => {
+            assert!(text.contains("rust-shot v"), "{text}");
+            assert!(text.contains("Windows version:"), "{text}");
+            assert!(text.contains("Architecture:"), "{text}");
+            assert!(text.contains("Data path:"), "{text}");
+        }
+        _ => panic!("expected CopyText command"),
+    }
+}
+
+#[test]
 fn settings_groups_and_keyboard_fields_follow_both_themes() {
     for dark in [false, true] {
         let ctx = Context::default();

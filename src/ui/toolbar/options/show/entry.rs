@@ -44,6 +44,6 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
         1 => group_1(ui, p, &pp, vi, open(SettingsSection::PhotoAdvanced)),
         2 => group_2(ui, p, &pp, vi, open(SettingsSection::VideoAdvanced)),
         3 => group_4(ui, p, &pp, vi, t, open(SettingsSection::StorageAdvanced)),
-        _ => group_other(ui, a, &pp, vi),
+        _ => group_other(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }
 }

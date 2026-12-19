@@ -178,6 +178,27 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
         SettingsSection::None,
         "about.top",
     ),
+    (
+        5,
+        |t| t.logs_folder,
+        crate::i18n::search_keys::ABOUT_LOGS,
+        SettingsSection::AboutAdvanced,
+        "about.advanced",
+    ),
+    (
+        5,
+        |t| t.copy_diagnostics,
+        crate::i18n::search_keys::ABOUT_DIAGNOSTICS,
+        SettingsSection::AboutAdvanced,
+        "about.advanced",
+    ),
+    (
+        5,
+        |t| t.technical_info,
+        crate::i18n::search_keys::ABOUT_TECHNICAL,
+        SettingsSection::AboutAdvanced,
+        "about.advanced",
+    ),
 ];
 
 mod show;
@@ -365,6 +386,24 @@ mod tests {
             hit.title == "Chất lượng ảnh"
                 && hit.section == SettingsSection::PhotoAdvanced
                 && hit.anchor == "photo.advanced"
+        }));
+    }
+
+    #[test]
+    fn search_hits_about_advanced_entries_open_about_advanced_section() {
+        let vi = search_hits("chuan doan", true);
+        assert!(vi.iter().any(|hit| {
+            hit.title == "Sao chép thông tin chẩn đoán"
+                && hit.group == "Giới thiệu"
+                && hit.section == SettingsSection::AboutAdvanced
+                && hit.anchor == "about.advanced"
+        }));
+        let en = search_hits("diagnostics", false);
+        assert!(en.iter().any(|hit| {
+            hit.title == "Copy diagnostics"
+                && hit.group == "About"
+                && hit.section == SettingsSection::AboutAdvanced
+                && hit.anchor == "about.advanced"
         }));
     }
 
