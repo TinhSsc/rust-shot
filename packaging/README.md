@@ -19,3 +19,13 @@ Rust Shot is released as a signed x64 MSIX package and updated through Windows A
 3. The unique versioned MSIX asset is uploaded to GitHub Releases. Existing feed-targeted packages are never overwritten.
 4. `verify-download.ps1` downloads the public asset anonymously and verifies checksum and signature.
 5. `publish-feed.ps1` generates the channel `.appinstaller`, commits it to `docs/` through the GitHub API, and waits until the fixed HTTPS feed serves the new version without redirects.
+
+## Standalone EXE builds (Velopack)
+
+In addition to the MSIX package, the release workflow builds standalone Windows x64 EXE artifacts with Velopack CLI 1.2.161:
+
+- `rust-shot-win-Setup.exe`: per-user installer built by Velopack (unsigned in CI unless signing is configured).
+- `rust-shot-win-Portable.zip`: portable ZIP containing `rust-shot.exe`.
+- `RELEASES`, `releases.win.json`, `assets.win.json`, and `*-full.nupkg`: Velopack release metadata used for future EXE update packaging.
+
+The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to the same GitHub Release as the MSIX. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.

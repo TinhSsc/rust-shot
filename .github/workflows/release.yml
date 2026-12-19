@@ -105,6 +105,37 @@ jobs:
           RUST_SHOT_BUILD_ID: ${{ steps.meta.outputs.build_id }}
         run: cargo build --locked --release
 
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Pack EXE (Velopack Setup + Portable)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cargoVersion = "${{ steps.meta.outputs.version }}"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $packVersion = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            $packVersion = "$cargoVersion-beta.${{ github.run_number }}"
+          }
+          $pub = "target/velopack/publish"
+          $out = "target/velopack/Releases"
+          New-Item -ItemType Directory -Force -Path $pub, $out | Out-Null
+          Copy-Item "target/build-cache/release/rust-shot.exe" (Join-Path $pub "rust-shot.exe") -Force
+          vpk pack -u rust-shot -v $packVersion -r win-x64 -p $pub -e rust-shot.exe --packTitle "Rust Shot" --packAuthors "TinhSsc" -o $out
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack failed ($LASTEXITCODE)" }
+          $setup = Get-ChildItem $out -Filter "*Setup.exe" | Select-Object -First 1
+          $portable = Get-ChildItem $out -Filter "*Portable.zip" | Select-Object -First 1
+          if (-not $setup -or -not $portable) { throw "Velopack did not produce Setup.exe or Portable.zip" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead($portable.FullName)
+          try {
+            $entry = $z.Entries | Where-Object FullName -eq 'rust-shot.exe'
+            if (-not $entry) { throw "Portable zip missing rust-shot.exe" }
+          } finally { $z.Dispose() }
+          Write-Host ("Velopack Setup: " + $setup.Name + " (" + $setup.Length + " bytes)")
+          Write-Host ("Velopack Portable: " + $portable.Name + " (" + $portable.Length + " bytes)")
+
       - name: Build and sign MSIX
         id: msix
         shell: pwsh
@@ -122,6 +153,7 @@ jobs:
           path: |
             target/ci-dist/${{ steps.msix.outputs.msix_name }}
             target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
+            target/velopack/Releases/*
           if-no-files-found: error
 
       - name: Publish rolling beta release
@@ -140,10 +172,17 @@ jobs:
             Build: ${{ steps.meta.outputs.build_id }}
 
             Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
+            Or download the standalone Windows EXE build: rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
             This project is still beta; expect breaking changes.
           files: |
             target/ci-dist/${{ steps.msix.outputs.msix_name }}
             target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
+            target/velopack/Releases/*-Setup.exe
+            target/velopack/Releases/*-Portable.zip
+            target/velopack/Releases/RELEASES
+            target/velopack/Releases/releases.win.json
+            target/velopack/Releases/assets.win.json
+            target/velopack/Releases/*-full.nupkg
 
       - name: Publish tagged beta release
         if: github.ref_type == 'tag'
@@ -162,9 +201,16 @@ jobs:
             Build: ${{ steps.meta.outputs.build_id }}
 
             Install or update through Windows App Installer: ${{ steps.meta.outputs.feed_url }}
+            Or download the standalone Windows EXE build: rust-shot-win-Setup.exe (installer) or rust-shot-win-Portable.zip (portable).
           files: |
             target/ci-dist/${{ steps.msix.outputs.msix_name }}
             target/ci-dist/${{ steps.msix.outputs.msix_name }}.sha256
+            target/velopack/Releases/*-Setup.exe
+            target/velopack/Releases/*-Portable.zip
+            target/velopack/Releases/RELEASES
+            target/velopack/Releases/releases.win.json
+            target/velopack/Releases/assets.win.json
+            target/velopack/Releases/*-full.nupkg
 
       - name: Verify published MSIX anonymously
         shell: pwsh
