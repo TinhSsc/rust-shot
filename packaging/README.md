@@ -28,4 +28,4 @@ In addition to the MSIX package, the release workflow builds standalone Windows 
 - `rust-shot-win-Portable.zip`: portable ZIP containing `rust-shot.exe`.
 - `RELEASES`, `releases.win.json`, `assets.win.json`, and `*-full.nupkg`: Velopack release metadata used for future EXE update packaging.
 
-The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to the same GitHub Release as the MSIX. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.
+The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to a separate rolling GitHub Release (`beta-exe`), while the MSIX stays in the `beta` release. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.
