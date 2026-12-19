@@ -1,6 +1,13 @@
 use super::super::super::*;
 use super::{record_tip, Nav};
 
+struct ActionFlags {
+    ready: bool,
+    photo_busy: bool,
+    photo_loading: bool,
+    video: bool,
+}
+
 impl Nav<'_> {
     fn idle_metrics(&self, narrow: bool) -> (f32, f32) {
         let w = self.r.width()
@@ -52,7 +59,17 @@ impl Nav<'_> {
             .idle_video_button(a, x, ready, video, extra, narrow)
             .or(cmd);
         cmd = self
-            .idle_action_button(a, x, ready, photo_busy, photo_loading, video, extra)
+            .idle_action_button(
+                a,
+                x,
+                ActionFlags {
+                    ready,
+                    photo_busy,
+                    photo_loading,
+                    video,
+                },
+                extra,
+            )
             .or(cmd);
         let shift = (w - base).clamp(-8., 96.);
         if !narrow && self.reveal(350. + shift) {
@@ -242,12 +259,15 @@ impl Nav<'_> {
         &mut self,
         a: &mut State,
         x: f32,
-        ready: bool,
-        photo_busy: bool,
-        photo_loading: bool,
-        video: bool,
+        flags: ActionFlags,
         extra: f32,
     ) -> Option<Command> {
+        let ActionFlags {
+            ready,
+            photo_busy,
+            photo_loading,
+            video,
+        } = flags;
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;

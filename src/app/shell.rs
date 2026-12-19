@@ -184,7 +184,7 @@ fn logo_rgba(px: u32) -> Vec<u8> {
         &mut pixmap.as_mut(),
     );
     let mut rgba = pixmap.data().to_vec();
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         let a = pixel[3] as u16;
         if a == 0 || a == 255 {
             continue;
