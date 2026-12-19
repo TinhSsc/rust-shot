@@ -101,6 +101,18 @@ fn mode_defaults_to_photo_and_round_trips() {
 }
 
 #[test]
+fn language_defaults_to_english_when_missing_and_round_trips() {
+    let p: Preferences = serde_json::from_str(r#"{"prefix":"abc"}"#).unwrap();
+    assert_eq!(p.lang, Language::En);
+    assert_eq!(Preferences::default().lang, Language::En);
+    assert_eq!(Language::default(), Language::En);
+    let explicit: Preferences = serde_json::from_str(r#"{"lang":"Vi"}"#).unwrap();
+    assert_eq!(explicit.lang, Language::Vi);
+    let back: Preferences = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(back.lang, Language::En);
+}
+
+#[test]
 fn portable_config_migrates_without_deleting_old_files() {
     let dir = std::env::temp_dir().join(format!("rust-shot-migrate-{}", std::process::id()));
     let legacy = dir.join("legacy");

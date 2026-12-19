@@ -58,8 +58,8 @@ pub struct Text {
 
 #[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 pub enum Language {
-    #[default]
     Vi,
+    #[default]
     En,
 }
 impl Language {
