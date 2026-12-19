@@ -289,22 +289,21 @@ impl App {
         error: bool,
     ) -> &'static str {
         let t = self.bar.prefs.lang.text();
-        let title = if manual {
-            self.bar.prefs.lang.text().captured_not_saved
+        if manual {
+            t.captured_not_saved
         } else if saved_ok && copied_ok {
-            self.bar.prefs.lang.text().saved_and_copied
+            t.saved_and_copied
         } else if saved_ok && copy_failed {
-            self.bar.prefs.lang.text().saved_copy_failed
+            t.saved_copy_failed
         } else if copied_ok && save_failed {
-            self.bar.prefs.lang.text().copied_save_failed
+            t.copied_save_failed
         } else if error {
             t.notice_photo_fail
         } else if copied_ok {
             t.notice_copied
         } else {
             t.notice_photo
-        };
-        title
+        }
     }
     fn finish_photo_notice(
         &mut self,
