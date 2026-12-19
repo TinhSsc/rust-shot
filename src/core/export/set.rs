@@ -43,6 +43,7 @@ pub struct UserTemplate {
     pub set: ExportSet,
 }
 
+#[cfg(test)]
 fn duplicate_suffix(vi: bool) -> &'static str {
     if vi {
         "bản sao"
@@ -99,7 +100,6 @@ impl Default for ExportConfig {
         }
     }
 }
-#[allow(dead_code)]
 impl ExportConfig {
     pub fn applied_outputs(&self) -> usize {
         self.applied.as_ref().map_or(1, |s| s.enabled_count())
@@ -117,9 +117,7 @@ impl ExportConfig {
             self.draft = applied.clone();
         }
     }
-    pub fn template_names(&self) -> Vec<String> {
-        self.templates.iter().map(|t| t.name.clone()).collect()
-    }
+    #[cfg(test)]
     pub fn template_exists(&self, name: &str) -> bool {
         self.templates.iter().any(|t| t.name == name.trim())
     }
@@ -141,6 +139,7 @@ impl ExportConfig {
             });
         }
     }
+    #[cfg(test)]
     pub fn rename_template(&mut self, old: &str, new: &str) -> bool {
         let new = new.trim();
         if new.is_empty() || old == new || self.template_exists(new) {
@@ -156,9 +155,11 @@ impl ExportConfig {
         }
         true
     }
+    #[cfg(test)]
     pub fn duplicate_template(&mut self, name: &str) -> Option<String> {
         self.duplicate_template_lang(name, true)
     }
+    #[cfg(test)]
     pub fn duplicate_template_lang(&mut self, name: &str, vi: bool) -> Option<String> {
         let t = self.templates.iter().find(|t| t.name == name)?.clone();
         let mut candidate = format!("{name} ({})", duplicate_suffix(vi));
@@ -181,6 +182,7 @@ impl ExportConfig {
             self.default_template.clear();
         }
     }
+    #[cfg(test)]
     pub fn apply_default_template(&mut self) {
         self.apply_default_template_lang(true);
     }
@@ -196,9 +198,5 @@ impl ExportConfig {
         if let Some(set) = crate::core::export::catalog::template_by_name(&name) {
             self.draft = crate::core::export::catalog::localize_template(&set, vi);
         }
-    }
-    pub fn invalidate_probe(&mut self) {
-        self.probe.checked = false;
-        self.probe.fingerprint.clear();
     }
 }

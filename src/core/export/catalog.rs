@@ -74,22 +74,6 @@ pub fn preset_id(platform: &str, level: &str) -> Option<&'static str> {
         .map(|p| p.id.as_str())
 }
 
-#[allow(dead_code)]
-pub fn level_label(level: &str, vi: bool) -> &'static str {
-    match (level, vi) {
-        ("low", true) => "Thấp",
-        ("low", false) => "Low",
-        ("medium", true) => "Trung bình",
-        ("medium", false) => "Medium",
-        ("high", true) => "Cao",
-        ("high", false) => "High",
-        ("very-high", true) => "Rất cao",
-        ("very-high", false) => "Very high",
-        (_, true) => "Tuỳ chỉnh",
-        (_, false) => "Custom",
-    }
-}
-
 pub fn ratio_label(width: u32, height: u32) -> String {
     let g = gcd(width.max(1), height.max(1));
     let (w, h) = (width.max(1) / g, height.max(1) / g);

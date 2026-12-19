@@ -19,17 +19,6 @@ use std::{
     time::Instant,
 };
 
-#[allow(dead_code)]
-pub fn record(
-    plan: ResolvedPlan,
-    control: Control,
-    statuses: Arc<Mutex<Vec<BranchStatus>>>,
-    t: Text,
-    grab: impl FnMut(&mut Bitmap) -> bool,
-) -> SessionOutcome {
-    record_with_keep(plan, control, statuses, t, grab, KeepSource::Off)
-}
-
 pub fn record_with_keep(
     plan: ResolvedPlan,
     control: Control,
@@ -125,19 +114,6 @@ pub struct RetryOptions {
     pub dir: Option<PathBuf>,
     pub name: Option<String>,
     pub keep: KeepSource,
-}
-
-#[allow(dead_code)]
-pub fn convert_all(plan: &ResolvedPlan, t: Text) -> Result<Vec<OutputResult>, String> {
-    let source = manifest::session_dir(&plan.session_id).join("source.mp4");
-    if !source.is_file() {
-        return Err("missing source recording".into());
-    }
-    Ok(plan
-        .outputs
-        .iter()
-        .map(|output| convert_one(output, &source, t))
-        .collect())
 }
 
 pub fn retry_failed(
@@ -284,16 +260,6 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
             }
         }
     }
-}
-
-#[allow(dead_code)]
-pub fn plan_path(session: &str) -> PathBuf {
-    manifest::session_dir(session).join("plan.json")
-}
-
-#[allow(dead_code)]
-fn session_dir(session: &str) -> PathBuf {
-    manifest::session_dir(session)
 }
 
 fn statuses_of(plan: &ResolvedPlan) -> Arc<Mutex<Vec<BranchStatus>>> {

@@ -7,7 +7,8 @@ param(
     [string]$SdkVersion = '10.0.26100.0',
     [string]$CertificateBase64 = $env:MSIX_CERT_PFX_BASE64,
     [string]$CertificatePassword = $env:MSIX_CERT_PASSWORD,
-    [string]$TimestampUrl = 'http://timestamp.digicert.com'
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
+    [switch]$SkipTrustVerify
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -72,9 +73,13 @@ try {
     $signArgs += $msixPath
     & $signtool @signArgs
     if ($LASTEXITCODE -ne 0) { throw "SignTool sign failed ($LASTEXITCODE)" }
-    Enable-CiCertificateTrust $cert
-    & $signtool verify /pa /v $msixPath
-    if ($LASTEXITCODE -ne 0) { throw "SignTool verify failed ($LASTEXITCODE); the signing certificate chain must be trusted on the build machine" }
+    if ($SkipTrustVerify) {
+        Write-Output 'Local development package: skipped trust-chain verification'
+    } else {
+        Enable-CiCertificateTrust $cert
+        & $signtool verify /pa /v $msixPath
+        if ($LASTEXITCODE -ne 0) { throw "SignTool verify failed ($LASTEXITCODE); the signing certificate chain must be trusted on the build machine" }
+    }
     $hash = (Get-FileHash -LiteralPath $msixPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $shaPath = "$msixPath.sha256"
     "$hash  $assetName" | Set-Content -LiteralPath $shaPath -Encoding ascii

@@ -42,9 +42,3 @@ pub struct Ctx<'a> {
     pub sc: &'a mut ShortcutUi,
     pub sc_errors: &'a [Option<Failure>; crate::core::shortcuts::COUNT],
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(dead_code)]
-pub enum Action {
-    None,
-}

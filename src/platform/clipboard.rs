@@ -105,8 +105,3 @@ pub fn copy_image(img: &RgbaImage, protect: bool) -> Result<(), String> {
     }
     Err(last)
 }
-
-#[allow(dead_code)]
-pub fn retry_delays() -> &'static [u64] {
-    &RETRY_MS
-}

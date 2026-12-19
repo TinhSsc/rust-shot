@@ -1,7 +1,6 @@
 use crate::i18n::Text;
 use crate::ui::toolbar::*;
 
-#[allow(unused_mut)]
 pub(super) fn group_4(
     ui: &mut Ui,
     p: &mut Preferences,

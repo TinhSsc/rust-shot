@@ -188,30 +188,6 @@ pub enum Fit {
     Blur,
     Cover,
 }
-#[allow(dead_code)]
-impl Fit {
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Contain => "contain",
-            Self::Blur => "blur",
-            Self::Cover => "cover",
-        }
-    }
-    pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Contain, true) => "Giữ đủ",
-            (Self::Contain, false) => "Contain",
-            (Self::Blur, true) => "Nền mờ",
-            (Self::Blur, false) => "Blur",
-            (Self::Cover, true) => "Cắt đầy",
-            (Self::Cover, false) => "Cover",
-        }
-    }
-    pub fn all() -> [Self; 3] {
-        [Self::Contain, Self::Blur, Self::Cover]
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Container {
@@ -241,7 +217,7 @@ impl Container {
             _ => Codec::H264,
         }
     }
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn audio_codec(self) -> &'static str {
         match self {
             Self::Webm => "libopus",
@@ -343,17 +319,4 @@ pub enum RunMode {
     Auto,
     Simultaneous,
     Deferred,
-}
-#[allow(dead_code)]
-impl RunMode {
-    pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Auto, true) => "Tự động",
-            (Self::Auto, false) => "Automatic",
-            (Self::Simultaneous, true) => "Đồng thời",
-            (Self::Simultaneous, false) => "Simultaneous",
-            (Self::Deferred, true) => "Ghi nguồn rồi xuất",
-            (Self::Deferred, false) => "Record source, then export",
-        }
-    }
 }

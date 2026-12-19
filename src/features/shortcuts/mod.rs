@@ -11,5 +11,5 @@ mod shortcut_ui_tests;
 mod tests;
 pub mod ui;
 
-#[allow(unused_imports)]
+#[cfg(test)]
 pub use crate::core::shortcuts::*;

@@ -1,7 +1,6 @@
 use super::super::slider;
 use crate::ui::toolbar::*;
 
-#[allow(unused_mut)]
 pub(super) fn group_2(
     ui: &mut Ui,
     p: &mut Preferences,

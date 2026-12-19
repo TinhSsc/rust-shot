@@ -106,7 +106,7 @@ impl State {
             ..Default::default()
         }
     }
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn ready(&mut self) {
         self.folded = false;
         self.panel = Panel::None;

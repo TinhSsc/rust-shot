@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum KeepSource {
@@ -32,7 +30,6 @@ pub enum MergeLayout {
 }
 use crate::Region;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -85,9 +82,6 @@ impl Source {
         }
         out
     }
-    pub fn valid(&self, screen: Region) -> bool {
-        self.area.w >= 2 && self.area.h >= 2 && self.area.intersection(screen) == Some(self.area)
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,25 +97,24 @@ pub struct SourceGroup {
 }
 
 impl SourceGroup {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::default()
     }
     pub fn len(&self) -> usize {
         self.sources.len()
     }
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.sources.is_empty()
     }
+    #[cfg(test)]
     pub fn has_sources(&self) -> bool {
         !self.sources.is_empty()
     }
     pub fn selected(&self) -> Option<&Source> {
         let id = self.selected?;
         self.sources.iter().find(|s| s.id == id)
-    }
-    pub fn selected_mut(&mut self) -> Option<&mut Source> {
-        let id = self.selected?;
-        self.sources.iter_mut().find(|s| s.id == id)
     }
     fn snapshot(&self) -> Vec<Source> {
         self.sources.clone()
@@ -135,12 +128,6 @@ impl SourceGroup {
             }
         }
         self.redo.clear();
-    }
-    pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
-    }
-    pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
     }
     pub fn undo(&mut self) -> bool {
         let Some(prev) = self.undo.pop() else {
@@ -191,20 +178,6 @@ impl SourceGroup {
         self.selected = Some(id);
         id
     }
-    pub fn add_source(&mut self, mut source: Source) -> u64 {
-        self.push_undo();
-        self.next_id = self.next_id.max(source.id) + 1;
-        if source.id == 0 {
-            source.id = self.next_id;
-        }
-        let index = self.sources.len();
-        if source.label.is_empty() {
-            source.label = Source::label_for(index);
-        }
-        self.selected = Some(source.id);
-        self.sources.push(source);
-        self.sources.last().unwrap().id
-    }
     pub fn remove(&mut self, id: u64) -> bool {
         if !self.sources.iter().any(|s| s.id == id) {
             return false;
@@ -220,14 +193,7 @@ impl SourceGroup {
         }
         true
     }
-    pub fn select(&mut self, id: u64) -> bool {
-        if self.sources.iter().any(|s| s.id == id) {
-            self.selected = Some(id);
-            true
-        } else {
-            false
-        }
-    }
+    #[cfg(test)]
     pub fn reorder(&mut self, from: usize, to: usize) -> bool {
         if from >= self.sources.len() || to >= self.sources.len() || from == to {
             return false;
@@ -254,6 +220,7 @@ impl SourceGroup {
         self.sources[index].area = area;
         true
     }
+    #[cfg(test)]
     pub fn move_selected(&mut self, dx: i32, dy: i32, bounds: Region) -> bool {
         let Some(src) = self.selected() else {
             return false;
@@ -263,6 +230,7 @@ impl SourceGroup {
         area.y = (area.y + dy).clamp(bounds.y, bounds.y + bounds.h - area.h);
         self.update_selected(area)
     }
+    #[cfg(test)]
     pub fn resize_selected(&mut self, dw: i32, dh: i32, bounds: Region) -> bool {
         let Some(src) = self.selected() else {
             return false;
@@ -272,15 +240,14 @@ impl SourceGroup {
         area.h = (area.h + dh).clamp(2, (bounds.y + bounds.h - area.y).max(2));
         self.update_selected(area)
     }
+    #[cfg(test)]
     pub fn mask(&self) -> Vec<Region> {
         self.sources.iter().map(|s| s.area).collect()
     }
     pub fn areas(&self) -> Vec<Region> {
         self.sources.iter().map(|s| s.area).collect()
     }
-    pub fn remember(&self) -> Vec<Region> {
-        self.areas()
-    }
+    #[cfg(test)]
     pub fn restore_areas(areas: &[Region], screen: Region) -> (Self, Vec<usize>) {
         let mut group = Self::new();
         let mut invalid = Vec::new();
@@ -293,6 +260,7 @@ impl SourceGroup {
         }
         (group, invalid)
     }
+    #[cfg(test)]
     pub fn restore(&mut self, areas: &[Region], screen: Region) -> Vec<usize> {
         self.push_undo();
         self.sources.clear();
@@ -314,6 +282,7 @@ impl SourceGroup {
         self.selected = self.sources.last().map(|s| s.id);
         invalid
     }
+    #[cfg(test)]
     pub fn expected_outputs(&self, mode: SourceMode) -> usize {
         use SourceMode::*;
         let n = self.sources.len();
@@ -330,29 +299,6 @@ impl SourceGroup {
             }
         }
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Drafts {
-    pub photo: Vec<Region>,
-    pub video: SourceGroup,
-    pub selected_photo: Option<usize>,
-}
-
-impl Drafts {
-    pub fn video_has_sources(&self) -> bool {
-        self.video.has_sources()
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RecentSource {
-    pub kind: SourceKind,
-    pub area: Region,
-    pub identity: Option<String>,
-    pub path: Option<PathBuf>,
 }
 
 #[cfg(test)]

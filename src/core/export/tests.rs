@@ -170,8 +170,10 @@ fn i18n_duplicate_template_suffix_follows_language() {
 
 #[test]
 fn i18n_default_template_applies_localized_output_names() {
-    let mut c = ExportConfig::default();
-    c.default_template = "Một lần quay · Ba tỷ lệ".into();
+    let mut c = ExportConfig {
+        default_template: "Một lần quay · Ba tỷ lệ".into(),
+        ..Default::default()
+    };
     c.apply_default_template_lang(false);
     assert_eq!(c.draft.outputs[2].name, "Square");
     assert_eq!(c.draft.template, "Một lần quay · Ba tỷ lệ");
