@@ -44,23 +44,7 @@ pub fn preset(id: &str) -> Option<&'static Preset> {
 }
 
 pub fn platform_label(platform: &str, vi: bool) -> &'static str {
-    match platform {
-        "youtube" => "YouTube",
-        "tiktok" => "TikTok",
-        "instagram" => "Instagram",
-        "facebook" => "Facebook",
-        "linkedin" => "LinkedIn",
-        "x" => "X",
-        "vimeo" => "Vimeo",
-        "twitch" => "Twitch",
-        _ => {
-            if vi {
-                "Tuỳ chỉnh"
-            } else {
-                "Custom"
-            }
-        }
-    }
+    crate::i18n::labels::platform(platform, crate::i18n::Language::from_vi(vi))
 }
 
 pub fn preset_id(platform: &str, level: &str) -> Option<&'static str> {

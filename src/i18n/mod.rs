@@ -1,4 +1,5 @@
 mod en;
+pub mod labels;
 pub mod messages;
 mod vi;
 macro_rules! text {
@@ -139,6 +140,13 @@ impl Language {
         match self {
             Self::Vi => &vi::TEXT,
             Self::En => &en::TEXT,
+        }
+    }
+    pub fn from_vi(vi: bool) -> Self {
+        if vi {
+            Self::Vi
+        } else {
+            Self::En
         }
     }
 }

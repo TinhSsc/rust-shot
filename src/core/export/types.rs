@@ -13,18 +13,7 @@ pub enum FrameLayout {
 }
 impl FrameLayout {
     pub fn label(self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Contain, true) => "Giữ đủ",
-            (Self::Contain, false) => "Contain",
-            (Self::Fill, true) => "Đầy khung",
-            (Self::Fill, false) => "Fill",
-            (Self::Top, true) => "Lệch trên",
-            (Self::Top, false) => "Top",
-            (Self::Bottom, true) => "Lệch dưới",
-            (Self::Bottom, false) => "Bottom",
-            (Self::Free, true) => "Tự do",
-            (Self::Free, false) => "Free",
-        }
+        crate::i18n::labels::frame_layout(self, crate::i18n::Language::from_vi(vi))
     }
     pub fn all() -> [Self; 5] {
         [
@@ -62,18 +51,7 @@ impl Background {
         }
     }
     pub fn label(&self, vi: bool) -> &'static str {
-        match (self, vi) {
-            (Self::Blur { .. }, true) => "Nền mờ",
-            (Self::Blur { .. }, false) => "Blur",
-            (Self::Solid { .. }, true) => "Màu đơn",
-            (Self::Solid { .. }, false) => "Solid",
-            (Self::Gradient { .. }, true) => "Gradient",
-            (Self::Gradient { .. }, false) => "Gradient",
-            (Self::Image { .. }, true) => "Ảnh nền",
-            (Self::Image { .. }, false) => "Image",
-            (Self::Transparent, true) => "Trong suốt",
-            (Self::Transparent, false) => "Transparent",
-        }
+        crate::i18n::labels::background(self, crate::i18n::Language::from_vi(vi))
     }
     pub fn blur_amount(&self) -> f32 {
         match self {

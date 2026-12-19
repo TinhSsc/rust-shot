@@ -45,11 +45,7 @@ pub struct UserTemplate {
 
 #[cfg(test)]
 fn duplicate_suffix(vi: bool) -> &'static str {
-    if vi {
-        "bản sao"
-    } else {
-        "copy"
-    }
+    crate::i18n::labels::duplicate_suffix(crate::i18n::Language::from_vi(vi))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -2,22 +2,7 @@ pub const THEME_COUNT: u8 = 7;
 pub const FONT_COUNT: u8 = 6;
 
 pub fn theme_label(theme: u8, vi: bool) -> &'static str {
-    match (theme, vi) {
-        (1, true) => "Sáng",
-        (1, false) => "Light",
-        (2, true) => "Tối",
-        (2, false) => "Dark",
-        (3, true) => "Đêm xanh",
-        (3, false) => "Midnight",
-        (4, true) => "Giấy ấm",
-        (4, false) => "Sepia",
-        (5, true) => "Rừng",
-        (5, false) => "Forest",
-        (6, true) => "Tương phản cao",
-        (6, false) => "High contrast",
-        (_, true) => "Theo Windows",
-        (_, false) => "Follow Windows",
-    }
+    crate::i18n::labels::theme(theme, crate::i18n::Language::from_vi(vi))
 }
 
 pub fn theme_is_dark(theme: u8, system_dark: bool) -> bool {
