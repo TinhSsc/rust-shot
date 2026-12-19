@@ -248,6 +248,7 @@ fn fractional_device_width_keeps_record_action() {
         selection: Region::between((0, 0), (400, 300)),
         ..Default::default()
     };
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     for narrow in [false, true] {
         s.narrow = narrow;
