@@ -6,6 +6,7 @@ pub mod clock;
 pub mod export;
 pub mod icons;
 pub mod layout;
+pub mod qa;
 pub mod session;
 pub mod shortcuts;
 pub mod source;

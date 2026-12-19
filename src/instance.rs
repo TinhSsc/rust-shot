@@ -58,6 +58,23 @@ fn read_at(path: &Path) -> Option<Instance> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+fn mutex_name(qa: Option<&str>) -> String {
+    match qa {
+        None => "Local\\RustShot.Dynamic.2".to_string(),
+        Some(id) => {
+            let mut safe: String = id
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                .take(48)
+                .collect();
+            if safe.is_empty() {
+                safe.push_str("isolated");
+            }
+            format!("Local\\RustShot.QA.{safe}")
+        }
+    }
+}
+
 pub fn current() -> Instance {
     let exe = std::env::current_exe().unwrap_or_default();
     Instance {
@@ -174,6 +191,9 @@ unsafe extern "system" fn each_window(hwnd: HWND, data: isize) -> i32 {
 }
 
 pub fn running() -> Option<(Instance, HWND)> {
+    if crate::core::qa::active() {
+        return None;
+    }
     let cached = read();
     if let Some(info) = &cached {
         if let Some(hwnd) = info.hwnd {
@@ -268,13 +288,11 @@ pub fn wait_exit(pid: u32, timeout: Duration) -> bool {
 }
 
 pub fn acquire() -> bool {
+    let name = mutex_name(crate::core::qa::id().as_deref());
+    let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
     unsafe {
         SetLastError(0);
-        let mutex = CreateMutexW(
-            std::ptr::null(),
-            0,
-            windows_sys::w!("Local\\RustShot.Dynamic.2"),
-        );
+        let mutex = CreateMutexW(std::ptr::null(), 0, wide.as_ptr());
         if mutex.is_null() {
             return false;
         }
@@ -301,6 +319,17 @@ mod tests {
             mtime,
             hwnd: None,
         }
+    }
+
+    #[test]
+    fn qa_mutex_name_is_isolated_from_user_instance() {
+        assert_eq!(mutex_name(None), "Local\\RustShot.Dynamic.2".to_string());
+        let a = mutex_name(Some("qa-123"));
+        let b = mutex_name(Some("qa-456"));
+        assert_ne!(a, mutex_name(None));
+        assert_ne!(a, b);
+        assert_eq!(mutex_name(Some("qa 123/../x")), "Local\\RustShot.QA.qa123x");
+        assert_eq!(mutex_name(Some("///")), "Local\\RustShot.QA.isolated");
     }
 
     #[test]

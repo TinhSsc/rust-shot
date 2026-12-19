@@ -77,8 +77,12 @@ impl Bus {
         if self.tx.send(action).is_ok() {
             if focus {
                 unsafe {
-                    ShowWindowAsync(self.hwnd as _, SW_SHOW);
-                    SetForegroundWindow(self.hwnd as _);
+                    if crate::core::qa::active() {
+                        ShowWindowAsync(self.hwnd as _, SW_SHOWNOACTIVATE);
+                    } else {
+                        ShowWindowAsync(self.hwnd as _, SW_SHOW);
+                        SetForegroundWindow(self.hwnd as _);
+                    }
                 }
             }
             self.ctx.request_repaint();
@@ -137,7 +141,7 @@ pub struct Shell {
     wake: Box<Wake>,
     pub bus: Bus,
     pub rx: Receiver<Action>,
-    tray: TrayIcon,
+    tray: Option<TrayIcon>,
     registry: Registry,
     pub errors: [Option<Failure>; crate::core::shortcuts::COUNT],
     stop: MenuItem,
@@ -218,44 +222,52 @@ impl Shell {
         let settings = MenuItem::with_id("settings", t.options, true, None);
         let menu =
             Menu::with_items(&[&photo, &pause, &stop, &pictures, &videos, &settings, &quit])?;
-        let tray = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
-            .with_menu_on_left_click(false)
-            .with_icon(icon(false, false))
-            .with_tooltip(t.open)
-            .build()?;
-        let b = bus.clone();
-        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-            b.send(match e.id.0.as_str() {
-                "pause" => Action::Toggle,
-                "exit" => Action::Quit,
-                "settings" => Action::Settings,
-                "pictures" => Action::Folder(Mode::Photo),
-                "videos" => Action::Folder(Mode::Video),
-                "video" => Action::VideoKey,
-                _ => Action::Open(Mode::Photo),
-            })
-        }));
-        let b = bus.clone();
-        TrayIconEvent::set_event_handler(Some(move |e| {
-            if matches!(
-                e,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
+        let qa = crate::core::qa::active();
+        let tray = if qa {
+            None
+        } else {
+            let tray = TrayIconBuilder::new()
+                .with_menu(Box::new(menu))
+                .with_menu_on_left_click(false)
+                .with_icon(icon(false, false))
+                .with_tooltip(t.open)
+                .build()?;
+            let b = bus.clone();
+            MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+                b.send(match e.id.0.as_str() {
+                    "pause" => Action::Toggle,
+                    "exit" => Action::Quit,
+                    "settings" => Action::Settings,
+                    "pictures" => Action::Folder(Mode::Photo),
+                    "videos" => Action::Folder(Mode::Video),
+                    "video" => Action::VideoKey,
+                    _ => Action::Open(Mode::Photo),
+                })
+            }));
+            let b = bus.clone();
+            TrayIconEvent::set_event_handler(Some(move |e| {
+                if matches!(
+                    e,
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    }
+                ) {
+                    b.send(Action::Show)
                 }
-            ) {
-                b.send(Action::Show)
-            }
-        }));
+            }));
+            Some(tray)
+        };
         let registry = Registry::new()?;
-        let b = bus.clone();
-        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
-            if event.state == HotKeyState::Pressed {
-                b.send(Action::Key(event.id))
-            }
-        }));
+        if !qa {
+            let b = bus.clone();
+            GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+                if event.state == HotKeyState::Pressed {
+                    b.send(Action::Key(event.id))
+                }
+            }));
+        }
         let state = Box::new(Wake {
             bus: bus.clone(),
             signals: DragSignals::new(),
@@ -331,16 +343,18 @@ impl Shell {
         } else {
             t.record
         });
-        let _ = self.tray.set_icon(Some(icon(active, paused)));
-        let _ = self.tray.set_tooltip(Some(if saving {
-            t.saving
-        } else if paused {
-            t.paused
-        } else if active {
-            t.active
-        } else {
-            t.open
-        }));
+        if let Some(tray) = &self.tray {
+            let _ = tray.set_icon(Some(icon(active, paused)));
+            let _ = tray.set_tooltip(Some(if saving {
+                t.saving
+            } else if paused {
+                t.paused
+            } else if active {
+                t.active
+            } else {
+                t.open
+            }));
+        }
     }
 }
 
