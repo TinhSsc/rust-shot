@@ -32,6 +32,7 @@ pub struct State {
     pub update: crate::core::update::UpdateUi,
     pub saving_progress: Option<(usize, usize)>,
     pub history: Vec<PathBuf>,
+    pub last_saved: Option<PathBuf>,
     pub sessions: Vec<crate::core::session::SessionRecord>,
     pub notices: Vec<Notice>,
     pub group: usize,
@@ -45,6 +46,7 @@ pub struct State {
     pub confirm_clear: bool,
     pub countdown: Option<u64>,
     pub processing: bool,
+    pub processing_since: Option<Instant>,
     pub windows: Vec<(String, Region)>,
     pub flash: Option<Instant>,
     pub moving_nav: bool,
@@ -57,6 +59,8 @@ pub struct State {
     pub confirm_discard: Option<u64>,
     pub save_pending: bool,
     pub settings_search: String,
+    pub settings_search_prev: Option<usize>,
+    pub settings_jump: Option<SettingsJump>,
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
@@ -65,6 +69,7 @@ pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
 pub const EXPORT_GROUP: usize = 7;
 pub const SHORTCUTS_GROUP: usize = 4;
+pub const PHOTO_LOADING_DELAY: Duration = Duration::from_millis(150);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Default,
@@ -173,6 +178,28 @@ impl State {
         self.selecting = true;
         self.mode == Mode::Photo && self.can_start()
     }
+    pub fn sync_processing(&mut self, active: bool, now: Instant) {
+        if !active {
+            self.processing_since = None;
+        } else if !self.processing || self.processing_since.is_none() {
+            self.processing_since = Some(now);
+        }
+        self.processing = active;
+    }
+    pub fn photo_loading(&self, now: Instant) -> bool {
+        self.processing
+            && self
+                .processing_since
+                .is_some_and(|since| now.saturating_duration_since(since) >= PHOTO_LOADING_DELAY)
+    }
+    pub fn photo_loading_delay(&self, now: Instant) -> Option<Duration> {
+        if !self.processing {
+            return None;
+        }
+        let since = self.processing_since?;
+        let elapsed = now.saturating_duration_since(since);
+        (elapsed < PHOTO_LOADING_DELAY).then(|| PHOTO_LOADING_DELAY - elapsed)
+    }
     pub fn can_start(&self) -> bool {
         !self.dragging
             && self.countdown.is_none()
@@ -183,8 +210,7 @@ impl State {
             }
     }
     pub fn notice_open(&self) -> bool {
-        !self.moving_nav
-            && self.panel == Panel::None
+        self.panel == Panel::None
             && (self.visible_notice_index().is_some() || self.bell_count() > 0)
     }
     pub fn visible_notice_index(&self) -> Option<usize> {
@@ -418,11 +444,7 @@ impl State {
         let fade = ctx.animate_bool_with_time(
             Id::new("panel-fade"),
             tool,
-            if self.moving_nav
-                || !self.prefs.effects.menus
-                || self.prefs.reduced_motion()
-                || (open && !tool)
-            {
+            if !self.prefs.effects.menus || self.prefs.reduced_motion() || (open && !tool) {
                 0.
             } else {
                 0.12
@@ -431,11 +453,7 @@ impl State {
         let h = ctx.data_mut(|d| {
             if tool {
                 d.insert_temp(size, (self.panel_width(), self.panel_anchor(width), h));
-            } else if !open
-                && fade > 0.
-                && !self.moving_nav
-                && self.prefs.effects.menus
-                && !self.prefs.reduced_motion()
+            } else if !open && fade > 0. && self.prefs.effects.menus && !self.prefs.reduced_motion()
             {
                 if let Some((_, _, old)) = d.get_temp::<(f32, f32, f32)>(size) {
                     return old;

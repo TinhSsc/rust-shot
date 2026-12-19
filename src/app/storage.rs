@@ -31,7 +31,13 @@ pub fn folder(mode: Mode) -> PathBuf {
 }
 use super::{preferences, Action, App, Command};
 use crate::features::recording;
-use std::{os::windows::process::CommandExt, process::Command as Process};
+use std::{os::windows::process::CommandExt, path::Path, process::Command as Process};
+
+/// Explorer needs `/select,<path>` as a single argument; passing the path
+/// separately breaks paths with spaces or non-ASCII characters.
+fn reveal_arg(path: &Path) -> String {
+    format!("/select,{}", path.display())
+}
 fn remove_legacy_run() {
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegDeleteValueW, RegOpenKeyExW, HKEY_CURRENT_USER, KEY_SET_VALUE,
@@ -135,6 +141,7 @@ impl App {
         self.bar.history.retain(|p| p != path);
         self.bar.history.insert(0, path.into());
         self.bar.history.truncate(100);
+        self.bar.last_saved = Some(path.into());
         self.write_history();
     }
     fn write_history(&mut self) {
@@ -160,9 +167,10 @@ impl App {
         }
         let quality = self.bar.prefs.quality;
         let protect = self.bar.prefs.clipboard_protect;
+        let always_on_top = self.bar.prefs.always_on_top;
         match c {
-            Command::Pick(i) => Self::pick_dir(bus, i),
-            Command::SaveAs(img) => Self::save_as(bus, img, quality),
+            Command::Pick(i) => Self::pick_dir(bus, i, always_on_top),
+            Command::SaveAs(img) => Self::save_as(bus, img, quality, always_on_top),
             Command::CopyImage(img) => Self::copy_image(bus, img, protect),
             Command::Remove(path) => self.remove_file(path),
             Command::Forget(path) => self.forget_file(path),
@@ -170,6 +178,7 @@ impl App {
             Command::ClearHistory => {
                 self.bar.history.clear();
                 self.bar.confirm_clear = false;
+                self.bar.last_saved = None;
                 self.write_history();
             }
             Command::Copy(path) => Self::copy_path(bus, path),
@@ -180,18 +189,23 @@ impl App {
         }
     }
 
+    fn drop_history_entry(&mut self, path: &std::path::Path) {
+        self.bar.history.retain(|p| p != path);
+        if self.bar.last_saved.as_deref() == Some(path) {
+            self.bar.last_saved = self.bar.history.first().cloned();
+        }
+        self.write_history();
+    }
     fn remove_file(&mut self, path: std::path::PathBuf) {
         self.bar.confirm = None;
         if !path.exists() {
-            self.bar.history.retain(|p| *p != path);
-            self.write_history();
+            self.drop_history_entry(&path);
             return;
         }
         match crate::platform::recycle::trash(&path) {
             Ok(()) => {
-                self.bar.history.retain(|p| *p != path);
+                self.drop_history_entry(&path);
                 self.bar.permanent = None;
-                self.write_history();
             }
             Err(_) => {
                 self.bar.permanent = Some(path);
@@ -199,10 +213,9 @@ impl App {
         }
     }
     fn forget_file(&mut self, path: std::path::PathBuf) {
-        self.bar.history.retain(|p| *p != path);
+        self.drop_history_entry(&path);
         self.bar.confirm = None;
         self.bar.permanent = None;
-        self.write_history();
     }
     fn permanent_file(&mut self, path: std::path::PathBuf) {
         self.bar.permanent = None;
@@ -210,8 +223,7 @@ impl App {
             self.error(e.to_string());
             return;
         }
-        self.bar.history.retain(|p| *p != path);
-        self.write_history();
+        self.drop_history_entry(&path);
     }
 
     fn open_path(&mut self, reveal: bool, path: &std::path::PathBuf) {
@@ -222,34 +234,69 @@ impl App {
             }
         }
         if !path.exists() {
-            self.error(format!(
-                "{} · {}",
-                self.bar.prefs.tr("Không tìm thấy", "Missing"),
-                path.display()
-            ));
+            if reveal {
+                if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
+                    let msg = self.bar.prefs.tr(
+                        "Tệp đã bị di chuyển hoặc xóa. Đang mở thư mục chứa.",
+                        "File was moved or deleted. Opening its folder.",
+                    );
+                    self.notice(msg.into(), path.display().to_string(), false, None, None);
+                    if let Err(e) = Process::new("explorer.exe").arg(dir).spawn() {
+                        crate::logging::event("EXPLORER", &e.to_string());
+                    }
+                } else {
+                    let msg = self.bar.prefs.tr(
+                        "Không còn đường dẫn hợp lệ",
+                        "No valid path remains",
+                    );
+                    self.notice(msg.into(), String::new(), false, None, None);
+                }
+            } else {
+                self.error(format!(
+                    "{} · {}",
+                    self.bar.prefs.tr("Không tìm thấy", "Missing"),
+                    path.display()
+                ));
+            }
             return;
         }
         self.bar.selecting = false;
         let mut proc = Process::new("explorer.exe");
         if reveal {
-            proc.arg("/select,");
+            proc.arg(reveal_arg(path));
+        } else {
+            proc.arg(path);
         }
-        if let Err(e) = proc.arg(path).spawn() {
-            self.error(e.to_string());
+        if let Err(e) = proc.spawn() {
+            crate::logging::event("EXPLORER", &e.to_string());
         }
     }
 
-    fn pick_dir(bus: super::shell::Bus, i: usize) {
+    fn pick_dir(bus: super::shell::Bus, i: usize, always_on_top: bool) {
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, always_on_top) else {
+            return;
+        };
         std::thread::spawn(move || {
-            if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+            let _guard = guard;
+            if let Some(dir) = dialog.pick_folder() {
                 bus.send(Action::Directory(i, dir))
             }
         });
     }
 
-    fn save_as(bus: super::shell::Bus, img: std::sync::Arc<image::RgbaImage>, quality: u8) {
+    fn save_as(
+        bus: super::shell::Bus,
+        img: std::sync::Arc<image::RgbaImage>,
+        quality: u8,
+        always_on_top: bool,
+    ) {
+        let Some((guard, dialog)) = super::dialog::dialog(&bus, always_on_top) else {
+            bus.send(Action::Saved(None));
+            return;
+        };
         std::thread::spawn(move || {
-            if let Some(path) = rfd::FileDialog::new()
+            let _guard = guard;
+            if let Some(path) = dialog
                 .set_file_name("rust-shot.png")
                 .add_filter("Image", &["png", "jpg", "webp"])
                 .save_file()
@@ -286,5 +333,25 @@ impl App {
             };
             bus.send(Action::Copied(result));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reveal_arg;
+    use std::path::Path;
+
+    #[test]
+    fn reveal_arg_keeps_path_in_single_argument_with_spaces() {
+        let arg = reveal_arg(Path::new(r"C:\My Photos\ảnh đẹp 01.png"));
+        assert_eq!(arg, r"/select,C:\My Photos\ảnh đẹp 01.png");
+    }
+
+    #[test]
+    fn reveal_arg_does_not_split_path_into_separate_arguments() {
+        let arg = reveal_arg(Path::new("D:\\clip 001.mp4"));
+        assert!(!arg.contains("\" \""));
+        assert!(arg.starts_with("/select,"));
+        assert_eq!(arg.matches("/select,").count(), 1);
     }
 }

@@ -31,7 +31,7 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
         );
         Icon::Search.paint(ui, pos2(r.left() + 9., r.center().y), p.muted, 13.);
         let mut filter = a.sc.filter;
-        ComboBox::from_id_salt("sc-filter")
+        combo("sc-filter")
             .selected_text(match filter {
                 ScFilter::All => tr("Tất cả", "All"),
                 ScFilter::Bound => tr("Đã gán", "Assigned"),

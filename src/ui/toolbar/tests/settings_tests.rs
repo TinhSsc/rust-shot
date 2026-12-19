@@ -20,6 +20,34 @@ fn settings_menu_drills_in_and_back() {
 }
 
 #[test]
+fn settings_header_title_omits_app_name() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Cài đặt"));
+    assert!(!all.iter().any(|t| t.contains("Cài đặt rust-shot")));
+}
+
+#[test]
+fn settings_search_keeps_sidebar_visible() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    s.settings_search = "chủ đề".into();
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Chụp ảnh"));
+    assert!(all.iter().any(|t| t == "Chủ đề"));
+    assert!(all.iter().any(|t| t == "Chung"));
+}
+
+#[test]
 fn settings_menu_order_matches_spec5() {
     let ctx = Context::default();
     setup(&ctx);

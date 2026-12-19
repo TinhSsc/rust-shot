@@ -1,4 +1,4 @@
-use super::super::slider;
+use super::super::{anchor, collapsing, combo, scroll_target, slider};
 use crate::ui::toolbar::*;
 
 fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
@@ -6,7 +6,7 @@ fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     ui.horizontal(|ui| {
         ui.label(tr("Khi đóng cửa sổ", "When closing"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ComboBox::from_id_salt("on-close")
+            combo("on-close")
                 .selected_text(match p.on_close {
                     crate::settings::preferences::CloseAction::Hide => {
                         tr("Ẩn xuống khay", "Hide to tray")
@@ -34,45 +34,43 @@ fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
 
 fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
-        .default_open(false)
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(tr("Khi mở ứng dụng", "On launch"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ComboBox::from_id_salt("on-launch")
-                        .selected_text(match p.on_launch {
-                            crate::settings::preferences::LaunchAction::Nothing => {
-                                tr("Không tự chụp/quay", "Do nothing")
-                            }
-                            crate::settings::preferences::LaunchAction::Photo => {
-                                tr("Tự chụp ảnh", "Capture photo")
-                            }
-                            crate::settings::preferences::LaunchAction::Video => {
-                                tr("Tự quay video", "Record video")
-                            }
-                        })
-                        .width(160.)
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut p.on_launch,
-                                crate::settings::preferences::LaunchAction::Nothing,
-                                tr("Không tự chụp/quay", "Do nothing"),
-                            );
-                            ui.selectable_value(
-                                &mut p.on_launch,
-                                crate::settings::preferences::LaunchAction::Photo,
-                                tr("Tự chụp ảnh", "Capture photo"),
-                            );
-                            ui.selectable_value(
-                                &mut p.on_launch,
-                                crate::settings::preferences::LaunchAction::Video,
-                                tr("Tự quay video", "Record video"),
-                            );
-                        });
-                });
+    collapsing("settings-general-launch", tr("Nâng cao", "Advanced"), None).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(tr("Khi mở ứng dụng", "On launch"));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                combo("on-launch")
+                    .selected_text(match p.on_launch {
+                        crate::settings::preferences::LaunchAction::Nothing => {
+                            tr("Không tự chụp/quay", "Do nothing")
+                        }
+                        crate::settings::preferences::LaunchAction::Photo => {
+                            tr("Tự chụp ảnh", "Capture photo")
+                        }
+                        crate::settings::preferences::LaunchAction::Video => {
+                            tr("Tự quay video", "Record video")
+                        }
+                    })
+                    .width(160.)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut p.on_launch,
+                            crate::settings::preferences::LaunchAction::Nothing,
+                            tr("Không tự chụp/quay", "Do nothing"),
+                        );
+                        ui.selectable_value(
+                            &mut p.on_launch,
+                            crate::settings::preferences::LaunchAction::Photo,
+                            tr("Tự chụp ảnh", "Capture photo"),
+                        );
+                        ui.selectable_value(
+                            &mut p.on_launch,
+                            crate::settings::preferences::LaunchAction::Video,
+                            tr("Tự quay video", "Record video"),
+                        );
+                    });
             });
         });
+    });
 }
 
 pub(super) fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
@@ -116,34 +114,38 @@ pub(super) fn group_0(
     vi: bool,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.horizontal(|ui| {
-        ui.label(tr("Ngôn ngữ", "Language"));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let vi_lang = Language::Vi.text().lang_vi;
-            let en_lang = Language::En.text().lang_en;
-            ComboBox::from_id_salt("lang")
-                .selected_text(if p.lang == Language::Vi {
-                    vi_lang
-                } else {
-                    en_lang
-                })
-                .width(140.)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut p.lang, Language::Vi, vi_lang);
-                    ui.selectable_value(&mut p.lang, Language::En, en_lang);
-                });
+    anchor(ui, "general.top", |ui| {
+        ui.horizontal(|ui| {
+            ui.label(tr("Ngôn ngữ", "Language"));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let vi_lang = Language::Vi.text().lang_vi;
+                let en_lang = Language::En.text().lang_en;
+                combo("lang")
+                    .selected_text(if p.lang == Language::Vi {
+                        vi_lang
+                    } else {
+                        en_lang
+                    })
+                    .width(140.)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut p.lang, Language::Vi, vi_lang);
+                        ui.selectable_value(&mut p.lang, Language::En, en_lang);
+                    });
+            });
         });
     });
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        tr("Khởi động cùng Windows", "Start with Windows"),
-        p.startup,
-    ) {
-        p.startup = !p.startup;
-    }
-    close_row(ui, p, vi);
+    anchor(ui, "general.startup", |ui| {
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            tr("Khởi động cùng Windows", "Start with Windows"),
+            p.startup,
+        ) {
+            p.startup = !p.startup;
+        }
+    });
+    anchor(ui, "general.close", |ui| close_row(ui, p, vi));
     launch_row(ui, p, vi);
     ui.separator();
     if crate::ui::toolbar::panels::toggle_row(
@@ -181,13 +183,16 @@ pub(super) fn group_1(
     p: &mut Preferences,
     pp: &theme::Palette,
     vi: bool,
+    advanced_open: Option<bool>,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.horizontal_wrapped(|ui| {
-        ui.add_sized([90., 28.], Label::new(tr("Định dạng", "Format")));
-        for f in ["png", "jpg", "webp"] {
-            ui.selectable_value(&mut p.format, f.into(), f.to_uppercase());
-        }
+    anchor(ui, "photo.top", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.add_sized([90., 28.], Label::new(tr("Định dạng", "Format")));
+            for f in ["png", "jpg", "webp"] {
+                ui.selectable_value(&mut p.format, f.into(), f.to_uppercase());
+            }
+        });
     });
     if crate::ui::toolbar::panels::toggle_row(ui, pp, None, tr("Tự lưu", "Auto save"), p.save_image)
     {
@@ -222,9 +227,13 @@ pub(super) fn group_1(
     ) {
         p.cursor_photo = !p.cursor_photo;
     }
-    CollapsingHeader::new(tr("Nâng cao", "Advanced"))
-        .default_open(false)
-        .show(ui, |ui| {
+    let resp = collapsing(
+        "settings-photo-advanced",
+        tr("Nâng cao", "Advanced"),
+        advanced_open,
+    )
+    .show(ui, |ui| {
+        anchor(ui, "photo.release", |ui| {
             if crate::ui::toolbar::panels::toggle_row(
                 ui,
                 pp,
@@ -234,6 +243,8 @@ pub(super) fn group_1(
             ) {
                 p.capture_on_release = !p.capture_on_release;
             }
+        });
+        anchor(ui, "photo.clipboard", |ui| {
             if crate::ui::toolbar::panels::toggle_row(
                 ui,
                 pp,
@@ -243,6 +254,8 @@ pub(super) fn group_1(
             ) {
                 p.clipboard_protect = !p.clipboard_protect;
             }
+        });
+        anchor(ui, "photo.snap", |ui| {
             if crate::ui::toolbar::panels::toggle_row(
                 ui,
                 pp,
@@ -252,15 +265,17 @@ pub(super) fn group_1(
             ) {
                 p.effects.snap = !p.effects.snap;
             }
-            if p.format != "png" {
-                slider(
-                    ui,
-                    tr("Chất lượng", "Quality"),
-                    &mut p.quality,
-                    1..=100,
-                    "%",
-                );
-            }
         });
+        if p.format != "png" {
+            slider(
+                ui,
+                tr("Chất lượng", "Quality"),
+                &mut p.quality,
+                1..=100,
+                "%",
+            );
+        }
+    });
+    scroll_target(ui, "photo.advanced", resp.header_response.rect);
     None
 }

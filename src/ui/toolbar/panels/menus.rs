@@ -45,7 +45,7 @@ pub(crate) fn folder_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.filter = 0;
         a.section = false;
     }
-    if let Some(last) = a.history.first() {
+    if let Some(last) = a.last_saved.as_ref().or_else(|| a.history.first()) {
         if menu_row(
             ui,
             &p,

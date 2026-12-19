@@ -1,3 +1,4 @@
+use super::super::anchor_top;
 use crate::core::update::UpdateStatus;
 use crate::ui::toolbar::*;
 
@@ -85,12 +86,14 @@ pub(super) fn group_other(
     vi: bool,
 ) -> Option<Command> {
     let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
-    ui.strong("rust-shot");
-    ui.label(format!("v{}", a.update.version_label()));
-    ui.label(tr(
-        "Ứng dụng chụp màn hình và quay video cho Windows.",
-        "Screenshot and video capture app for Windows.",
-    ));
+    anchor_top(ui, "about.top", |ui| {
+        ui.strong("rust-shot");
+        ui.label(format!("v{}", a.update.version_label()));
+        ui.label(tr(
+            "Ứng dụng chụp màn hình và quay video cho Windows.",
+            "Screenshot and video capture app for Windows.",
+        ));
+    });
     if let Some((text, color)) = status_line(a, pp, vi) {
         ui.label(RichText::new(text).size(12.).color(color));
     }

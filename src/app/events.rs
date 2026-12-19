@@ -104,6 +104,7 @@ impl App {
                 pending,
             } => {
                 self.bar.history = history;
+                self.bar.last_saved = self.bar.history.first().cloned();
                 self.bar.sessions = sessions;
                 if let Some((session, path)) = pending {
                     self.notice_kind(

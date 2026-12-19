@@ -15,23 +15,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         .drag_started_by(PointerButton::Primary)
     {
         a.moving_nav = true;
-        a.panel = Panel::None;
-        a.scope_sub = None;
-        a.section = false;
-        a.confirm = None;
         a.idle_since = None;
-        ui.ctx().memory_mut(|m| {
-            m.close_popup();
-            if let Some(id) = m.focused() {
-                m.surrender_focus(id);
-            }
-        });
-        ui.ctx().data_mut(|d| {
-            d.remove::<PanelPaint>(Id::new("panel-paint"));
-            d.remove::<(f32, f32, f32)>(Id::new("panel-size"));
-        });
-        ui.ctx()
-            .animate_bool_with_time(Id::new("panel-fade"), false, 0.);
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
         crate::ui::repaint::now(ui.ctx());
     }
@@ -47,9 +31,6 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         );
         crate::ui::repaint::now(ui.ctx());
     }
-    if a.moving_nav {
-        ui.disable();
-    }
     let opacity = ui.opacity();
     let mut nav = Nav {
         ui,
@@ -59,6 +40,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         static_buttons: motion_reduced || !a.prefs.effects.buttons,
         static_icons: motion_reduced || !a.prefs.effects.icons,
         opacity,
+        moving: a.moving_nav,
     };
     let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
         a.prefs.lang.text().quit

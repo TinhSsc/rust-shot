@@ -2,6 +2,7 @@ pub mod feedback;
 use feedback::Cue;
 use shell::{Action, Shell};
 mod commands;
+mod dialog;
 mod events;
 mod export_cmd;
 mod frame;
@@ -51,7 +52,7 @@ pub struct App {
     anchor: Option<((i32, i32), Option<Region>)>,
     quitting: bool,
     pos: Option<(i32, i32)>,
-    offset: (i32, i32),
+    offset: (f32, f32),
     previous: Option<(i32, i32)>,
     last_prefs: Preferences,
     feedback: feedback::Feedback,

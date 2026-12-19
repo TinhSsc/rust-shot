@@ -34,8 +34,14 @@ impl App {
             Command::ExportExportJson => self.export_json(),
             Command::PickExportDir(index) => {
                 let bus = self.shell.bus.clone();
+                let Some((guard, dialog)) =
+                    super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+                else {
+                    return;
+                };
                 std::thread::spawn(move || {
-                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                    let _guard = guard;
+                    if let Some(dir) = dialog.pick_folder() {
                         bus.send(Action::ExportDir(index, dir));
                     }
                 });
@@ -73,16 +79,22 @@ impl App {
                 if self.bar.recovering {
                     return;
                 }
+                let bus = self.shell.bus.clone();
+                let Some((guard, dialog)) =
+                    super::dialog::dialog(&bus, self.bar.prefs.always_on_top)
+                else {
+                    return;
+                };
                 self.bar.recovering = true;
                 self.jobs.file_ops += 1;
-                let bus = self.shell.bus.clone();
                 let failure = self.bar.prefs.tr(
                     "Không thể khôi phục video. Giữ nguyên tệp gốc.",
                     "Could not recover video. Original kept.",
                 );
                 std::thread::spawn(move || {
+                    let _guard = guard;
                     let result = if source.is_file() {
-                        rfd::FileDialog::new()
+                        dialog
                             .set_file_name("recovered.mp4")
                             .add_filter("MP4", &["mp4"])
                             .save_file()

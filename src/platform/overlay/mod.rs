@@ -93,6 +93,8 @@ pub struct Overlay {
     toolbar: HWND,
     last: Option<Region>,
     layout: Option<(Region, Option<Region>, bool, Region)>,
+    region: Option<(Region, Option<Region>, i32)>,
+    placement: Option<(i32, i32, i32, i32)>,
     pub excluded: bool,
     wanted_hint_on: bool,
     wanted_hint_text: String,

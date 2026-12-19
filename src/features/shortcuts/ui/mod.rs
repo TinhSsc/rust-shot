@@ -2,6 +2,7 @@
 
 pub(crate) use crate::core::shortcuts::{self as sc, Binding, Id, Problem};
 pub(crate) use crate::core::{icons::Icon, theme};
+pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use crate::features::shortcuts::{conflict, ops};
 pub(crate) use crate::i18n::Language;
 pub(crate) use crate::platform::hotkeys::Failure;

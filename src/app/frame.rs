@@ -45,7 +45,7 @@ impl eframe::App for App {
             .as_ref()
             .map(|v| v.area)
             .or_else(|| self.bar.failed_video.as_ref().and(self.bar.source));
-        self.bar.processing = !self.jobs.photos.is_empty();
+        self.sync_processing(ctx);
         self.bar.dragging = self.anchor.is_some();
         if !shortcuts_open {
             self.bar.sc.capture = None;
@@ -67,7 +67,7 @@ impl eframe::App for App {
             self.shell.sync(self.bar.prefs.lang.text(), status);
         }
         self.bar.status = status;
-        self.bar.processing = !self.jobs.photos.is_empty();
+        self.sync_processing(ctx);
         self.bar.source = self
             .jobs
             .video
@@ -116,7 +116,7 @@ impl eframe::App for App {
             && !self.bar.folded
         {
             self.drag(scale);
-            self.bar.processing = !self.jobs.photos.is_empty();
+            self.sync_processing(ctx);
         }
         self.bar.dragging = self.anchor.is_some();
         let (now, interacting) = ctx.input(|i| {
@@ -129,7 +129,7 @@ impl eframe::App for App {
                         .any(|e| matches!(e, egui::Event::Key { .. })),
             )
         });
-        let was_moving = self.sync_nav_drag();
+        let was_moving = self.sync_nav_drag(ctx);
         self.bar.update_fold(now, interacting);
         let before = (
             self.bar.panel,
@@ -138,7 +138,8 @@ impl eframe::App for App {
             self.bar.selecting,
             self.bar.notices.len(),
         );
-        let (nav, panel) = self.layout(ctx, scale);
+        let drag_ended = was_moving && !self.bar.moving_nav;
+        let (nav, panel) = self.layout(ctx, scale, drag_ended);
         if let Some(cmd) = toolbar::render(&mut self.bar, ctx, nav, panel) {
             self.execute(cmd);
             crate::ui::repaint::now(ctx);
@@ -157,7 +158,7 @@ impl eframe::App for App {
         if self.bar.moving_nav {
             self.tips.dismiss();
             if !was_moving {
-                self.layout(ctx, scale);
+                self.layout(ctx, scale, false);
             }
         }
         self.tips.sync(
@@ -203,6 +204,13 @@ impl App {
             self.window_visible = true;
         }
     }
+    fn sync_processing(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        self.bar.sync_processing(!self.jobs.photos.is_empty(), now);
+        if let Some(delay) = self.bar.photo_loading_delay(now) {
+            crate::ui::repaint::after(ctx, delay);
+        }
+    }
     fn tick_pending(&mut self, ctx: &egui::Context) {
         if let Some((_, _, until, _)) = self.jobs.pending.as_ref() {
             let left = until.saturating_duration_since(Instant::now());
@@ -232,10 +240,10 @@ impl App {
             false
         }
     }
-    fn sync_nav_drag(&mut self) -> bool {
+    fn sync_nav_drag(&mut self, ctx: &egui::Context) -> bool {
         let was_moving = self.bar.moving_nav;
         if self.bar.moving_nav {
-            if self.shell.take_drag_ended() {
+            if self.shell.take_drag_ended() || !ctx.input(|i| i.pointer.primary_down()) {
                 self.bar.moving_nav = false;
             } else {
                 self.bar.idle_since = None;

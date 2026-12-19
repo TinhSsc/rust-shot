@@ -66,7 +66,62 @@ fn menu_row(ui: &mut Ui, p: &theme::Palette, icon: Icon, text: &str, chevron: bo
     }
     b.clicked()
 }
-fn close_row(ui: &mut Ui, title: &str, tip: &str) -> bool {
+pub(crate) fn combo(id_salt: impl std::hash::Hash) -> ComboBox {
+    ComboBox::from_id_salt(id_salt).icon(|ui, rect, visuals, is_open, _| {
+        let icon = if is_open {
+            Icon::ChevronUp
+        } else {
+            Icon::ChevronDown
+        };
+        icon.paint(ui, rect.center(), visuals.fg_stroke.color, 13.);
+    })
+}
+pub(crate) fn collapsing(
+    id_salt: impl std::hash::Hash,
+    header: impl Into<WidgetText>,
+    open: Option<bool>,
+) -> CollapsingHeader {
+    CollapsingHeader::new(header)
+        .id_salt(id_salt)
+        .default_open(false)
+        .open(open)
+        .icon(|ui, openness, response| {
+            let p = theme::panels(ui);
+            let icon = if openness > 0.5 {
+                Icon::ChevronDown
+            } else {
+                Icon::ChevronRight
+            };
+            icon.paint(
+                ui,
+                response.rect.center(),
+                if response.hovered() { p.blue } else { p.muted },
+                14.,
+            );
+        })
+}
+fn header_button(ui: &mut Ui, p: &theme::Palette, center: Pos2, icon: Icon, tip: &str) -> bool {
+    let b = interactive_row(
+        ui,
+        p,
+        Rect::from_center_size(center, vec2(28., 28.)),
+        tip,
+        false,
+    );
+    icon.paint(
+        ui,
+        b.rect.center(),
+        if b.hovered() { p.text } else { p.muted },
+        15.,
+    );
+    b.clicked()
+}
+pub(crate) fn close_row_action(
+    ui: &mut Ui,
+    title: &str,
+    tip: &str,
+    action: Option<(Icon, &str)>,
+) -> (bool, bool) {
     let p = theme::panels(ui);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
     ui.painter().text(
@@ -76,18 +131,20 @@ fn close_row(ui: &mut Ui, title: &str, tip: &str) -> bool {
         theme::strong(16.),
         p.text,
     );
-    let b = interactive_row(
-        ui,
-        &p,
-        Rect::from_center_size(r.right_center() - vec2(15., 0.), vec2(28., 28.)),
-        tip,
-        false,
-    );
-    Icon::Close.paint(
-        ui,
-        b.rect.center(),
-        if b.hovered() { p.text } else { p.muted },
-        15.,
-    );
-    b.clicked()
+    let close_x = r.right() - 15.;
+    let close = header_button(ui, &p, pos2(close_x, r.center().y), Icon::Close, tip);
+    let mut action_clicked = false;
+    if let Some((icon, action_tip)) = action {
+        action_clicked = header_button(
+            ui,
+            &p,
+            pos2(close_x - 32., r.center().y),
+            icon,
+            action_tip,
+        );
+    }
+    (close, action_clicked)
+}
+fn close_row(ui: &mut Ui, title: &str, tip: &str) -> bool {
+    close_row_action(ui, title, tip, None).0
 }
