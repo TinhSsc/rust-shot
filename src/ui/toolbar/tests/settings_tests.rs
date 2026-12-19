@@ -445,9 +445,13 @@ fn about_update_row_checks_manually_and_shows_last_checked_time() {
         }),
         status: UpdateStatus::UpToDate,
         last_checked: Some(
-            chrono::DateTime::parse_from_rfc3339("2026-12-20T09:05:00+07:00")
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 20)
                 .unwrap()
-                .with_timezone(&chrono::Local),
+                .and_hms_opt(9, 5, 0)
+                .unwrap()
+                .and_local_timezone(chrono::Local)
+                .single()
+                .unwrap(),
         ),
         ..Default::default()
     };
