@@ -308,6 +308,26 @@ impl App {
             || self.bar.export.previewing
     }
 
+    pub(super) fn check_update(&mut self) {
+        if matches!(
+            self.bar.update.status,
+            crate::core::update::UpdateStatus::Checking
+        ) {
+            return;
+        }
+        let (Some(pkg), Some(channel)) =
+            (self.bar.update.installed.clone(), self.bar.update.channel)
+        else {
+            return;
+        };
+        self.bar.update.begin_check();
+        let bus = self.shell.bus.clone();
+        std::thread::spawn(move || {
+            let result = crate::features::update::check(&pkg, channel);
+            bus.send(shell::Action::UpdateChecked(result));
+        });
+    }
+
     pub(super) fn install_update(&mut self) {
         if !self.bar.update.queue_install(self.update_busy()) {
             return;
@@ -340,17 +360,7 @@ impl App {
             ctx.request_repaint_after(Duration::from_secs(5));
             return;
         }
-        let (Some(pkg), Some(channel)) =
-            (self.bar.update.installed.clone(), self.bar.update.channel)
-        else {
-            return;
-        };
-        self.bar.update.begin_check();
-        let bus = self.shell.bus.clone();
-        std::thread::spawn(move || {
-            let result = crate::features::update::check(&pkg, channel);
-            bus.send(shell::Action::UpdateChecked(result));
-        });
+        self.check_update();
     }
 
     fn take_launch(&mut self) {

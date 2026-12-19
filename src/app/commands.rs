@@ -30,6 +30,7 @@ impl App {
             Command::ExportPreview => self.preview_export(),
             Command::RetryDeferred(session) => self.retry_deferred(session),
             Command::CopyPath(path) => copy_path(self.shell.bus.clone(), path),
+            Command::CopyText(text) => copy_text(self.shell.bus.clone(), text),
             Command::ExportImport => self.import_export(),
             Command::ExportExportJson => self.export_json(),
             Command::PickExportDir(index) => {
@@ -113,6 +114,7 @@ impl App {
             }
             Command::RetrySave => self.retry_save(),
             Command::InstallUpdate => self.install_update(),
+            Command::CheckUpdate => self.check_update(),
             Command::Cancel => {
                 self.jobs.pending = None;
                 self.bar.countdown = None;
@@ -274,6 +276,19 @@ impl App {
             }
         }
     }
+}
+
+fn copy_text(bus: super::shell::Bus, text: String) {
+    std::thread::spawn(move || {
+        let result = if crate::core::qa::active() {
+            Err("clipboard disabled in QA".to_string())
+        } else {
+            arboard::Clipboard::new()
+                .and_then(|mut c| c.set_text(text))
+                .map_err(|e| e.to_string())
+        };
+        bus.send(Action::Copied(result));
+    });
 }
 
 fn copy_path(bus: super::shell::Bus, path: std::path::PathBuf) {

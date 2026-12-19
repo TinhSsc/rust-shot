@@ -48,6 +48,7 @@ pub enum Command {
     Reveal(PathBuf),
     Copy(PathBuf),
     CopyPath(PathBuf),
+    CopyText(String),
     RetryDeferred(String),
     Remove(PathBuf),
     Forget(PathBuf),
@@ -62,6 +63,7 @@ pub enum Command {
     Dismiss,
     RetrySave,
     InstallUpdate,
+    CheckUpdate,
 }
 pub enum ExportPayload {
     Set(crate::core::export::ExportSet),
@@ -157,6 +159,7 @@ pub enum SettingsSection {
     PhotoAdvanced,
     VideoAdvanced,
     StorageAdvanced,
+    AboutAdvanced,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SettingsJump {

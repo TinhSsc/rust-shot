@@ -349,6 +349,148 @@ fn about_shows_check_error_separately_and_deferred_install_state() {
 }
 
 #[test]
+fn about_hide_button_uses_tray_label_and_advanced_group_is_collapsed() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Ẩn xuống khay"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Chạy ngầm"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Nâng cao"), "{all:?}");
+    assert!(
+        !all.iter().any(|t| t == "Sao chép thông tin chẩn đoán"),
+        "{all:?}"
+    );
+}
+
+#[test]
+fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
+    for label in [
+        "Thư mục log",
+        "Sao chép thông tin chẩn đoán",
+        "Thông tin kỹ thuật",
+        "Phiên bản Windows",
+        "Kiến trúc",
+        "Đường dẫn dữ liệu",
+    ] {
+        assert!(
+            all.iter().any(|t| t.contains(label)),
+            "missing {label}: {all:?}"
+        );
+    }
+}
+
+#[test]
+fn about_copy_diagnostics_emits_copy_text_command() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let copy = text_rect(&out, "Copy").center();
+    let cmd = click_at(&ctx, &mut s, copy);
+    match cmd {
+        Some(Command::CopyText(text)) => {
+            assert!(text.contains("rust-shot v"), "{text}");
+            assert!(text.contains("Windows version:"), "{text}");
+            assert!(text.contains("Architecture:"), "{text}");
+            assert!(text.contains("Data path:"), "{text}");
+        }
+        _ => panic!("expected CopyText command"),
+    }
+}
+
+#[test]
+fn about_update_row_checks_manually_and_shows_last_checked_time() {
+    use crate::core::update::{ChannelKind, PackageIdentity, UpdateStatus, UpdateUi, Version4};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.update = UpdateUi {
+        channel: Some(ChannelKind::Beta),
+        installed: Some(PackageIdentity {
+            name: "TinhSsc.RustShot.Beta".into(),
+            version: Version4::parse("0.3.0.4").unwrap(),
+            architecture: "x64".into(),
+        }),
+        status: UpdateStatus::UpToDate,
+        last_checked: Some(
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 20)
+                .unwrap()
+                .and_hms_opt(9, 5, 0)
+                .unwrap()
+                .and_local_timezone(chrono::Local)
+                .single()
+                .unwrap(),
+        ),
+        ..Default::default()
+    };
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Cập nhật"), "{all:?}");
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Bạn đang dùng bản mới nhất · Kiểm tra lần cuối: 20/12 09:05")),
+        "{all:?}"
+    );
+    let button = text_rect(&out, "Kiểm tra cập nhật").center();
+    let cmd = click_at(&ctx, &mut s, button);
+    assert!(matches!(cmd, Some(Command::CheckUpdate)));
+}
+
+#[test]
+fn about_update_button_is_disabled_while_checking() {
+    use crate::core::update::UpdateStatus;
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 5;
+    s.update.status = UpdateStatus::Checking;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(
+        all.iter().any(|t| t.contains("Đang kiểm tra bản mới…")),
+        "{all:?}"
+    );
+    let button = text_rect(&out, "Kiểm tra cập nhật").center();
+    let cmd = click_at(&ctx, &mut s, button);
+    assert!(cmd.is_none());
+}
+
+#[test]
 fn settings_groups_and_keyboard_fields_follow_both_themes() {
     for dark in [false, true] {
         let ctx = Context::default();
