@@ -32,7 +32,7 @@ try {
     $uri = "https://api.github.com/repos/$Repo/contents/$feedFile"
     $sha = $null
     try {
-        $existing = Invoke-RestMethod -Uri "$uri?ref=$Branch" -Headers $headers -Method Get
+        $existing = Invoke-RestMethod -Uri "${uri}?ref=$Branch" -Headers $headers -Method Get
         $sha = $existing.sha
     } catch {
         $status = $null
