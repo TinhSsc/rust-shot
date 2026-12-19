@@ -340,7 +340,10 @@ fn nav_drag_keeps_the_stack_without_triggering_actions() {
         assert!(s.moving_nav && cmd.is_none());
         assert_eq!(s.panel, panel);
         assert_eq!(s.scope_sub, Some(ScopeKind::Window));
-        assert_eq!(s.confirm.as_deref(), Some("example.png"));
+        assert_eq!(
+            s.confirm.as_deref(),
+            Some(std::path::Path::new("example.png"))
+        );
         assert_eq!(s.selection, original);
         assert!(s.dimensions(&ctx, 850.).1 > 0.);
         frame(
