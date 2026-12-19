@@ -44,78 +44,7 @@ impl IssueCode {
         }
     }
     pub fn text(self, vi: bool) -> String {
-        match (self, vi) {
-            (Self::NoOutputs, true) => "Cần ít nhất một đầu ra".into(),
-            (Self::NoOutputs, false) => "At least one output is required".into(),
-            (Self::TooManyOutputs, true) => "Tối đa 3 đầu ra".into(),
-            (Self::TooManyOutputs, false) => "Three outputs at most".into(),
-            (Self::NoEnabled, true) => "Bật ít nhất một đầu ra".into(),
-            (Self::NoEnabled, false) => "Enable at least one output".into(),
-            (Self::DuplicateId, true) => "ID đầu ra bị trùng".into(),
-            (Self::DuplicateId, false) => "Duplicate output id".into(),
-            (Self::DuplicateSuffix, true) => "Hậu tố tệp bị trùng".into(),
-            (Self::DuplicateSuffix, false) => "Duplicate file suffix".into(),
-            (Self::BadName, true) => "Tên đầu ra trống".into(),
-            (Self::BadName, false) => "Output name is empty".into(),
-            (Self::BadSuffix, true) => "Hậu tố có ký tự không hợp lệ".into(),
-            (Self::BadSuffix, false) => "Suffix has invalid characters".into(),
-            (Self::BadPrefix, true) => "Tiền tố có ký tự không hợp lệ".into(),
-            (Self::BadPrefix, false) => "Prefix has invalid characters".into(),
-            (Self::BadTemplateName, true) => "Mẫu tên tệp không hợp lệ".into(),
-            (Self::BadTemplateName, false) => "File name template is invalid".into(),
-            (Self::BadDir, true) => "Thư mục không hợp lệ hoặc chứa ..".into(),
-            (Self::BadDir, false) => "Folder is invalid or contains ..".into(),
-            (Self::CodecContainer, true) => "Codec không dùng được với container này".into(),
-            (Self::CodecContainer, false) => "Codec does not fit this container".into(),
-            (Self::OddSize, true) => "Kích thước phải là số chẵn".into(),
-            (Self::OddSize, false) => "Size must be even".into(),
-            (Self::SizeRange, true) => "Kích thước ngoài khoảng 16–7680".into(),
-            (Self::SizeRange, false) => "Size outside 16–7680".into(),
-            (Self::BadFps, true) => "FPS ngoài khoảng 1–120".into(),
-            (Self::BadFps, false) => "FPS outside 1–120".into(),
-            (Self::FpsAboveSource(at), true) => {
-                format!("FPS đích cao hơn nguồn ({at} fps)")
-            }
-            (Self::FpsAboveSource(at), false) => {
-                format!("Target FPS is above the source ({at} fps)")
-            }
-            (Self::BadBitrate, true) => "Bitrate ngoài khoảng 100–100000 kb/s".into(),
-            (Self::BadBitrate, false) => "Bitrate outside 100–100000 kbps".into(),
-            (Self::BadCrf(q), true) => format!("CRF {q} ngoài khoảng cho phép"),
-            (Self::BadCrf(q), false) => format!("CRF {q} is out of range"),
-            (Self::BadGop, true) => "GOP phải là 0 (tự động) hoặc 1–1200 khung".into(),
-            (Self::BadGop, false) => "GOP must be 0 (auto) or 1–1200 frames".into(),
-            (Self::AudioRequired, true) => {
-                "Chưa thu được âm thanh nên không thể bắt buộc có tiếng".into()
-            }
-            (Self::AudioRequired, false) => {
-                "Audio capture is not available, so required audio cannot be guaranteed".into()
-            }
-            (Self::BadAudioRate, true) => "Bitrate âm thanh ngoài khoảng 32–512 kb/s".into(),
-            (Self::BadAudioRate, false) => "Audio bitrate outside 32–512 kbps".into(),
-            (Self::Upscale, true) => "Đầu ra lớn hơn nguồn, hình sẽ được phóng to".into(),
-            (Self::Upscale, false) => {
-                "Output is larger than the source and will be upscaled".into()
-            }
-            (Self::AlphaUnsupported, true) => {
-                "Nền trong suốt cần WebM + VP9 (alpha thật). Hãy chuyển định dạng sang WebM + VP9."
-                    .into()
-            }
-            (Self::AlphaUnsupported, false) => {
-                "A transparent background needs WebM + VP9 (real alpha). Switch the format to WebM + VP9."
-                    .into()
-            }
-            (Self::BadZoom, true) => "Zoom ngoài khoảng 5%–500%".into(),
-            (Self::BadZoom, false) => "Zoom is outside 5%–500%".into(),
-            (Self::MissingBackgroundImage, true) => {
-                "Không tìm thấy ảnh nền; tạm dùng màu đơn cho tới khi chọn lại.".into()
-            }
-            (Self::MissingBackgroundImage, false) => {
-                "Background image not found; using a solid colour until you pick one.".into()
-            }
-            (Self::NoSources, true) => "Chưa có nguồn nào được chọn để quay".into(),
-            (Self::NoSources, false) => "No source is selected for recording".into(),
-        }
+        crate::i18n::labels::issue_code(self, crate::i18n::Language::from_vi(vi))
     }
 }
 

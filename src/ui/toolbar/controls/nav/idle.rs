@@ -83,7 +83,7 @@ impl Nav<'_> {
             && self.tool(
                 w - 24.,
                 Icon::More,
-                a.prefs.tr("Thêm", "More"),
+                a.prefs.lang.text().more,
                 a.panel == Panel::More,
                 true,
             )
@@ -235,7 +235,7 @@ impl Nav<'_> {
                 if let Some(n) = a.countdown {
                     self.countdown_beat(n, a);
                     self.text(x + 96. + size / 2., &format!("{n} ×"), 13., p.blue);
-                    if self.button("cancel", rect, a.prefs.tr("Hủy", "Cancel")) {
+                    if self.button("cancel", rect, a.prefs.lang.text().cancel) {
                         cmd = Some(Command::Cancel);
                     }
                 } else if a.starting() {
@@ -297,7 +297,7 @@ impl Nav<'_> {
                         p.blue.gamma_multiply(0.75 + 0.25 * t),
                     );
                     Icon::Close.paint(self.ui, self.at(cx + 26.), p.blue, 16.);
-                    if self.button("cancel", action, a.prefs.tr("Hủy", "Cancel")) {
+                    if self.button("cancel", action, a.prefs.lang.text().cancel) {
                         cmd = Some(Command::Cancel);
                     }
                 } else if busy {

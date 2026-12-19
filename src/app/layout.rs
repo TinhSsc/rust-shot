@@ -95,7 +95,7 @@ impl App {
         }
         self.overlay.hint(
             select && self.bar.mode == Mode::Photo && self.anchor.is_some(),
-            self.bar.prefs.tr("Thả chuột để chụp", "Release to capture"),
+            self.bar.prefs.lang.text().release_to_capture,
         );
         self.overlay.commit();
         #[cfg(debug_assertions)]

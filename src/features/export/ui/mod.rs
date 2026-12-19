@@ -36,13 +36,6 @@ pub(crate) use state::*;
 pub(crate) fn vi(a: &Ctx) -> bool {
     a.prefs.lang == Language::Vi
 }
-pub(crate) fn tr<'a>(a: &Ctx, v: &'a str, e: &'a str) -> &'a str {
-    if vi(a) {
-        v
-    } else {
-        e
-    }
-}
 
 pub(crate) fn render(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     match a.export.view {

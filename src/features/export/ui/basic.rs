@@ -2,17 +2,17 @@ use super::*;
 
 pub(crate) fn title_tabs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(a, "Xuất video", "Video export")).font(theme::strong(18.)));
+        ui.label(RichText::new(a.prefs.lang.text().video_export).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let mut view = a.export.view;
             if ui
-                .selectable_label(view == ExportView::Advanced, tr(a, "Nâng cao", "Advanced"))
+                .selectable_label(view == ExportView::Advanced, a.prefs.lang.text().advanced)
                 .clicked()
             {
                 view = ExportView::Advanced;
             }
             if ui
-                .selectable_label(view == ExportView::Basic, tr(a, "Cơ bản", "Basic"))
+                .selectable_label(view == ExportView::Basic, a.prefs.lang.text().basic)
                 .clicked()
             {
                 view = ExportView::Basic;
@@ -49,7 +49,7 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     Icon::Grid.paint(ui, pos2(card.left() + 20., card.center().y), p.blue, 18.);
     let stored = a.prefs.export.draft.template.clone();
     let name = if stored.trim().is_empty() {
-        tr(a, "Bộ tuỳ chỉnh", "Custom set").to_owned()
+        a.prefs.lang.text().custom_set.to_owned()
     } else {
         catalog::template_label(&stored, vi(a)).to_owned()
     };
@@ -66,7 +66,7 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
         format!(
             "{} {}",
             a.prefs.export.draft.outputs.len(),
-            tr(a, "tệp từ một lần quay", "files per recording")
+            a.prefs.lang.text().files_per_recording
         ),
         FontId::proportional(12.),
         p.muted,
@@ -74,7 +74,7 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.painter().text(
         pos2(card.right() - 26., card.center().y),
         Align2::RIGHT_CENTER,
-        tr(a, "Đổi mẫu", "Change"),
+        a.prefs.lang.text().change_2,
         theme::strong(13.),
         p.blue,
     );
@@ -88,14 +88,14 @@ fn basic_outputs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.add_space(6.);
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(tr(a, "Nơi đăng và kích thước", "Where it goes and size"))
+            RichText::new(a.prefs.lang.text().where_it_goes_and_size)
                 .size(12.)
                 .color(p.muted),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add_space(83.);
             ui.label(
-                RichText::new(tr(a, "Chất lượng", "Quality"))
+                RichText::new(a.prefs.lang.text().quality)
                     .size(12.)
                     .color(p.muted),
             );
@@ -117,8 +117,8 @@ fn basic_outputs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     if count < crate::features::export::MAX_OUTPUTS {
         ui.horizontal(|ui| {
             if ui
-                .button(tr(a, "+ Thêm tệp", "+ Add file"))
-                .on_hover_text(tr(a, "Chọn nền tảng cho tệp mới", "Pick a platform"))
+                .button(a.prefs.lang.text().add_file)
+                .on_hover_text(a.prefs.lang.text().pick_a_platform)
                 .clicked()
             {
                 a.export.editing = count;

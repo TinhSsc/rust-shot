@@ -35,17 +35,7 @@ pub(crate) fn ratio_key(draft: &OutputDraft) -> String {
 }
 
 pub(crate) fn ratio_text(draft: &OutputDraft, vi: bool) -> String {
-    if draft.follow_source {
-        if vi {
-            "Theo nguồn".into()
-        } else {
-            "Source".into()
-        }
-    } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
-        draft.ratio.clone()
-    } else {
-        catalog::ratio_label(draft.width, draft.height)
-    }
+    crate::i18n::labels::ratio_text(draft, crate::i18n::Language::from_vi(vi))
 }
 
 pub(crate) fn canvas_rect(widget: Rect, out: (u32, u32)) -> Rect {

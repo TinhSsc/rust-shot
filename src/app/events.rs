@@ -109,10 +109,7 @@ impl App {
                 if let Some((session, path)) = pending {
                     self.notice_kind(
                         crate::ui::toolbar::NoticeKind::Pending,
-                        self.bar
-                            .prefs
-                            .tr("Phiên quay chưa hoàn tất", "Unfinished recording")
-                            .into(),
+                        self.bar.prefs.lang.text().unfinished_recording.into(),
                         format!("{session} · {}", path.display()),
                         None,
                         None,
@@ -146,7 +143,7 @@ impl App {
                         first.get_or_insert_with(|| output.path.clone());
                     }
                 }
-                let title = self.bar.prefs.tr("Đã xuất lại", "Re-exported").to_owned();
+                let title = self.bar.prefs.lang.text().re_exported.to_owned();
                 self.notice(
                     title,
                     format!("{saved}/{}", outputs.len()),
@@ -210,7 +207,7 @@ impl App {
                             .retain(|n| !matches!(n.retry, Some((Mode::Video, _))));
                         self.remember(&path);
                         self.notice(
-                            self.bar.prefs.tr("Đã lưu video", "Video saved").into(),
+                            self.bar.prefs.lang.text().video_saved.into(),
                             path.file_name()
                                 .unwrap_or_default()
                                 .to_string_lossy()

@@ -49,11 +49,7 @@ impl App {
             }
             self.pending_save = Some(snapshot.clone());
             self.bar.save_pending = true;
-            let title = self
-                .bar
-                .prefs
-                .tr("Không lưu được thay đổi", "Could not save changes")
-                .into();
+            let title = self.bar.prefs.lang.text().save_changes_failed.into();
             self.notice_kind(
                 crate::ui::toolbar::NoticeKind::Warning,
                 title,

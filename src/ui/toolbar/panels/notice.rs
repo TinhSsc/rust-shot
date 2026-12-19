@@ -2,12 +2,12 @@ use super::*;
 
 pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let card = ui.max_rect();
-    let tr = |vi: &'static str, en: &'static str| a.prefs.tr(vi, en);
+    let txt = a.prefs.lang.text();
     let p = theme::active(ui.ctx());
     let quit = a.confirm_open();
     let to_tray = a.panel == Panel::StopAndHide;
     if !quit && a.visible_notice_index().is_none() {
-        return bell_card(ui, a, a.prefs.lang == Language::Vi);
+        return bell_card(ui, a, a.prefs.lang);
     }
     let t = if !quit && a.prefs.effects.toast && !a.prefs.reduced_motion() {
         a.notice_at
@@ -18,7 +18,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if t < 1. {
         crate::ui::repaint::now(ui.ctx());
     }
-    let mut prompt = prompt_notice(a.prefs.lang == Language::Vi, to_tray);
+    let mut prompt = prompt_notice(a.prefs.lang, to_tray);
     let n = if quit {
         &mut prompt
     } else {
@@ -47,7 +47,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
             theme::strong(16.),
             p.muted,
         );
-        if hit(ui, collapse, tr("Thu gọn", "Minimize"), &p).clicked() {
+        if hit(ui, collapse, txt.notice_minimize, &p).clicked() {
             n.collapsed = true;
             n.shown = std::time::Duration::ZERO;
             return None;
@@ -55,7 +55,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     }
     let close = Rect::from_center_size(pos2(card.right() - 24., y), vec2(32., 32.));
     Icon::Close.paint(ui, close.center(), p.text, 17.);
-    if hit(ui, close, tr("Đóng", "Close"), &p).clicked() {
+    if hit(ui, close, txt.close, &p).clicked() {
         if quit {
             a.panel = Panel::None;
         } else if pending_image && a.confirm_discard != Some(notice_id) {
@@ -135,42 +135,34 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 Command::Exit
             },
         );
-        action(tr("Hủy", "Cancel"), Command::Dismiss);
+        action(txt.cancel, Command::Dismiss);
     } else if a.save_pending && (n.error || n.kind == NoticeKind::Warning) {
-        action(tr("Thử lại", "Retry"), Command::RetrySave);
+        action(txt.retry, Command::RetrySave);
     } else if let Some((mode, _)) = n.retry {
         if mode == Mode::Photo && !a.processing && a.countdown.is_none() {
-            action(tr("Chọn lại", "Reselect"), Command::Reset);
+            action(txt.reselect, Command::Reset);
         }
     } else if n.error && n.image.is_some() {
         if let Some(img) = &n.image {
             let manual = !n.copy_failed && !n.save_failed;
             if n.copy_failed || manual {
                 action(
-                    if manual {
-                        tr("Sao chép", "Copy")
-                    } else {
-                        tr("Sao chép lại", "Retry copy")
-                    },
+                    if manual { txt.copy } else { txt.retry_copy },
                     Command::CopyImage(img.clone()),
                 );
             }
             if n.save_failed || manual {
                 action(
-                    if manual {
-                        tr("Lưu ảnh", "Save")
-                    } else {
-                        tr("Lưu lại", "Save as")
-                    },
+                    if manual { txt.save_image } else { txt.save_as },
                     Command::SaveAs(img.clone()),
                 );
             }
         }
     } else if let Some(path) = &n.path {
         let title = if path.extension().is_some_and(|e| e == "mp4") {
-            tr("Mở video", "Open video")
+            txt.open_video
         } else {
-            tr("Mở ảnh", "Open image")
+            txt.open_image
         };
         action(title, Command::Open(path.clone()));
     }
@@ -208,11 +200,11 @@ pub(crate) fn notice_rows(
     title: &str,
     rows: &[NoticeRow],
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| a.prefs.tr(v, e);
+    let t = a.prefs.lang.text();
     let mut cmd = None;
     let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
     Icon::Close.paint(ui, close.center(), p.text, 16.);
-    if hit(ui, close, tr("Đóng", "Close"), p).clicked() {
+    if hit(ui, close, t.close, p).clicked() {
         a.notices.pop();
         return None;
     }
@@ -261,19 +253,19 @@ pub(crate) fn notice_rows(
             ui.painter().text(
                 r.center(),
                 Align2::CENTER_CENTER,
-                tr("Thử lại", "Retry"),
+                t.retry,
                 theme::strong(12.),
                 p.blue,
             );
-            if hit(ui, r, tr("Thử lại", "Retry"), p).clicked() {
+            if hit(ui, r, t.retry, p).clicked() {
                 cmd = Some(Command::RetryDeferred(session.clone()));
             }
         }
         if let Some(path) = &row.path {
             for (dx, label, command) in [
-                (118., tr("Chép", "Copy"), Command::CopyPath(path.clone())),
-                (76., tr("Vị trí", "Reveal"), Command::Reveal(path.clone())),
-                (32., tr("Mở", "Open"), Command::Open(path.clone())),
+                (118., t.copy_path, Command::CopyPath(path.clone())),
+                (76., t.reveal_path, Command::Reveal(path.clone())),
+                (32., t.open_path, Command::Open(path.clone())),
             ] {
                 let r = Rect::from_center_size(pos2(card.right() - dx, y), vec2(40., 22.));
                 ui.painter().text(
@@ -292,8 +284,8 @@ pub(crate) fn notice_rows(
     cmd
 }
 
-fn bell_card(ui: &mut Ui, a: &mut State, vi: bool) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+fn bell_card(ui: &mut Ui, a: &mut State, lang: Language) -> Option<Command> {
+    let t = lang.text();
 
     let p = theme::panels(ui);
     let list: Vec<(usize, String, NoticeKind)> = a
@@ -307,7 +299,7 @@ fn bell_card(ui: &mut Ui, a: &mut State, vi: bool) -> Option<Command> {
     ui.painter().text(
         pos2(card.left() + 16., card.top() + 17.),
         Align2::LEFT_CENTER,
-        tr("Thông báo chờ", "Waiting notices"),
+        t.waiting_notices,
         theme::strong(15.),
         p.text,
     );
@@ -322,7 +314,7 @@ fn bell_card(ui: &mut Ui, a: &mut State, vi: bool) -> Option<Command> {
             color,
         );
         let r = Rect::from_min_max(pos2(card.left(), y - 11.), pos2(card.right(), y + 11.));
-        if hit(ui, r, tr("Mở thông báo", "Open notice"), &p).clicked() {
+        if hit(ui, r, t.open_notice, &p).clicked() {
             if let Some(n) = a.notices.get_mut(*idx) {
                 n.collapsed = false;
                 n.shown = std::time::Duration::ZERO;
@@ -334,8 +326,8 @@ fn bell_card(ui: &mut Ui, a: &mut State, vi: bool) -> Option<Command> {
     None
 }
 
-fn prompt_notice(vi: bool, to_tray: bool) -> Notice {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
+fn prompt_notice(lang: Language, to_tray: bool) -> Notice {
+    let t = lang.text();
     Notice {
         id: u64::MAX,
         kind: NoticeKind::Decision,
@@ -347,22 +339,12 @@ fn prompt_notice(vi: bool, to_tray: bool) -> Notice {
         collapsed: false,
         rows: Vec::new(),
         title: if to_tray {
-            tr(
-                "Dừng quay và lưu trước khi ẩn?",
-                "Stop and save before hiding?",
-            )
+            t.stop_save_hide
         } else {
-            tr(
-                "Dừng quay và lưu trước khi thoát?",
-                "Stop and save before quitting?",
-            )
+            t.stop_save_quit
         }
         .into(),
-        message: tr(
-            "Quay lại để tiếp tục ghi hình.",
-            "Go back to continue recording.",
-        )
-        .into(),
+        message: t.back_to_recording.into(),
         error: true,
         path: None,
         image: None,

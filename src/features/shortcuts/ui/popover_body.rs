@@ -35,14 +35,6 @@ pub(crate) fn popover_body(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, pop: Po
     }
 }
 
-pub(crate) fn tr(vi: bool, v: &'static str, e: &'static str) -> &'static str {
-    if vi {
-        v
-    } else {
-        e
-    }
-}
-
 fn conflict_popover(
     ui: &mut Ui,
     a: &mut Ctx,
@@ -54,14 +46,10 @@ fn conflict_popover(
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
     let mut close = false;
-    title(
-        ui,
-        p,
-        tr(vi, "Phím tắt đã được sử dụng", "Shortcut already in use"),
-    );
+    title(ui, p, crate::i18n::text(vi).shortcut_already_in_use);
     chips(ui, p, staged);
     ui.label(
-        RichText::new(tr(vi, "Đang được gán cho", "Currently assigned to"))
+        RichText::new(crate::i18n::text(vi).currently_assigned_to)
             .size(11.5)
             .color(p.muted),
     );
@@ -70,7 +58,7 @@ fn conflict_popover(
     ui.add_space(6.);
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button(RichText::new(tr(vi, "Đi tới", "Go to")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).go_to).size(11.5))
             .clicked()
         {
             goto(a, other);
@@ -78,7 +66,7 @@ fn conflict_popover(
         if ui
             .add(
                 Button::new(
-                    RichText::new(tr(vi, "Ghi đè", "Overwrite"))
+                    RichText::new(crate::i18n::text(vi).overwrite)
                         .size(11.5)
                         .color(p.on_accent),
                 )
@@ -89,7 +77,7 @@ fn conflict_popover(
             overwrite_now(a, id, other, staged, enable);
         }
         if ui
-            .button(RichText::new(tr(vi, "Hủy", "Cancel")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
         {
             close = true;
@@ -108,14 +96,10 @@ fn restore_popover(
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
     let mut close = false;
-    title(
-        ui,
-        p,
-        tr(vi, "Phím tắt đã được sử dụng", "Shortcut already in use"),
-    );
+    title(ui, p, crate::i18n::text(vi).shortcut_already_in_use);
     chips(ui, p, staged);
     ui.label(
-        RichText::new(tr(vi, "Đang được gán cho", "Currently assigned to"))
+        RichText::new(crate::i18n::text(vi).currently_assigned_to)
             .size(11.5)
             .color(p.muted),
     );
@@ -124,7 +108,7 @@ fn restore_popover(
     ui.add_space(6.);
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button(RichText::new(tr(vi, "Đi tới", "Go to")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).go_to).size(11.5))
             .clicked()
         {
             goto(a, other);
@@ -132,7 +116,7 @@ fn restore_popover(
         if ui
             .add(
                 Button::new(
-                    RichText::new(tr(vi, "Ghi đè", "Overwrite"))
+                    RichText::new(crate::i18n::text(vi).overwrite)
                         .size(11.5)
                         .color(p.on_accent),
                 )
@@ -143,7 +127,7 @@ fn restore_popover(
             overwrite_now(a, id, other, staged, false);
         }
         if ui
-            .button(RichText::new(tr(vi, "Hủy", "Cancel")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
         {
             close = true;
@@ -163,8 +147,8 @@ fn warn_popover(
     let vi = a.prefs.lang == Language::Vi;
     let mut close = false;
     let heading = match problem {
-        Problem::AltGr => tr(vi, "Có thể trùng với AltGr", "May match AltGr"),
-        _ => tr(vi, "Cảnh báo phím phổ biến", "Common shortcut"),
+        Problem::AltGr => crate::i18n::text(vi).may_match_altgr,
+        _ => crate::i18n::text(vi).common_shortcut,
     };
     title(ui, p, heading);
     chips(ui, p, staged);
@@ -174,7 +158,7 @@ fn warn_popover(
         if ui
             .add(
                 Button::new(
-                    RichText::new(tr(vi, "Vẫn gán", "Assign anyway"))
+                    RichText::new(crate::i18n::text(vi).assign_anyway)
                         .size(11.5)
                         .color(p.on_accent),
                 )
@@ -185,14 +169,14 @@ fn warn_popover(
             assign_now(a, id, staged);
         }
         if ui
-            .button(RichText::new(tr(vi, "Chọn phím khác", "Pick another")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).pick_another).size(11.5))
             .clicked()
         {
             a.sc.popover = None;
             start_capture(a, id);
         }
         if ui
-            .button(RichText::new(tr(vi, "Hủy", "Cancel")).size(11.5))
+            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
         {
             close = true;

@@ -28,10 +28,9 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 group_7(ui, p, &pp, vi);
             });
             ui.separator();
-            let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
             let resp = collapsing(
                 "settings-general-effects",
-                tr("Hiệu ứng và âm báo", "Effects and sounds"),
+                crate::i18n::text(vi).effects_and_sounds,
                 open(SettingsSection::Effects),
             )
             .show(ui, |ui| {

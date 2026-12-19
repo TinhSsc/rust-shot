@@ -46,7 +46,6 @@ fn paint_fallback(ui: &Ui, rect: Rect, video: bool) {
 pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let t = a.prefs.lang.text();
     let vi = a.prefs.lang == Language::Vi;
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
 
     ui.horizontal_wrapped(|ui| {
@@ -63,7 +62,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
     });
     if !a.sessions.is_empty() {
         ui.separator();
-        ui.label(RichText::new(tr("Phiên xuất", "Export sessions")).font(theme::strong(14.)));
+        ui.label(RichText::new(crate::i18n::text(vi).export_sessions).font(theme::strong(14.)));
         for session in &a.sessions {
             ui.horizontal_wrapped(|ui| {
                 let count = session.files.iter().filter(|f| f.ok).count();
@@ -90,7 +89,8 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                         );
                     }
                 }
-                if count < session.files.len() && ui.small_button(tr("Thử lại", "Retry")).clicked()
+                if count < session.files.len()
+                    && ui.small_button(crate::i18n::text(vi).retry_2).clicked()
                 {
                     cmd = Some(Command::RetryDeferred(session.id.clone()));
                 }
@@ -98,7 +98,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
         }
     }
     ui.horizontal(|ui| {
-        for (i, name) in [tr("Gần đây", "Recent"), t.photo, t.video]
+        for (i, name) in [crate::i18n::text(vi).recent, t.photo, t.video]
             .into_iter()
             .enumerate()
         {
@@ -107,7 +107,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
         if !a.history.is_empty() {
             if a.confirm_clear {
                 if ui
-                    .button(tr("Xác nhận xóa lịch sử", "Confirm clear history"))
+                    .button(crate::i18n::text(vi).confirm_clear_history)
                     .clicked()
                 {
                     cmd = Some(Command::ClearHistory);
@@ -116,7 +116,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                     a.confirm_clear = false;
                 }
             } else if ui
-                .button(tr("Xóa danh sách lịch sử", "Clear history list"))
+                .button(crate::i18n::text(vi).clear_history_list)
                 .clicked()
             {
                 a.confirm_clear = true;
@@ -204,7 +204,7 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                     if m.exists {
                         ui.small(format!("{} · {:.1} KB", m.date, m.len as f64 / 1024.));
                     } else {
-                        ui.label(tr("Không tìm thấy", "Missing"));
+                        ui.label(crate::i18n::text(vi).missing_2);
                     }
                 }
             });
@@ -291,7 +291,6 @@ fn item_action_buttons(
     exists: bool,
     vi: bool,
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let back = if vi {
         Language::Vi.text().back
     } else {
@@ -300,17 +299,17 @@ fn item_action_buttons(
     let mut cmd = None;
 
     if exists {
-        if ui.button(tr("Mở", "Open")).clicked() {
+        if ui.button(crate::i18n::text(vi).open_2).clicked() {
             cmd = Some(Command::Open(path.clone()))
         }
-        if ui.button(tr("Vị trí tệp", "Show in folder")).clicked() {
+        if ui.button(crate::i18n::text(vi).show_in_folder).clicked() {
             cmd = Some(Command::Reveal(path.clone()))
         }
         if ui
             .button(if video {
-                tr("Chép đường dẫn", "Copy path")
+                crate::i18n::text(vi).copy_path_2
             } else {
-                tr("Sao chép ảnh", "Copy image")
+                crate::i18n::text(vi).copy_image
             })
             .clicked()
         {
@@ -318,31 +317,28 @@ fn item_action_buttons(
         }
     }
     if ui
-        .button(tr("Bỏ khỏi lịch sử", "Remove from history"))
+        .button(crate::i18n::text(vi).remove_from_history)
         .clicked()
     {
         cmd = Some(Command::Forget(path.clone()));
     }
     if a.permanent.as_ref() == Some(path) {
         ui.label(
-            RichText::new(tr(
-                "Không thể chuyển vào Thùng rác.",
-                "Could not move to Recycle Bin.",
-            ))
-            .color(theme::panels(ui).danger)
-            .size(12.),
+            RichText::new(crate::i18n::text(vi).could_not_move_to_recycle_bin)
+                .color(theme::panels(ui).danger)
+                .size(12.),
         );
         if ui
-            .button(tr("Xóa vĩnh viễn", "Delete permanently"))
+            .button(crate::i18n::text(vi).delete_permanently)
             .clicked()
         {
             cmd = Some(Command::Permanent(path.clone()));
         }
-        if ui.button(tr("Hủy", "Cancel")).clicked() {
+        if ui.button(crate::i18n::text(vi).cancel_2).clicked() {
             a.permanent = None;
         }
     } else if a.confirm.as_ref() == Some(path) {
-        if ui.button(tr("Xác nhận xóa", "Confirm delete")).clicked() {
+        if ui.button(crate::i18n::text(vi).confirm_delete).clicked() {
             cmd = Some(Command::Remove(path.clone()))
         }
         if ui.button(back).clicked() {
@@ -350,9 +346,9 @@ fn item_action_buttons(
         }
     } else if ui
         .button(if exists {
-            tr("Xóa", "Delete")
+            crate::i18n::text(vi).delete
         } else {
-            tr("Bỏ mục", "Forget")
+            crate::i18n::text(vi).forget
         })
         .clicked()
     {

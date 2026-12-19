@@ -4,11 +4,9 @@ pub(crate) fn pick(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     let p = theme::panels(ui);
     let cmd = None;
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(tr(a, "Chọn nền tảng", "Choose a platform")).font(theme::strong(18.)),
-        );
+        ui.label(RichText::new(a.prefs.lang.text().choose_a_platform).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(tr(a, "Quay lại", "Back")).clicked() {
+            if ui.button(a.prefs.lang.text().back_2).clicked() {
                 a.export.view = ExportView::Basic;
             }
         });
@@ -18,7 +16,7 @@ pub(crate) fn pick(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     ui.label(
         RichText::new(format!(
             "{} {}",
-            tr(a, "Áp dụng cho tệp", "Applies to file"),
+            a.prefs.lang.text().applies_to_file,
             index + 1
         ))
         .size(12.)
@@ -30,10 +28,7 @@ pub(crate) fn pick(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         select_platform(a, index, &key);
     } else if !adding && a.prefs.export.draft.outputs.len() > 1 {
         ui.separator();
-        if ui
-            .button(tr(a, "Bỏ đầu ra này", "Remove this output"))
-            .clicked()
-        {
+        if ui.button(a.prefs.lang.text().remove_this_output).clicked() {
             remove_output(a, index);
         }
     }
@@ -82,7 +77,7 @@ pub(crate) fn select_platform(a: &mut Ctx, index: usize, key: &str) {
         .unwrap_or("youtube.high");
     if let Some(mut draft) = catalog::draft_from_preset(preset, &id, &suffix, vi(a)) {
         if key == "custom" {
-            draft.name = tr(a, "Tuỳ chỉnh", "Custom").to_owned();
+            draft.name = a.prefs.lang.text().custom.to_owned();
             draft.preset = "custom".into();
         }
         let outputs = &mut a.prefs.export.draft.outputs;

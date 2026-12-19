@@ -1,17 +1,7 @@
 use super::*;
 
 pub(crate) fn preview_bg_label(kind: &str, vi: bool) -> &'static str {
-    match (kind, vi) {
-        ("blur", true) => "Nền mờ",
-        ("blur", false) => "Blur",
-        ("solid", true) => "Màu đơn",
-        ("solid", false) => "Solid",
-        ("gradient", _) => "Gradient",
-        ("image", true) => "Ảnh nền",
-        ("image", false) => "Image",
-        (_, true) => "Trong suốt",
-        (_, false) => "Transparent",
-    }
+    crate::i18n::labels::preview_bg(kind, crate::i18n::Language::from_vi(vi))
 }
 
 pub(crate) fn background_for(kind: &str, current: &Background) -> Background {

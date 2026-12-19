@@ -7,10 +7,9 @@ pub(super) fn group_6(
     pp: &theme::Palette,
     vi: bool,
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     anchor(ui, "general.theme", |ui| {
         ui.horizontal(|ui| {
-            ui.label(tr("Chủ đề", "Theme"));
+            ui.label(crate::i18n::text(vi).theme);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 combo("theme-choice")
                     .selected_text(theme::theme_label(p.theme, vi))
@@ -25,7 +24,7 @@ pub(super) fn group_6(
     });
     anchor(ui, "general.font", |ui| {
         ui.horizontal(|ui| {
-            ui.label(tr("Loại chữ", "Font"));
+            ui.label(crate::i18n::text(vi).font);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 combo("font-choice")
                     .selected_text(theme::font_label(p.font))
@@ -40,7 +39,7 @@ pub(super) fn group_6(
     });
     anchor(ui, "general.motion", |ui| {
         ui.horizontal(|ui| {
-            ui.label(tr("Chuyển động", "Motion"));
+            ui.label(crate::i18n::text(vi).motion);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 combo("motion-level")
                     .selected_text(p.motion.label(vi))
@@ -57,10 +56,7 @@ pub(super) fn group_6(
         && !crate::platform::accessibility::animations_enabled()
     {
         ui.label(
-            RichText::new(tr(
-                "Windows đang tắt hoạt ảnh; chuyển động tạm giảm, lựa chọn đã lưu giữ nguyên.",
-                "Windows animations are off; motion is reduced temporarily and your choice is kept.",
-            ))
+            RichText::new(crate::i18n::text(vi).windows_animations_are_off_motion_is_reduced_temporarily_and_your_choice_is_kept)
             .size(11.)
             .color(pp.muted),
         );
@@ -69,7 +65,7 @@ pub(super) fn group_6(
         ui,
         pp,
         None,
-        tr("Tự thu gọn", "Auto collapse"),
+        crate::i18n::text(vi).auto_collapse,
         p.auto_fold,
     ) {
         p.auto_fold = !p.auto_fold;
@@ -78,7 +74,7 @@ pub(super) fn group_6(
         ui,
         pp,
         None,
-        tr("Ghim mở rộng", "Keep expanded"),
+        crate::i18n::text(vi).keep_expanded,
         p.pinned,
     ) {
         p.pinned = !p.pinned;
@@ -92,12 +88,11 @@ pub(super) fn group_7(
     pp: &theme::Palette,
     vi: bool,
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     if crate::ui::toolbar::panels::toggle_row(
         ui,
         pp,
         None,
-        tr("Báo hoàn tất", "Success notifications"),
+        crate::i18n::text(vi).success_notifications,
         p.notices,
     ) {
         p.notices = !p.notices;
@@ -107,7 +102,7 @@ pub(super) fn group_7(
             ui,
             pp,
             None,
-            tr("Ảnh xem trước", "Image preview"),
+            crate::i18n::text(vi).image_preview,
             p.preview,
         )
     {
@@ -118,7 +113,7 @@ pub(super) fn group_7(
             ui,
             pp,
             None,
-            tr("Thanh thời gian", "Time bar"),
+            crate::i18n::text(vi).time_bar,
             p.notice_bar,
         )
     {
@@ -129,14 +124,14 @@ pub(super) fn group_7(
             ui,
             pp,
             None,
-            tr("Gộp thông báo liên tiếp", "Group consecutive"),
+            crate::i18n::text(vi).group_consecutive,
             p.notice_group,
         )
     {
         p.notice_group = !p.notice_group;
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Thời gian hiển thị", "Duration"));
+        ui.label(crate::i18n::text(vi).duration);
         for secs in [3u8, 5, 8, 10] {
             ui.selectable_value(&mut p.seconds, secs, format!("{secs} s"));
         }

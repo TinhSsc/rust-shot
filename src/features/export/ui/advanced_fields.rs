@@ -3,31 +3,27 @@ use super::*;
 pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let index = a.export.editing;
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Âm thanh", "Audio"));
+        row_label(ui, p, a.prefs.lang.text().audio_2);
         let mut mode = a.prefs.export.draft.outputs[index].audio.mode;
         combo("adv-audio")
             .selected_text(match mode {
-                AudioMode::Off => tr(a, "Tắt", "Off"),
-                AudioMode::IfPresent => tr(a, "Theo nguồn", "If present"),
-                AudioMode::Required => tr(a, "Bắt buộc", "Required"),
+                AudioMode::Off => a.prefs.lang.text().off_2,
+                AudioMode::IfPresent => a.prefs.lang.text().if_present,
+                AudioMode::Required => a.prefs.lang.text().required,
             })
             .width(150.)
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut mode, AudioMode::Off, tr(a, "Tắt", "Off"));
+                ui.selectable_value(&mut mode, AudioMode::Off, a.prefs.lang.text().off_2);
                 ui.selectable_value(
                     &mut mode,
                     AudioMode::IfPresent,
-                    tr(a, "Theo nguồn", "If present"),
+                    a.prefs.lang.text().if_present,
                 );
                 ui.add_enabled_ui(crate::settings::Settings::audio_available(), |ui| {
                     ui.selectable_value(
                         &mut mode,
                         AudioMode::Required,
-                        tr(
-                            a,
-                            "Bắt buộc (chưa hỗ trợ 🔒)",
-                            "Required (not supported 🔒)",
-                        ),
+                        a.prefs.lang.text().required_not_supported,
                     );
                 });
             });
@@ -47,17 +43,18 @@ pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
                     a.prefs.export.draft.outputs[index].audio.kbps = kbps;
                 }
                 ui.label("kb/s");
-                let mono = tr(a, "Mono", "Mono");
+                let mono = a.prefs.lang.text().mono;
                 ui.checkbox(&mut a.prefs.export.draft.outputs[index].audio.mono, mono);
             });
         },
     );
     ui.label(
-        RichText::new(tr(
-            a,
-            "Chưa thu âm thanh trong bản này: video không có track tiếng.",
-            "Audio is not captured yet, so the file has no audio track.",
-        ))
+        RichText::new(
+            a.prefs
+                .lang
+                .text()
+                .audio_is_not_captured_yet_so_the_file_has_no_audio_track,
+        )
         .size(11.)
         .color(p.warning),
     );
@@ -73,33 +70,33 @@ pub(crate) fn file_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) -> Optio
         .clone()
         .unwrap_or_else(|| a.prefs.directories[1].clone());
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Thư mục", "Folder"));
+        row_label(ui, p, a.prefs.lang.text().folder);
         ui.label(
             RichText::new(dir.display().to_string())
                 .size(11.)
                 .color(p.muted),
         );
-        if ui.button(tr(a, "Đổi", "Change")).clicked() {
+        if ui.button(a.prefs.lang.text().change).clicked() {
             cmd = Some(Action::PickExportDir(index));
         }
-        if ui.button(tr(a, "Mặc định", "Default")).clicked() {
+        if ui.button(a.prefs.lang.text().default).clicked() {
             a.prefs.export.draft.outputs[index].file.dir = None;
         }
     });
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Tiền tố", "Prefix"));
+        row_label(ui, p, a.prefs.lang.text().prefix);
         ui.add(
             TextEdit::singleline(&mut a.prefs.export.draft.outputs[index].file.prefix)
                 .desired_width(110.),
         );
-        ui.label(tr(a, "Hậu tố", "Suffix"));
+        ui.label(a.prefs.lang.text().suffix);
         ui.add(
             TextEdit::singleline(&mut a.prefs.export.draft.outputs[index].file.suffix)
                 .desired_width(110.),
         );
     });
     ui.horizontal(|ui| {
-        row_label(ui, p, tr(a, "Mẫu tên", "Name"));
+        row_label(ui, p, a.prefs.lang.text().name);
         ui.add(
             TextEdit::singleline(&mut a.prefs.export.draft.outputs[index].file.name)
                 .desired_width(210.),
@@ -135,16 +132,14 @@ pub(crate) fn issues(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
             ui.label(RichText::new(text).size(12.).color(color));
             if issue.code == validate::IssueCode::AlphaUnsupported {
                 let index = a.export.editing;
-                if ui
-                    .button(tr(a, "Dùng WebM + VP9", "Use WebM + VP9"))
-                    .clicked()
-                {
+                if ui.button(a.prefs.lang.text().use_webm_vp9).clicked() {
                     let out = &mut a.prefs.export.draft.outputs[index];
                     out.encode.container = Container::Webm;
                     out.encode.codec = Codec::Vp9;
                     a.export.issues = validate::validate(&a.prefs.export.draft);
                 }
-            } else if !issue.output.is_empty() && ui.small_button(tr(a, "Sửa", "Fix")).clicked() {
+            } else if !issue.output.is_empty() && ui.small_button(a.prefs.lang.text().fix).clicked()
+            {
                 if let Some(i) = a
                     .prefs
                     .export

@@ -26,14 +26,13 @@ impl Nav<'_> {
         let p = self.p;
         let mut cmd = None;
         Icon::Warning.paint(self.ui, self.at(26.), p.warning, 20.);
-        self.text(78., a.prefs.tr("Lỗi lưu", "Save failed"), 14., p.text);
+        self.text(78., a.prefs.lang.text().save_failed, 14., p.text);
         if a.recovering {
             self.spinner(145.);
         } else if self.tool(
             145.,
             Icon::Reset,
-            a.prefs
-                .tr("Thử lưu sang tệp mới", "Try saving to another file"),
+            a.prefs.lang.text().try_saving_another_file,
             false,
             true,
         ) {
@@ -124,7 +123,7 @@ impl Nav<'_> {
             && self.tool(
                 267.,
                 Icon::Mic,
-                a.prefs.tr("Âm thanh", "Audio"),
+                a.prefs.lang.text().audio,
                 a.panel == Panel::Audio,
                 !stopped,
             )

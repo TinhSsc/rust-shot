@@ -8,11 +8,10 @@ pub(super) fn group_2(
     vi: bool,
     advanced_open: Option<bool>,
 ) -> Option<Command> {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     let mut cmd = None;
     anchor(ui, "video.top", |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.add_sized([90., 28.], Label::new(tr("Tốc độ nguồn", "Source rate")));
+            ui.add_sized([90., 28.], Label::new(crate::i18n::text(vi).source_rate));
             for f in [30, 60] {
                 ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
             }
@@ -22,14 +21,14 @@ pub(super) fn group_2(
         ui,
         pp,
         None,
-        tr("Quay con trỏ", "Show pointer"),
+        crate::i18n::text(vi).show_pointer,
         p.video.show_cursor,
     ) {
         p.video.show_cursor = !p.video.show_cursor;
     }
     slider(
         ui,
-        tr("Đếm ngược", "Countdown"),
+        crate::i18n::text(vi).countdown,
         &mut p.video.countdown_secs,
         0..=10,
         " s",
@@ -37,10 +36,10 @@ pub(super) fn group_2(
     ui.separator();
     anchor(ui, "video.audio", |ui| {
         ui.label(
-            RichText::new(tr(
-                "Âm thanh: Chưa hỗ trợ 🔒 — chưa thu được micrô hoặc âm thanh máy tính trong bản này.",
-                "Audio: Not supported 🔒 — microphone and system audio are not captured in this build.",
-            ))
+            RichText::new(
+                crate::i18n::text(vi)
+                    .audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
+            )
             .size(12.)
             .color(pp.muted),
         );
@@ -52,20 +51,17 @@ pub(super) fn group_2(
         ui.horizontal_wrapped(|ui| {
             ui.label(format!(
                 "{} · {count} {}",
-                tr("Mỗi lần quay", "Per recording"),
-                tr("tệp", "file(s)")
+                crate::i18n::text(vi).per_recording,
+                crate::i18n::text(vi).file_s
             ));
-            if ui
-                .button(tr("Cấu hình xuất…", "Configure export…"))
-                .clicked()
-            {
+            if ui.button(crate::i18n::text(vi).configure_export).clicked() {
                 cmd = Some(Command::OpenExport);
             }
         });
     });
     let resp = collapsing(
         "settings-video-advanced",
-        tr("Nâng cao", "Advanced"),
+        crate::i18n::text(vi).advanced,
         advanced_open,
     )
     .show(ui, |ui| {
@@ -74,7 +70,7 @@ pub(super) fn group_2(
             ui,
             pp,
             None,
-            tr("Nhiều nguồn", "Multiple sources"),
+            crate::i18n::text(vi).multiple_sources,
             p.video.multi_source,
         ) {
             p.video.multi_source = !p.video.multi_source;
@@ -85,15 +81,14 @@ pub(super) fn group_2(
 }
 
 fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     ui.horizontal(|ui| {
-        ui.label(tr("Chất lượng nhanh", "Quick quality"));
+        ui.label(crate::i18n::text(vi).quick_quality);
         for q in ["saving", "standard", "high", "very-high"] {
             let label = match q {
-                "saving" => tr("Tiết kiệm", "Saving"),
-                "standard" => tr("Tiêu chuẩn", "Standard"),
-                "high" => tr("Cao", "High"),
-                _ => tr("Rất cao", "Very high"),
+                "saving" => crate::i18n::text(vi).saving_2,
+                "standard" => crate::i18n::text(vi).standard,
+                "high" => crate::i18n::text(vi).high,
+                _ => crate::i18n::text(vi).very_high,
             };
             ui.selectable_value(&mut p.video.quality, q.into(), label);
         }
@@ -101,26 +96,25 @@ fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
 }
 
 fn keep_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
-    let tr = |v: &'static str, e: &'static str| if vi { v } else { e };
     ui.horizontal(|ui| {
-        ui.label(tr("Giữ nguồn sau khi xuất", "Keep source after export"));
+        ui.label(crate::i18n::text(vi).keep_source_after_export);
         combo("keep-source")
             .selected_text(match p.keep_source {
-                crate::settings::preferences::KeepSource::Off => tr("Tắt", "Off"),
-                crate::settings::preferences::KeepSource::Day1 => tr("1 ngày", "1 day"),
-                crate::settings::preferences::KeepSource::Day7 => tr("7 ngày", "7 days"),
-                crate::settings::preferences::KeepSource::Day30 => tr("30 ngày", "30 days"),
-                crate::settings::preferences::KeepSource::Manual => tr("Thủ công", "Manual"),
+                crate::settings::preferences::KeepSource::Off => crate::i18n::text(vi).off_2,
+                crate::settings::preferences::KeepSource::Day1 => crate::i18n::text(vi).s_1_day,
+                crate::settings::preferences::KeepSource::Day7 => crate::i18n::text(vi).s_7_days,
+                crate::settings::preferences::KeepSource::Day30 => crate::i18n::text(vi).s_30_days,
+                crate::settings::preferences::KeepSource::Manual => crate::i18n::text(vi).manual,
             })
             .width(130.)
             .show_ui(ui, |ui| {
                 use crate::settings::preferences::KeepSource::*;
                 for (v, label) in [
-                    (Off, tr("Tắt", "Off")),
-                    (Day1, tr("1 ngày", "1 day")),
-                    (Day7, tr("7 ngày", "7 days")),
-                    (Day30, tr("30 ngày", "30 days")),
-                    (Manual, tr("Thủ công", "Manual")),
+                    (Off, crate::i18n::text(vi).off_2),
+                    (Day1, crate::i18n::text(vi).s_1_day),
+                    (Day7, crate::i18n::text(vi).s_7_days),
+                    (Day30, crate::i18n::text(vi).s_30_days),
+                    (Manual, crate::i18n::text(vi).manual),
                 ] {
                     ui.selectable_value(&mut p.keep_source, v, label);
                 }

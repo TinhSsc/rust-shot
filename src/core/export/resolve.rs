@@ -231,11 +231,7 @@ fn build_plan(
     }
 }
 fn merged_name(name: &str, vi: bool) -> String {
-    if vi {
-        format!("{name} (gộp)")
-    } else {
-        format!("{name} (merged)")
-    }
+    crate::i18n::labels::merged_name(name, crate::i18n::Language::from_vi(vi))
 }
 
 fn build_specs(
