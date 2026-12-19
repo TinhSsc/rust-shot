@@ -46,6 +46,7 @@ pub(super) fn group_2(
         );
     });
     ui.separator();
+    anchor(ui, "video.quality", |ui| quality_row(ui, p, vi));
     let count = p.export.applied_outputs().max(1);
     anchor(ui, "video.export", |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -68,7 +69,6 @@ pub(super) fn group_2(
         advanced_open,
     )
     .show(ui, |ui| {
-        quality_row(ui, p, vi);
         anchor(ui, "video.keep", |ui| keep_row(ui, p, vi));
         if crate::ui::toolbar::panels::toggle_row(
             ui,
