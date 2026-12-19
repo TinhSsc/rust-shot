@@ -38,7 +38,7 @@ Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Wind
 
 ## Development
 
-GitHub Actions is the main verification environment. Pushes and pull requests run formatting, Clippy, unit tests and the synthetic performance harness on Windows, then upload the release `rust-shot.exe` as a workflow artifact in the [Actions](https://github.com/TinhSsc/rust-shot/actions) tab. Release packaging (MSIX and standalone EXE) is a separate workflow that runs only on version tags or manual dispatch, not on regular commits.
+GitHub Actions is the main verification environment. Pushes and pull requests run formatting, Clippy, unit tests and the synthetic performance harness on Windows, then upload the release `rust-shot.exe` as a workflow artifact in the [Actions](https://github.com/TinhSsc/rust-shot/actions) tab. Pushes to `master` also run the Release workflow, which automatically increments the beta package version, publishes the signed MSIX and standalone EXE, and updates the beta update feed. Version tags and manual dispatch are also supported.
 
 ## Support
 

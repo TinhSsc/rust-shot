@@ -2,10 +2,10 @@
 
 Rust Shot is released as a signed x64 MSIX package and updated through Windows App Installer using two channels in `packaging/channels.json`:
 
-- `beta`: builds from `master` / `main` or any branch when the Release workflow is dispatched manually, feed `https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller`.
+- `beta`: rolling builds from `master` / `main` (also manual dispatch), feed `https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller`.
 - `tag`: builds from `v*` tags, feed `https://tinhssc.github.io/rust-shot/RustShot.appinstaller`.
 
-The Release workflow does not run on regular branch pushes; it is triggered only by `v*` tags or `workflow_dispatch`. Regular verification and the Windows release EXE artifact are handled by the separate `CI` workflow.
+The Release workflow runs automatically on pushes to `master`/`main` and tags `v*`, and can also be dispatched manually. Regular verification and the Windows release EXE artifact are handled by the separate `CI` workflow.
 
 ## Required GitHub configuration
 
