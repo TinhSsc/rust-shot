@@ -36,6 +36,10 @@ Rust Shot installs as a signed x64 MSIX package managed by Windows App Installer
 
 Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer. For recording, add FFmpeg to `PATH` (install-folder files are not writable in an MSIX install). Use a build with `libx264` for the H.264 example in the guide. The beta and current source can differ.
 
+## Development
+
+GitHub Actions is the main verification environment. Pushes and pull requests run formatting, Clippy, unit tests and the synthetic performance harness on Windows, then upload the release `rust-shot.exe` as a workflow artifact in the [Actions](https://github.com/TinhSsc/rust-shot/actions) tab. Release packaging (MSIX and standalone EXE) is a separate workflow that runs only on version tags or manual dispatch, not on regular commits.
+
 ## Support
 
 See the guide for help with the tray, saved files, shortcuts and FFmpeg. [Troubleshooting](docs/user-guide.md#troubleshooting) · [Issue Tracker](https://github.com/TinhSsc/rust-shot/issues)
