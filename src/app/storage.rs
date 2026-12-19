@@ -245,10 +245,10 @@ impl App {
                         crate::logging::event("EXPLORER", &e.to_string());
                     }
                 } else {
-                    let msg = self.bar.prefs.tr(
-                        "Không còn đường dẫn hợp lệ",
-                        "No valid path remains",
-                    );
+                    let msg = self
+                        .bar
+                        .prefs
+                        .tr("Không còn đường dẫn hợp lệ", "No valid path remains");
                     self.notice(msg.into(), String::new(), false, None, None);
                 }
             } else {

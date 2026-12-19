@@ -19,8 +19,8 @@ pub(crate) use super::{
 };
 pub(crate) use crate::core::icons::Icon;
 pub(crate) use crate::core::theme;
-pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use crate::i18n::Language;
+pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use advanced::*;
 pub(crate) use advanced_fields::*;
 pub(crate) use basic::*;

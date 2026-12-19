@@ -12,15 +12,9 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let collapsed = a.prefs.sidebar_collapsed;
     let toggle = show_sidebar.then(|| {
         if collapsed {
-            (
-                Icon::ChevronRight,
-                tr("Mở rộng sidebar", "Expand sidebar"),
-            )
+            (Icon::ChevronRight, tr("Mở rộng sidebar", "Expand sidebar"))
         } else {
-            (
-                Icon::ChevronLeft,
-                tr("Thu gọn sidebar", "Collapse sidebar"),
-            )
+            (Icon::ChevronLeft, tr("Thu gọn sidebar", "Collapse sidebar"))
         }
     });
     let (close, toggle_clicked) =
@@ -323,12 +317,7 @@ fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
                         11.,
                         p.muted,
                     );
-                    Icon::ChevronRight.paint(
-                        ui,
-                        pos2(r.right() - 14., r.center().y),
-                        p.muted,
-                        12.,
-                    );
+                    Icon::ChevronRight.paint(ui, pos2(r.right() - 14., r.center().y), p.muted, 12.);
                     if b.clicked() {
                         a.group = hit.page;
                         a.settings_jump = Some(SettingsJump {
@@ -365,7 +354,11 @@ fn settings_sidebar(
                     let (r, _) =
                         ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
                     let b = interactive_row(ui, p, r, name, sel);
-                    let icon_x = if collapsed { r.center().x } else { r.left() + 14. };
+                    let icon_x = if collapsed {
+                        r.center().x
+                    } else {
+                        r.left() + 14.
+                    };
                     icon.paint(
                         ui,
                         pos2(icon_x, r.center().y),

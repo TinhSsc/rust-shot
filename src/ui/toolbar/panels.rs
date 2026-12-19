@@ -135,13 +135,7 @@ pub(crate) fn close_row_action(
     let close = header_button(ui, &p, pos2(close_x, r.center().y), Icon::Close, tip);
     let mut action_clicked = false;
     if let Some((icon, action_tip)) = action {
-        action_clicked = header_button(
-            ui,
-            &p,
-            pos2(close_x - 32., r.center().y),
-            icon,
-            action_tip,
-        );
+        action_clicked = header_button(ui, &p, pos2(close_x - 32., r.center().y), icon, action_tip);
     }
     (close, action_clicked)
 }

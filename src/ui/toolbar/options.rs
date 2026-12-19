@@ -1,5 +1,5 @@
-use super::*;
 pub(crate) use super::panels::{collapsing, combo};
+use super::*;
 
 const SEARCH_ENTRIES: &[(usize, &str, &str, &str, SettingsSection, &str)] = &[
     (
