@@ -339,7 +339,7 @@ impl State {
         Some(Duration::from_secs_f64((3. - (now - since)).clamp(0., 3.)))
     }
     pub(super) fn target_width(&self) -> f32 {
-        CLOSE_SLOT
+        let base = CLOSE_SLOT
             + match (self.recording_row(), self.folded, self.narrow) {
                 (true, true, _) => 206.,
                 (true, false, _) => 398.,
@@ -353,7 +353,12 @@ impl State {
                 }
                 (false, false, false) if self.mode == Mode::Photo => 406.,
                 _ => WIDTH,
-            }
+            };
+        if self.panel != Panel::None || self.notice_open() {
+            base.max(self.panel_width())
+        } else {
+            base
+        }
     }
     pub fn panel_anchor(&self, width: f32) -> f32 {
         let w = width - CLOSE_SLOT;
@@ -362,7 +367,7 @@ impl State {
         } else {
             312. + (w - 406.).clamp(-8., 96.)
         };
-        match self.panel {
+        let anchor = match self.panel {
             Panel::Scope => {
                 if self.narrow {
                     120.
@@ -375,8 +380,9 @@ impl State {
             Panel::FolderMenu if !self.narrow => folder,
             Panel::Settings if !self.narrow => folder + 36.,
             _ => width / 2.,
-        }
-        .clamp(0., width)
+        };
+        let min = (self.panel_width() / 2.).min(width);
+        anchor.clamp(min, width)
     }
     pub fn panel_width(&self) -> f32 {
         match self.panel {
