@@ -8,7 +8,7 @@ Capture screenshots and record your screen on Windows.
 ![Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat)
 ![License](https://img.shields.io/badge/license-GPL--3.0--only-green?style=flat)
 
-[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [User Guide](docs/huong-dan.md) · [Watch Tutorial](docs/media/tutorial.mp4) · [Website](https://tinhssc.github.io/rust-shot/)
+[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [User Guide](docs/user-guide.md) · [Watch Tutorial](docs/media/tutorial.mp4) · [Website](https://tinhssc.github.io/rust-shot/)
 
 </div>
 
@@ -36,7 +36,7 @@ Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Wind
 
 ## Support
 
-See the guide for help with the tray, saved files, shortcuts and FFmpeg. [Troubleshooting](docs/huong-dan.md#troubleshooting) · [Issue Tracker](https://github.com/TinhSsc/rust-shot/issues)
+See the guide for help with the tray, saved files, shortcuts and FFmpeg. [Troubleshooting](docs/user-guide.md#troubleshooting) · [Issue Tracker](https://github.com/TinhSsc/rust-shot/issues)
 
 ## License
 

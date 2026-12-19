@@ -2,7 +2,7 @@
 
 Capture a screenshot or record a selected area from one Windows app, installed and updated through Windows App Installer.
 
-[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [Release Feed](https://tinhssc.github.io/rust-shot/RustShot.appinstaller) · [User Guide](huong-dan.md) · [Report an Issue](https://github.com/TinhSsc/rust-shot/issues)
+[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [Release Feed](https://tinhssc.github.io/rust-shot/RustShot.appinstaller) · [User Guide](user-guide.md) · [Report an Issue](https://github.com/TinhSsc/rust-shot/issues)
 
 [![Watch the illustrated tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
 
@@ -14,7 +14,7 @@ Capture a screenshot or record a selected area from one Windows app, installed a
 2. Launch **Rust Shot** from Start, choose **Photo**, drag an area, then release to capture.
 3. Open **Save locations** to find the screenshot. Windows keeps the app updated in the background.
 
-For recording, set up FFmpeg and follow the recording steps. [User Guide](huong-dan.md#record-your-screen)
+For recording, set up FFmpeg and follow the recording steps. [User Guide](user-guide.md#record-your-screen)
 
 ## Requirements
 
