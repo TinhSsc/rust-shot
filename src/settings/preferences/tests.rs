@@ -262,7 +262,7 @@ fn theme_and_font_round_trip_and_invalid_values_fall_back() {
     .unwrap();
     let _cfg = crate::core::export::set_config_dir(&dir);
     let p = Preferences::load();
-    assert_eq!((p.theme, p.font), (0, 0));
+    assert_eq!((p.theme, p.font), (crate::core::theme::DEFAULT_THEME, 0));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

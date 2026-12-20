@@ -2,7 +2,7 @@
 pub const START_WITH_WINDOWS: &str = "startup khoi dong";
 pub const WHEN_CLOSING: &str = "dong cua so khay an";
 pub const APPEARANCE: &str = "giao dien chu de theme loai chu font chuyen dong thong bao am bao";
-pub const THEME: &str = "chu de theme mau sac sang toi dem xanh giay am rung tuong phan cao";
+pub const THEME: &str = "chu de theme mau sac sang toi dem xanh giay am rung tuong phan cao ember cam lua dai duong don sac hong phan ocean mono blush";
 pub const FONT: &str = "loai chu font chu arial tahoma verdana calibri georgia";
 pub const NOTIFICATIONS: &str = "thong bao thoi gian hien thi gop thanh thoi gian bao hoan tat";
 pub const SOUNDS: &str = "am bao am luong man trap canh bao loi";

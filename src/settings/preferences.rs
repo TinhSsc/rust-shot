@@ -127,7 +127,7 @@ impl Default for Preferences {
             seconds: 5,
             notice_bar: true,
             notice_group: true,
-            theme: 0,
+            theme: crate::core::theme::DEFAULT_THEME,
             font: 0,
             startup: false,
             on_close: CloseAction::Hide,
