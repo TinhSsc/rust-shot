@@ -1,4 +1,4 @@
-use super::*;
+﻿use super::*;
 use crate::i18n::Language;
 
 pub(crate) fn frame(
@@ -44,15 +44,51 @@ pub(crate) fn click_at(ctx: &Context, s: &mut State, pos: Pos2) -> Option<Comman
 }
 
 pub(crate) fn text_rect(out: &FullOutput, want: &str) -> Rect {
+    find_text(out, want).unwrap_or_else(|| panic!("text {want:?} not rendered"))
+}
+
+pub(crate) fn find_text(out: &FullOutput, want: &str) -> Option<Rect> {
     for shape in &out.shapes {
         if let Shape::Text(text) = &shape.shape {
             let flat: String = text.galley.rows.iter().map(|r| r.text()).collect();
             if flat == want {
-                return text.visual_bounding_rect();
+                return Some(text.visual_bounding_rect());
             }
         }
     }
-    panic!("text {want:?} not rendered");
+    None
+}
+
+pub(crate) fn scroll_until(ctx: &Context, s: &mut State, want: &str) -> Rect {
+    frame(ctx, s, vec![Event::PointerMoved(pos2(300., 300.))]);
+    for _ in 0..12 {
+        let (out, _) = frame(
+            ctx,
+            s,
+            vec![Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., -240.),
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        if let Some(rect) = find_text(&out, want) {
+            if rect.center().y > 100. && rect.center().y < 430. {
+                let mut last = rect;
+                for _ in 0..40 {
+                    let (out, _) = frame(ctx, s, vec![]);
+                    let Some(now) = find_text(&out, want) else {
+                        break;
+                    };
+                    if (now.min - last.min).length() < 0.01 {
+                        return now;
+                    }
+                    last = now;
+                }
+                return last;
+            }
+        }
+    }
+    panic!("text {want:?} not visible after scrolling");
 }
 
 pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
@@ -104,3 +140,4 @@ mod nav_tests;
 mod notify_tests;
 mod recording_tests;
 mod settings_tests;
+mod update_panel_tests;

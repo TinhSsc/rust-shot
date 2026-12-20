@@ -1,4 +1,4 @@
-use super::*;
+﻿use super::*;
 use crate::platform::overlay::Drag;
 use crate::ui::toolbar::{Command, Panel};
 use shell::Action;
@@ -115,6 +115,9 @@ impl App {
             Command::RetrySave => self.retry_save(),
             Command::InstallUpdate => self.install_update(),
             Command::CheckUpdate => self.check_update(),
+            Command::OpenUrl(url) => {
+                let _ = crate::platform::open::uri(&url);
+            }
             Command::Cancel => {
                 self.jobs.pending = None;
                 self.bar.countdown = None;

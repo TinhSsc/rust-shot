@@ -382,3 +382,29 @@ pub fn action_name(id: Id, lang: Language) -> &'static str {
         (Id::Expand, Language::En) => "Expand NAV bar",
     }
 }
+
+pub fn update_error(code: &str, lang: Language) -> &'static str {
+    match (code, lang) {
+        ("network", Language::Vi) => "Không kết nối được mạng.",
+        ("network", Language::En) => "No network connection.",
+        ("timeout", Language::Vi) => "Hết thời gian chờ.",
+        ("timeout", Language::En) => "Timed out.",
+        ("too-large", Language::Vi) => "Dữ liệu cập nhật quá lớn.",
+        ("too-large", Language::En) => "Update data is too large.",
+        ("invalid-feed", Language::Vi) => "Nguồn cập nhật không hợp lệ.",
+        ("invalid-feed", Language::En) => "The update source is invalid.",
+        ("wrong-identity", Language::Vi) => "Nguồn cập nhật không khớp ứng dụng.",
+        ("wrong-identity", Language::En) => "The update source does not match this app.",
+        ("unsupported-url", Language::Vi) => "Địa chỉ cập nhật không được hỗ trợ.",
+        ("unsupported-url", Language::En) => "The update address is not supported.",
+        (_, Language::Vi) => "Không xác định được nguyên nhân.",
+        (_, Language::En) => "Unknown cause.",
+    }
+}
+pub fn update_channel(tag_channel: bool, lang: Language) -> &'static str {
+    match (tag_channel, lang) {
+        (false, _) => "Beta",
+        (true, Language::Vi) => "Ổn định",
+        (true, Language::En) => "Stable",
+    }
+}

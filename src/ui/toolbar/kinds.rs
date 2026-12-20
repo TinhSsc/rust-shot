@@ -1,4 +1,4 @@
-use crate::{Mode, Region};
+﻿use crate::{Mode, Region};
 use std::{path::PathBuf, sync::Arc, time::Instant};
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub enum ScopeKind {
@@ -21,6 +21,7 @@ pub enum Panel {
     StopAndHide,
     Audio,
     FolderMenu,
+    Update,
 }
 pub enum Command {
     Hide,
@@ -64,6 +65,7 @@ pub enum Command {
     RetrySave,
     InstallUpdate,
     CheckUpdate,
+    OpenUrl(String),
 }
 pub enum ExportPayload {
     Set(crate::core::export::ExportSet),

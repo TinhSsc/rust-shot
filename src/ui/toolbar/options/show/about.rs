@@ -2,58 +2,60 @@ use super::super::{anchor_top, collapsing, scroll_target};
 use crate::core::update::UpdateStatus;
 use crate::ui::toolbar::*;
 
-fn status_line(a: &State, pp: &theme::Palette, vi: bool) -> Option<(String, Color32)> {
-    let t = crate::i18n::text(vi);
-    let checked = a
-        .update
-        .last_checked
-        .map(|at| format!("{}: {}", t.last_checked, at.format("%d/%m %H:%M")));
-    let base = match &a.update.status {
-        UpdateStatus::Unavailable => None,
-        UpdateStatus::Idle => Some((t.update_not_checked_yet.to_owned(), pp.muted)),
-        UpdateStatus::Checking => Some((t.checking_for_updates.to_owned(), pp.muted)),
-        UpdateStatus::UpToDate => Some((t.you_are_up_to_date.to_owned(), pp.muted)),
-        UpdateStatus::Available(version) => {
-            Some((format!("{} {version}", t.update_available), pp.blue))
-        }
-        UpdateStatus::Failed(error) => Some((
-            format!("{} ({})", t.could_not_check_for_updates, error.code()),
-            pp.warning,
-        )),
-    }?;
-    let (text, color) = base;
-    Some(match checked {
-        Some(checked) => (format!("{text} · {checked}"), color),
-        None => (text, color),
-    })
-}
+const USER_GUIDE_URL: &str = "https://tinhssc.github.io/rust-shot/user-guide";
+const SOURCE_URL: &str = "https://github.com/TinhSsc/rust-shot";
+const RELEASES_URL: &str = "https://github.com/TinhSsc/rust-shot/releases";
+const ISSUES_URL: &str = "https://github.com/TinhSsc/rust-shot/issues";
+const LICENSE_URL: &str = "https://github.com/TinhSsc/rust-shot/blob/master/LICENSE";
 
-fn update_notes(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool) {
-    ui.label(
-        RichText::new(crate::i18n::text(vi).updates_are_managed_by_windows_app_installer)
-            .size(11.)
-            .color(pp.muted),
+fn logo_texture(ui: &mut Ui, px: u32) -> TextureHandle {
+    let key = Id::new(("about-logo", px));
+    if let Some(tex) = ui.data(|d| d.get_temp::<TextureHandle>(key)) {
+        return tex;
+    }
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_str(
+        include_str!("../../../../../assets/rust-shot-v2.svg"),
+        &Default::default(),
+    )
+    .expect("brand logo SVG");
+    let size = tree.size();
+    let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("logo pixmap");
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(px as f32 / size.width(), px as f32 / size.height()),
+        &mut pixmap.as_mut(),
     );
-    let note = if a.update.pending_install {
-        Some(crate::i18n::text(vi).the_update_will_open_after_recording_or_export_finishes)
-    } else if a.update.install_failed {
-        Some(crate::i18n::text(vi).could_not_open_windows_app_installer)
-    } else {
-        None
-    };
-    if let Some(text) = note {
-        ui.label(RichText::new(text).size(11.).color(pp.warning));
-    }
+    let tex = ui.ctx().load_texture(
+        "about-logo",
+        ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data()),
+        TextureOptions::LINEAR,
+    );
+    ui.data_mut(|d| d.insert_temp(key, tex.clone()));
+    tex
 }
 
-fn update_link(a: &State, vi: bool) -> String {
-    match a.update.available_version() {
-        Some(version) => format!(
-            "{} {version} (.appinstaller)",
-            crate::i18n::text(vi).install_version
+fn status_summary(a: &State, vi: bool, pp: &theme::Palette) -> (String, Color32) {
+    let t = crate::i18n::text(vi);
+    let lang = Language::from_vi(vi);
+    let color = match &a.update.status {
+        UpdateStatus::Available(_) => pp.blue,
+        UpdateStatus::Failed(_) => pp.warning,
+        _ => pp.muted,
+    };
+    let text = match &a.update.status {
+        UpdateStatus::Unavailable => t.update_unavailable_title.to_owned(),
+        UpdateStatus::Idle => t.update_not_checked_yet.to_owned(),
+        UpdateStatus::Checking => t.checking_for_updates.to_owned(),
+        UpdateStatus::UpToDate => t.you_are_up_to_date.to_owned(),
+        UpdateStatus::Available(version) => format!("{} {version}", t.update_available),
+        UpdateStatus::Failed(error) => format!(
+            "{}: {}",
+            t.could_not_check_for_updates,
+            crate::i18n::labels::update_error(error.code(), lang)
         ),
-        None => crate::i18n::text(vi).open_update_appinstaller.to_owned(),
-    }
+    };
+    (text, color)
 }
 
 fn reg_string(
@@ -138,6 +140,130 @@ fn diagnostics_text(version: &str, vi: bool) -> String {
     )
 }
 
+fn link_row(ui: &mut Ui, label: &str, url: &str, cmd: &mut Option<Command>) {
+    ui.horizontal(|ui| {
+        if ui.link(label).clicked() {
+            *cmd = Some(Command::OpenUrl(url.to_owned()));
+        }
+    });
+}
+
+fn identity_block(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool) {
+    let t = crate::i18n::text(vi);
+    let lang = Language::from_vi(vi);
+    ui.horizontal(|ui| {
+        let tex = logo_texture(ui, 56);
+        ui.add(Image::new(&tex).fit_to_exact_size(vec2(56., 56.)));
+        ui.vertical(|ui| {
+            ui.label(RichText::new("Rust Shot").size(18.).strong().color(pp.text));
+            let channel = a.update.channel.map(|c| {
+                crate::i18n::labels::update_channel(
+                    c == crate::core::update::ChannelKind::Tag,
+                    lang,
+                )
+            });
+            let version = match channel {
+                Some(channel) => format!("v{} · {channel}", a.update.version_label()),
+                None => format!("v{}", a.update.version_label()),
+            };
+            ui.label(RichText::new(version).size(12.).color(pp.muted));
+            ui.label(
+                RichText::new(t.screenshot_and_video_capture_app_for_windows)
+                    .size(12.)
+                    .color(pp.muted),
+            );
+        });
+    });
+}
+
+fn update_block(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
+    let t = crate::i18n::text(vi);
+    ui.label(
+        RichText::new(t.update_software)
+            .size(13.)
+            .strong()
+            .color(pp.text),
+    );
+    let (summary, color) = status_summary(a, vi, pp);
+    ui.label(RichText::new(summary).size(12.).color(color));
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(t.update_software_desc)
+                .size(11.)
+                .color(pp.muted),
+        );
+        if ui.button(t.update_title).clicked() {
+            a.panel = Panel::Update;
+            a.update_from_about = true;
+        }
+    });
+}
+
+fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Command>) {
+    let t = crate::i18n::text(vi);
+    ui.label(
+        RichText::new(t.about_support)
+            .size(13.)
+            .strong()
+            .color(pp.text),
+    );
+    link_row(ui, t.about_user_guide, USER_GUIDE_URL, cmd);
+    link_row(ui, t.about_source_code, SOURCE_URL, cmd);
+    link_row(ui, t.about_release_history, RELEASES_URL, cmd);
+    link_row(ui, t.about_report_issue, ISSUES_URL, cmd);
+    link_row(ui, t.about_license, LICENSE_URL, cmd);
+    ui.label(
+        RichText::new(t.about_license_name)
+            .size(11.)
+            .color(pp.muted),
+    );
+}
+
+fn technical_block(
+    ui: &mut Ui,
+    a: &State,
+    pp: &theme::Palette,
+    vi: bool,
+    cmd: &mut Option<Command>,
+) {
+    let t = crate::i18n::text(vi);
+    ui.horizontal(|ui| {
+        ui.label(t.logs_folder);
+        if ui.button(t.open_2).clicked() {
+            if let Ok(dir) = crate::settings::preferences::config() {
+                let logs = dir.join("logs");
+                let _ = std::fs::create_dir_all(&logs);
+                *cmd = Some(Command::Open(logs));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(t.copy_diagnostics);
+        if ui.button(t.copy).clicked() {
+            *cmd = Some(Command::CopyText(diagnostics_text(
+                &a.update.version_label(),
+                vi,
+            )));
+        }
+    });
+    ui.label(RichText::new(t.technical_info).color(pp.muted).size(11.));
+    ui.label(
+        RichText::new(format!("{}: {}", t.windows_version, windows_version()))
+            .color(pp.muted)
+            .size(11.),
+    );
+    ui.label(
+        RichText::new(format!("{}: {}", t.architecture, std::env::consts::ARCH))
+            .color(pp.muted)
+            .size(11.),
+    );
+    ui.label(
+        RichText::new(format!("{}: {}", t.data_path, data_path()))
+            .color(pp.muted)
+            .size(11.),
+    );
+}
+
 pub(super) fn group_other(
     ui: &mut Ui,
     a: &mut State,
@@ -146,78 +272,19 @@ pub(super) fn group_other(
     open_advanced: Option<bool>,
 ) -> Option<Command> {
     let t = crate::i18n::text(vi);
-    anchor_top(ui, "about.top", |ui| {
-        ui.strong("rust-shot");
-        ui.label(format!("v{}", a.update.version_label()));
-        ui.label(t.screenshot_and_video_capture_app_for_windows);
-    });
     let mut cmd = None;
-    let checking = matches!(a.update.status, UpdateStatus::Checking);
-    anchor_top(ui, "about.updates", |ui| {
-        ui.horizontal(|ui| {
-            ui.label(t.update);
-            if ui
-                .add_enabled(!checking, Button::new(t.check_for_updates))
-                .clicked()
-            {
-                cmd = Some(Command::CheckUpdate);
-            }
-        });
-    });
-    if let Some((text, color)) = status_line(a, pp, vi) {
-        ui.label(RichText::new(text).size(12.).color(color));
-    }
-    update_notes(ui, a, pp, vi);
-    if ui.link(update_link(a, vi)).clicked() {
-        cmd = Some(Command::InstallUpdate);
-    }
+    anchor_top(ui, "about.top", |ui| identity_block(ui, a, pp, vi));
     ui.separator();
-    ui.horizontal(|ui| {
-        if ui.button(t.hide).clicked() {
-            cmd = Some(Command::Hide);
-        }
-        if ui.button(t.quit_app).clicked() {
-            cmd = Some(Command::Quit);
-        }
+    anchor_top(ui, "about.updates", |ui| update_block(ui, a, pp, vi));
+    ui.separator();
+    anchor_top(ui, "about.support", |ui| {
+        support_block(ui, pp, vi, &mut cmd)
     });
     ui.separator();
-    let resp = collapsing("settings-about-advanced", t.advanced, open_advanced).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(t.logs_folder);
-            if ui.button(t.open_2).clicked() {
-                if let Ok(dir) = crate::settings::preferences::config() {
-                    let logs = dir.join("logs");
-                    let _ = std::fs::create_dir_all(&logs);
-                    cmd = Some(Command::Open(logs));
-                }
-            }
+    let resp =
+        collapsing("settings-about-advanced", t.technical_info, open_advanced).show(ui, |ui| {
+            technical_block(ui, a, pp, vi, &mut cmd);
         });
-        ui.horizontal(|ui| {
-            ui.label(t.copy_diagnostics);
-            if ui.button(t.copy).clicked() {
-                cmd = Some(Command::CopyText(diagnostics_text(
-                    &a.update.version_label(),
-                    vi,
-                )));
-            }
-        });
-        ui.label(RichText::new(t.technical_info).color(pp.muted).size(11.));
-        ui.label(
-            RichText::new(format!("{}: {}", t.windows_version, windows_version()))
-                .color(pp.muted)
-                .size(11.),
-        );
-        ui.label(
-            RichText::new(format!("{}: {}", t.architecture, std::env::consts::ARCH))
-                .color(pp.muted)
-                .size(11.),
-        );
-        ui.label(
-            RichText::new(format!("{}: {}", t.data_path, data_path()))
-                .color(pp.muted)
-                .size(11.),
-        );
-    });
     scroll_target(ui, "about.advanced", resp.header_response.rect);
     cmd
 }

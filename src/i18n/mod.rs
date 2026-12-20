@@ -1,4 +1,4 @@
-mod en;
+﻿mod en;
 pub mod labels;
 pub mod messages;
 pub mod search_keys;
@@ -288,16 +288,11 @@ text! {
     update_not_checked_yet,
     checking_for_updates,
     you_are_up_to_date,
-    last_checked,
     update,
-    check_for_updates,
     update_available,
     could_not_check_for_updates,
     updates_are_managed_by_windows_app_installer,
-    the_update_will_open_after_recording_or_export_finishes,
     could_not_open_windows_app_installer,
-    install_version,
-    open_update_appinstaller,
     screenshot_and_video_capture_app_for_windows,
     quit_app,
     logs_folder,
@@ -447,6 +442,35 @@ text! {
     audio_split_track,
     search_shortcuts_2,
     search_about,
+    update_title,
+    update_unavailable_title,
+    update_unavailable_desc,
+    update_new_version,
+    update_new_version_ready,
+    update_current_version,
+    update_new_version_label,
+    update_channel,
+    update_whats_new,
+    update_view_release,
+    update_check_again,
+    update_now,
+    update_retry,
+    update_check,
+    update_up_to_date_desc,
+    update_not_checked_desc,
+    update_checking_desc,
+    update_last_success,
+    update_last_attempt,
+    update_blocked_busy,
+    update_software,
+    update_software_desc,
+    about_support,
+    about_user_guide,
+    about_source_code,
+    about_release_history,
+    about_report_issue,
+    about_license,
+    about_license_name,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]

@@ -32,6 +32,7 @@ pub struct State {
     pub source: Option<Region>,
     pub export: ExportUi,
     pub update: crate::core::update::UpdateUi,
+    pub update_from_about: bool,
     pub saving_progress: Option<(usize, usize)>,
     pub history: Vec<PathBuf>,
     pub last_saved: Option<PathBuf>,
@@ -426,6 +427,7 @@ impl State {
                 }
             }
             Panel::Audio => 267.,
+            Panel::Update => 267.,
             Panel::More => w - 24. - if self.narrow { CLOSE_SLOT } else { 0. },
             Panel::FolderMenu if !self.narrow => folder,
             Panel::Settings if !self.narrow => folder + 36.,
@@ -438,6 +440,7 @@ impl State {
             Panel::Settings if self.export_large() => 1040.,
             Panel::Settings => 580.,
             Panel::Audio | Panel::FolderMenu | Panel::More => 254.,
+            Panel::Update => 420.,
 
             Panel::Quit | Panel::StopAndHide => WIDTH,
             Panel::Scope => 318.,
@@ -486,6 +489,7 @@ impl State {
             Panel::Settings if self.export_large() => 660.,
             Panel::Settings => 420.,
             Panel::Audio => 330.,
+            Panel::Update => 420.,
             Panel::FolderMenu => 204.,
             Panel::Scope if self.scope_sub == Some(ScopeKind::Window) => {
                 88. + 51. * self.windows.len().clamp(1, 5) as f32
