@@ -72,10 +72,12 @@ pub(crate) fn scroll_until(ctx: &Context, s: &mut State, want: &str) -> Rect {
             }],
         );
         if let Some(rect) = find_text(&out, want) {
-            return rect;
+            if rect.center().y > 60. && rect.center().y < 470. {
+                return rect;
+            }
         }
     }
-    panic!("text {want:?} not found after scrolling");
+    panic!("text {want:?} not visible after scrolling");
 }
 
 pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
