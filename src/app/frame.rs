@@ -66,6 +66,7 @@ impl eframe::App for App {
             self.keys(ctx);
         }
         self.feedback_tick();
+        self.sync_audio();
         let state = status.map(|s| (s.paused, s.stopped));
         if state != self.last_status {
             self.last_status = state;

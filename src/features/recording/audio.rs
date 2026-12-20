@@ -1,3 +1,4 @@
+use super::Control;
 use std::{
     fs::File,
     io::Write,
@@ -15,6 +16,7 @@ use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, W
 pub const SAMPLE_RATE: u32 = 48_000;
 pub const CHANNELS: u16 = 2;
 const BYTES_PER_FRAME: usize = CHANNELS as usize * 4;
+const SILENCE_TOLERANCE_FRAMES: u64 = SAMPLE_RATE as u64 / 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioDevice {
@@ -80,6 +82,22 @@ pub fn list_devices(source: Source) -> Vec<AudioDevice> {
     out
 }
 
+fn open_device(
+    enumerator: &DeviceEnumerator,
+    direction: Direction,
+    device_id: Option<&str>,
+) -> Result<wasapi::Device, String> {
+    if let Some(id) = device_id.filter(|s| !s.is_empty()) {
+        if let Ok(device) = enumerator.get_device(id) {
+            return Ok(device);
+        }
+        crate::logging::event("AUDIO", "saved device not found, using default");
+    }
+    enumerator
+        .get_default_device(direction)
+        .map_err(|e| e.to_string())
+}
+
 pub fn peak_of(samples: &[u8]) -> f32 {
     let mut peak = 0f32;
     for chunk in samples.as_chunks::<4>().0 {
@@ -104,6 +122,11 @@ pub fn apply_volume(samples: &mut [u8], volume: u8) {
 
 pub fn silence_bytes(frames: u64) -> Vec<u8> {
     vec![0u8; frames as usize * BYTES_PER_FRAME]
+}
+
+pub fn silence_frames_needed(written: u64, elapsed: Duration) -> u64 {
+    let target = (elapsed.as_secs_f64() * SAMPLE_RATE as f64) as u64;
+    target.saturating_sub(written)
 }
 
 pub fn wav_header(data_bytes: u64) -> [u8; 44] {
@@ -147,6 +170,7 @@ pub fn start(
     volume: u8,
     path: &Path,
     meter: Meter,
+    control: Control,
 ) -> Result<Track, String> {
     let _ = wasapi::initialize_mta();
     let stop = Arc::new(AtomicBool::new(false));
@@ -165,12 +189,13 @@ pub fn start(
                 &thread_path,
                 &stop_thread,
                 &meter,
+                &control,
                 &tx,
             );
             if let Err(e) = result {
+                crate::logging::event("AUDIO", &format!("capture failed: {e}"));
                 let _ = tx.send(Err(e));
             }
-            // Return bytes written for diagnostics.
             std::fs::metadata(&thread_path)
                 .map(|m| m.len())
                 .unwrap_or(0)
@@ -195,6 +220,7 @@ pub fn start(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_capture(
     source: Source,
     device_id: Option<&str>,
@@ -202,6 +228,7 @@ fn run_capture(
     path: &Path,
     stop: &AtomicBool,
     meter: &Meter,
+    control: &Control,
     ready: &std::sync::mpsc::SyncSender<Result<(), String>>,
 ) -> Result<(), String> {
     let _ = wasapi::initialize_mta();
@@ -210,12 +237,7 @@ fn run_capture(
         Source::System => Direction::Render,
     };
     let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
-    let device = match device_id {
-        Some(id) if !id.is_empty() => enumerator.get_device(id).map_err(|e| e.to_string())?,
-        _ => enumerator
-            .get_default_device(direction)
-            .map_err(|e| e.to_string())?,
-    };
+    let device = open_device(&enumerator, direction, device_id)?;
     let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
     let format = WaveFormat::new(
         32,
@@ -237,12 +259,41 @@ fn run_capture(
     let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
     let mut file = File::create(path).map_err(|e| e.to_string())?;
     file.write_all(&wav_header(0)).map_err(|e| e.to_string())?;
-    client.start_stream().map_err(|e| e.to_string())?;
     let _ = ready.send(Ok(()));
+    // Wait until the first video frame is written so audio starts with the picture.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !control.ready() {
+        if stop.load(Ordering::SeqCst) || Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    let mut written_frames: u64 = 0;
+    // A source enabled mid-recording starts with silence up to the shared clock.
+    let lead = silence_frames_needed(0, control.snapshot().elapsed);
+    if lead > 0 {
+        let chunk = silence_bytes(SAMPLE_RATE as u64 / 2);
+        let mut left = lead;
+        while left > 0 {
+            let n = left.min(SAMPLE_RATE as u64 / 2);
+            file.write_all(&chunk[..n as usize * BYTES_PER_FRAME])
+                .map_err(|e| e.to_string())?;
+            left -= n;
+        }
+        written_frames = lead;
+    }
+    client.start_stream().map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
-    let mut data_bytes: u64 = 0;
-    let mut last = Instant::now();
     while !stop.load(Ordering::SeqCst) {
+        let snap = control.snapshot();
+        if snap.stopped {
+            break;
+        }
+        if snap.paused {
+            drain(&capture, &mut buf);
+            let _ = event.wait_for_event(10);
+            continue;
+        }
         let pending = capture
             .get_next_packet_size()
             .map_err(|e| e.to_string())?
@@ -256,24 +307,29 @@ fn run_capture(
                 apply_volume(&mut slice[..bytes], volume);
                 meter.set(source, peak_of(&slice[..bytes]));
                 file.write_all(&slice[..bytes]).map_err(|e| e.to_string())?;
-                data_bytes += bytes as u64;
-                last = Instant::now();
+                written_frames += read as u64;
             }
             continue;
         }
         // WASAPI loopback stops delivering packets while the endpoint is silent.
-        // Keep the timeline by writing silence when no packet arrives for a while.
-        if last.elapsed() >= Duration::from_millis(40) {
-            let frames = 4800u64;
-            let zeros = silence_bytes(frames);
+        // Fill the gap from the shared recording clock so audio stays in sync.
+        let gap = silence_frames_needed(written_frames, snap.elapsed);
+        if gap > SILENCE_TOLERANCE_FRAMES {
+            let zeros = silence_bytes(gap);
             file.write_all(&zeros).map_err(|e| e.to_string())?;
-            data_bytes += zeros.len() as u64;
+            written_frames += gap;
             meter.set(source, 0.);
-            last = Instant::now();
         }
         let _ = event.wait_for_event(10);
     }
     let _ = client.stop_stream();
+    let tail = silence_frames_needed(written_frames, control.snapshot().elapsed);
+    if tail > 0 {
+        file.write_all(&silence_bytes(tail))
+            .map_err(|e| e.to_string())?;
+        written_frames += tail;
+    }
+    let data_bytes = written_frames * BYTES_PER_FRAME as u64;
     file.flush().map_err(|e| e.to_string())?;
     drop(file);
     let mut f = std::fs::OpenOptions::new()
@@ -283,6 +339,15 @@ fn run_capture(
     f.write_all(&wav_header(data_bytes))
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn drain(capture: &wasapi::AudioCaptureClient, buf: &mut [u8]) {
+    if let Ok(Some(pending)) = capture.get_next_packet_size() {
+        let frames = (pending as usize).min(buf.len() / BYTES_PER_FRAME);
+        if frames > 0 {
+            let _ = capture.read_from_device(&mut buf[..frames * BYTES_PER_FRAME]);
+        }
+    }
 }
 
 pub struct Config {
@@ -298,6 +363,10 @@ pub struct Config {
 }
 
 impl Config {
+    #[cfg(test)]
+    pub fn active(&self) -> bool {
+        self.mic || self.system
+    }
     pub fn from_settings(s: &crate::settings::Settings, session: &str, dir: &Path) -> Self {
         Self {
             mic: s.mic,
@@ -311,41 +380,6 @@ impl Config {
             dir: dir.to_path_buf(),
         }
     }
-    pub fn active(&self) -> bool {
-        self.mic || self.system
-    }
-}
-
-pub struct Capture {
-    mix: Option<Mix>,
-    pub error: Option<String>,
-}
-
-impl Capture {
-    pub fn start(cfg: &Config) -> Self {
-        if !cfg.active() {
-            return Self {
-                mix: None,
-                error: None,
-            };
-        }
-        match start_mix(cfg) {
-            Ok(mix) => Self {
-                mix: Some(mix),
-                error: None,
-            },
-            Err(e) => Self {
-                mix: None,
-                error: Some(e),
-            },
-        }
-    }
-    pub fn stop(mut self) -> Vec<PathBuf> {
-        match self.mix.take() {
-            Some(mix) => mix.stop(),
-            None => Vec::new(),
-        }
-    }
 }
 
 pub fn probe_level(source: Source, device_id: Option<&str>, millis: u64) -> Result<f32, String> {
@@ -355,12 +389,7 @@ pub fn probe_level(source: Source, device_id: Option<&str>, millis: u64) -> Resu
         Source::System => Direction::Render,
     };
     let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
-    let device = match device_id {
-        Some(id) if !id.is_empty() => enumerator.get_device(id).map_err(|e| e.to_string())?,
-        _ => enumerator
-            .get_default_device(direction)
-            .map_err(|e| e.to_string())?,
-    };
+    let device = open_device(&enumerator, direction, device_id)?;
     let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
     let format = WaveFormat::new(
         32,
@@ -408,26 +437,16 @@ pub fn probe_level(source: Source, device_id: Option<&str>, millis: u64) -> Resu
     Ok(peak)
 }
 
-pub fn mux(
+#[allow(clippy::too_many_arguments)]
+pub fn mux_args(
     video: &Path,
     tracks: &[PathBuf],
     container: crate::core::export::Container,
     kbps: u32,
     mono: bool,
     split: bool,
-) -> Result<(), String> {
-    if tracks.is_empty() {
-        return Ok(());
-    }
-    let codec = container.audio_codec();
-    let tmp = video.with_file_name(format!(
-        ".{}.amux.{}",
-        video
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "out".into()),
-        container.ext()
-    ));
+    out: &Path,
+) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
@@ -441,35 +460,62 @@ pub fn mux(
         args.push("-i".into());
         args.push(t.display().to_string());
     }
-    let filter = if tracks.len() > 1 && !split {
-        let inputs: String = (1..=tracks.len())
-            .map(|i| format!("[{i}:a]"))
-            .collect::<Vec<_>>()
-            .join("");
-        format!("{inputs}amix=inputs={}:duration=longest[a]", tracks.len())
-    } else {
-        "[1:a]apad[a]".to_string()
-    };
-    args.extend(["-filter_complex".into(), filter]);
-    args.extend(["-map".into(), "0:v:0".into()]);
-    if tracks.len() > 1 && split {
+    let multi_split = tracks.len() > 1 && split;
+    if multi_split {
+        args.extend(["-map".into(), "0:v:0".into()]);
         for i in 1..=tracks.len() {
             args.push("-map".into());
             args.push(format!("{i}:a"));
         }
     } else {
-        args.extend(["-map".into(), "[a]".into()]);
+        let filter = if tracks.len() > 1 {
+            let inputs: String = (1..=tracks.len())
+                .map(|i| format!("[{i}:a]"))
+                .collect::<Vec<_>>()
+                .join("");
+            format!(
+                "{inputs}amix=inputs={}:duration=longest:normalize=0[a]",
+                tracks.len()
+            )
+        } else {
+            "[1:a]apad[a]".to_string()
+        };
+        args.extend(["-filter_complex".into(), filter]);
+        args.extend(["-map".into(), "0:v:0".into(), "-map".into(), "[a]".into()]);
     }
     args.extend(["-c:v".into(), "copy".into()]);
-    args.extend(["-c:a".into(), codec.into()]);
-    args.extend(["-b:a".into(), format!("{kbps}k")]);
+    args.extend(["-c:a".into(), container.audio_codec().into()]);
+    args.extend(["-b:a".into(), format!("{}k", kbps.max(32))]);
     if mono {
         args.extend(["-ac".into(), "1".into()]);
     }
-    if !(tracks.len() > 1 && split) {
+    if !multi_split {
         args.extend(["-shortest".into()]);
     }
-    args.push(tmp.display().to_string());
+    args.push(out.display().to_string());
+    args
+}
+
+pub fn mux(
+    video: &Path,
+    tracks: &[PathBuf],
+    container: crate::core::export::Container,
+    kbps: u32,
+    mono: bool,
+    split: bool,
+) -> Result<(), String> {
+    if tracks.is_empty() {
+        return Ok(());
+    }
+    let tmp = video.with_file_name(format!(
+        ".{}.amux.{}",
+        video
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "out".into()),
+        container.ext()
+    ));
+    let args = mux_args(video, tracks, container, kbps, mono, split, &tmp);
     let out = std::process::Command::new("ffmpeg.exe")
         .creation_flags(0x08000000)
         .args(&args)
@@ -482,52 +528,103 @@ pub fn mux(
         let _ = std::fs::remove_file(&tmp);
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
     }
-    std::fs::rename(&tmp, video).map_err(|e| {
+    let backup = video.with_file_name(format!(
+        ".{}.bak.{}",
+        video
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "out".into()),
+        container.ext()
+    ));
+    let _ = std::fs::remove_file(&backup);
+    std::fs::rename(video, &backup).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()
-    })
-}
-pub struct Mix {
-    pub tracks: Vec<Track>,
+    })?;
+    if let Err(e) = std::fs::rename(&tmp, video) {
+        let _ = std::fs::rename(&backup, video);
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    let _ = std::fs::remove_file(&backup);
+    Ok(())
 }
 
-impl Mix {
+pub struct Live {
+    control: Control,
+    dir: PathBuf,
+    session: String,
+    meter: Meter,
+    tracks: Vec<(Source, Track)>,
+    done: Vec<PathBuf>,
+}
+
+impl Live {
+    pub fn new(control: Control, dir: PathBuf, session: String) -> Self {
+        Self {
+            control,
+            dir,
+            session,
+            meter: Meter::default(),
+            tracks: Vec::new(),
+            done: Vec::new(),
+        }
+    }
+    pub fn sync(&mut self, cfg: &Config) {
+        self.set(
+            Source::Mic,
+            cfg.mic,
+            cfg.mic_device.as_deref(),
+            cfg.mic_volume,
+        );
+        self.set(
+            Source::System,
+            cfg.system,
+            cfg.system_device.as_deref(),
+            cfg.system_volume,
+        );
+    }
+    fn set(&mut self, source: Source, want: bool, device: Option<&str>, volume: u8) {
+        let running = self.tracks.iter().any(|(s, _)| *s == source);
+        if want && !running {
+            if let Err(e) = std::fs::create_dir_all(&self.dir) {
+                crate::logging::event("AUDIO", &format!("audio dir failed: {e}"));
+                return;
+            }
+            let name = match source {
+                Source::Mic => "mic",
+                Source::System => "system",
+            };
+            let path = self.dir.join(format!("{}.{name}.wav", self.session));
+            match start(
+                source,
+                device,
+                volume,
+                &path,
+                self.meter.clone(),
+                self.control.clone(),
+            ) {
+                Ok(track) => self.tracks.push((source, track)),
+                Err(e) => crate::logging::event("AUDIO", &format!("{name} start failed: {e}")),
+            }
+        } else if !want && running {
+            if let Some(pos) = self.tracks.iter().position(|(s, _)| *s == source) {
+                let (_, track) = self.tracks.remove(pos);
+                let path = track.path.clone();
+                let _ = track.stop();
+                self.done.push(path);
+            }
+        }
+    }
     pub fn stop(mut self) -> Vec<PathBuf> {
-        let mut paths = Vec::new();
-        for t in self.tracks.drain(..) {
+        let mut paths = std::mem::take(&mut self.done);
+        for (_, t) in self.tracks.drain(..) {
             let p = t.path.clone();
             let _ = t.stop();
             paths.push(p);
         }
         paths
     }
-}
-
-pub fn start_mix(cfg: &Config) -> Result<Mix, String> {
-    std::fs::create_dir_all(&cfg.dir).map_err(|e| e.to_string())?;
-    let meter = Meter::default();
-    let mut tracks = Vec::new();
-    if cfg.mic {
-        let p = cfg.dir.join(format!("{}.mic.wav", cfg.session));
-        tracks.push(start(
-            Source::Mic,
-            cfg.mic_device.as_deref(),
-            cfg.mic_volume,
-            &p,
-            meter.clone(),
-        )?);
-    }
-    if cfg.system {
-        let p = cfg.dir.join(format!("{}.system.wav", cfg.session));
-        tracks.push(start(
-            Source::System,
-            cfg.system_device.as_deref(),
-            cfg.system_volume,
-            &p,
-            meter.clone(),
-        )?);
-    }
-    Ok(Mix { tracks })
 }
 
 #[cfg(test)]
@@ -591,5 +688,239 @@ mod tests {
         let (mic, system) = m.levels();
         assert!((mic - 0.4).abs() < 1e-6);
         assert!((system - 0.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn silence_frames_follow_the_recording_clock() {
+        assert_eq!(silence_frames_needed(0, Duration::from_millis(100)), 4800);
+        assert_eq!(silence_frames_needed(4800, Duration::from_millis(100)), 0);
+        assert_eq!(silence_frames_needed(9600, Duration::from_millis(100)), 0);
+        assert_eq!(silence_frames_needed(0, Duration::ZERO), 0);
+    }
+
+    #[test]
+    fn config_active_only_when_a_source_is_enabled() {
+        let s = crate::settings::Settings::default();
+        let dir = std::env::temp_dir();
+        let mut cfg = Config::from_settings(&s, "s", &dir);
+        assert!(!cfg.active());
+        cfg.mic = true;
+        assert!(cfg.active());
+        cfg.mic = false;
+        cfg.system = true;
+        assert!(cfg.active());
+    }
+
+    #[test]
+    fn mux_args_mix_tracks_without_volume_normalisation() {
+        let args = mux_args(
+            Path::new("v.mp4"),
+            &[PathBuf::from("a.wav"), PathBuf::from("b.wav")],
+            crate::core::export::Container::Mp4,
+            192,
+            false,
+            false,
+            Path::new("o.mp4"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("amix=inputs=2:duration=longest:normalize=0"));
+        assert!(joined.contains("-c:a aac"));
+        assert!(joined.contains("-shortest"));
+    }
+
+    #[test]
+    fn mux_args_split_maps_each_track_separately() {
+        let args = mux_args(
+            Path::new("v.mp4"),
+            &[PathBuf::from("a.wav"), PathBuf::from("b.wav")],
+            crate::core::export::Container::Mp4,
+            192,
+            true,
+            true,
+            Path::new("o.mp4"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("-map 1:a"));
+        assert!(joined.contains("-map 2:a"));
+        assert!(joined.contains("-ac 1"));
+        assert!(!joined.contains("amix"));
+        assert!(!joined.contains("-shortest"));
+    }
+
+    #[test]
+    fn mux_args_single_track_pads_audio_to_video_length() {
+        let args = mux_args(
+            Path::new("v.webm"),
+            &[PathBuf::from("a.wav")],
+            crate::core::export::Container::Webm,
+            128,
+            false,
+            false,
+            Path::new("o.webm"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("[1:a]apad[a]"));
+        assert!(joined.contains("-c:a libopus"));
+        assert!(joined.contains("-shortest"));
+    }
+
+    fn ffmpeg_available() -> bool {
+        std::process::Command::new("ffmpeg.exe")
+            .arg("-version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok()
+    }
+
+    #[test]
+    fn mux_adds_audio_track_to_existing_video() {
+        if !ffmpeg_available() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-mux-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("v.mp4");
+        let wav = dir.join("a.wav");
+        let make_video = std::process::Command::new("ffmpeg.exe")
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=160x90:r=30:d=0.5",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+            ])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(make_video.success());
+        let make_wav = std::process::Command::new("ffmpeg.exe")
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=48000:duration=0.5",
+                "-ac",
+                "2",
+                "-c:a",
+                "pcm_f32le",
+            ])
+            .arg(&wav)
+            .status()
+            .unwrap();
+        assert!(make_wav.success());
+        mux(
+            &video,
+            &[wav.clone()],
+            crate::core::export::Container::Mp4,
+            192,
+            false,
+            false,
+        )
+        .unwrap();
+        let probe = std::process::Command::new("ffprobe.exe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(&video)
+            .output()
+            .unwrap();
+        let streams = String::from_utf8_lossy(&probe.stdout);
+        assert!(streams.contains("video"), "{streams}");
+        assert!(streams.contains("audio"), "{streams}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mic_capture_writes_wav_when_a_device_exists() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-mic-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let cfg = Config {
+            mic: true,
+            system: false,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "mic".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir.clone(), "mic".into());
+        live.sync(&cfg);
+        thread::sleep(Duration::from_millis(400));
+        let tracks = live.stop();
+        assert_eq!(tracks.len(), 1);
+        let bytes = std::fs::read(&tracks[0]).unwrap();
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert!(bytes.len() > 44, "no audio frames written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_starts_and_stops_mic_when_toggled_mid_recording() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-live-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let mut cfg = Config {
+            mic: false,
+            system: false,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "live".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir.clone(), "live".into());
+        live.sync(&cfg);
+        assert!(live.tracks.is_empty());
+        cfg.mic = true;
+        live.sync(&cfg);
+        assert_eq!(live.tracks.len(), 1);
+        thread::sleep(Duration::from_millis(200));
+        cfg.mic = false;
+        live.sync(&cfg);
+        assert!(live.tracks.is_empty());
+        let tracks = live.stop();
+        assert_eq!(tracks.len(), 1, "stopped track is kept for muxing");
+        let bytes = std::fs::read(&tracks[0]).unwrap();
+        assert!(bytes.len() > 44);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
