@@ -72,7 +72,7 @@ pub(crate) fn scroll_until(ctx: &Context, s: &mut State, want: &str) -> Rect {
             }],
         );
         if let Some(rect) = find_text(&out, want) {
-            if rect.center().y > 60. && rect.center().y < 470. {
+            if rect.center().y > 100. && rect.center().y < 430. {
                 return rect;
             }
         }

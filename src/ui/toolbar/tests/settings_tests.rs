@@ -412,10 +412,8 @@ fn about_copy_diagnostics_emits_copy_text_command() {
         section: SettingsSection::AboutAdvanced,
         anchor: "about.advanced",
     });
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let copy = find_text(&out, "Copy")
-        .unwrap_or_else(|| scroll_until(&ctx, &mut s, "Copy"))
-        .center();
+    let _ = frame(&ctx, &mut s, vec![]);
+    let copy = scroll_until(&ctx, &mut s, "Copy").center();
     let cmd = click_at(&ctx, &mut s, copy);
     match cmd {
         Some(Command::CopyText(text)) => {
