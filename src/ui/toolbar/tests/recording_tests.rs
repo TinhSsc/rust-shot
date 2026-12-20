@@ -151,7 +151,7 @@ fn close_is_separate_from_fold_and_confirmed_before_stopping() {
             ));
             click(&ctx, &mut s, width - 59.);
             assert!(s.folded);
-            assert!(matches!(click(&ctx, &mut s, 137.), Some(Command::Hide)));
+            assert!(matches!(click(&ctx, &mut s, 137.), Some(Command::Close)));
         }
     }
     for paused in [false, true] {
