@@ -59,15 +59,36 @@ fn finish_records_last_checked_after_every_completed_check() {
 }
 
 #[test]
-fn install_is_deferred_while_recording_or_exporting() {
+fn install_is_blocked_while_recording_or_exporting() {
     let mut ui = UpdateUi::default();
-    assert!(!ui.queue_install(true));
-    assert!(ui.pending_install);
-    assert!(!ui.take_pending_install(true));
-    assert!(ui.take_pending_install(false));
-    assert!(!ui.pending_install);
-    assert!(!ui.take_pending_install(false));
-    assert!(ui.queue_install(false));
+    ui.busy = true;
+    assert!(!ui.install_ready());
+    ui.busy = false;
+    assert!(ui.install_ready());
+}
+
+#[test]
+fn failed_check_keeps_last_success_time_and_does_not_claim_up_to_date() {
+    let mut ui = UpdateUi::detect(Some(pkg("TinhSsc.RustShot.Beta", "0.3.0.4", "x64")));
+    let now = Instant::now();
+    ui.begin_check();
+    ui.finish(Ok(CheckResult::UpToDate), now);
+    let success = ui.last_success;
+    assert!(success.is_some());
+    ui.begin_check();
+    ui.finish(Err(UpdateError::Network), now + Duration::from_secs(60));
+    assert_eq!(ui.status, UpdateStatus::Failed(UpdateError::Network));
+    assert_eq!(ui.last_success, success);
+    assert!(ui.last_checked.is_some());
+}
+
+#[test]
+fn new_version_is_notified_only_once() {
+    let mut ui = UpdateUi::default();
+    let version = Version4::parse("0.3.0.9").unwrap();
+    assert!(ui.mark_notified(version));
+    assert!(!ui.mark_notified(version));
+    assert!(ui.mark_notified(Version4::parse("0.3.0.10").unwrap()));
 }
 
 #[test]

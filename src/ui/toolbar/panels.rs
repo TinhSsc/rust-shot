@@ -1,8 +1,9 @@
-use super::*;
+﻿use super::*;
 mod menus;
 mod notice;
 mod scope;
 mod settings;
+mod update;
 pub(super) use menus::render;
 pub(super) use settings::toggle_row;
 

@@ -1,4 +1,4 @@
-use super::channels::{channel_for_package, ChannelKind};
+﻿use super::channels::{channel_for_package, ChannelKind};
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -99,8 +99,10 @@ pub struct UpdateUi {
     pub status: UpdateStatus,
     pub next_due: Option<Instant>,
     pub last_checked: Option<chrono::DateTime<chrono::Local>>,
-    pub pending_install: bool,
+    pub last_success: Option<chrono::DateTime<chrono::Local>>,
+    pub busy: bool,
     pub install_failed: bool,
+    pub notified_version: Option<Version4>,
 }
 
 impl UpdateUi {
@@ -116,10 +118,12 @@ impl UpdateUi {
             },
             next_due: channel.map(|_| Instant::now() + STARTUP_DELAY),
             last_checked: None,
+            last_success: None,
             channel,
             installed,
-            pending_install: false,
+            busy: false,
             install_failed: false,
+            notified_version: None,
         }
     }
 
@@ -156,35 +160,35 @@ impl UpdateUi {
     }
 
     pub fn finish(&mut self, result: Result<CheckResult, UpdateError>, now: Instant) {
-        self.last_checked = Some(chrono::Local::now());
-        self.status = match result {
-            Ok(CheckResult::UpToDate) => UpdateStatus::UpToDate,
-            Ok(CheckResult::Available(version)) => UpdateStatus::Available(version),
-            Err(error) => UpdateStatus::Failed(error),
-        };
+        let at = chrono::Local::now();
+        self.last_checked = Some(at);
+        match result {
+            Ok(CheckResult::UpToDate) => {
+                self.last_success = Some(at);
+                self.status = UpdateStatus::UpToDate;
+            }
+            Ok(CheckResult::Available(version)) => {
+                self.last_success = Some(at);
+                self.status = UpdateStatus::Available(version);
+            }
+            Err(error) => self.status = UpdateStatus::Failed(error),
+        }
         self.next_due = Some(now + CHECK_INTERVAL);
     }
 
-    pub fn queue_install(&mut self, busy: bool) -> bool {
-        self.install_failed = false;
-        if busy {
-            self.pending_install = true;
-            false
-        } else {
-            self.pending_install = false;
-            true
-        }
-    }
-
-    pub fn take_pending_install(&mut self, busy: bool) -> bool {
-        if busy || !self.pending_install {
-            return false;
-        }
-        self.pending_install = false;
-        true
+    pub fn install_ready(&self) -> bool {
+        !self.busy
     }
 
     pub fn note_install_failed(&mut self, failed: bool) {
         self.install_failed = failed;
+    }
+
+    pub fn mark_notified(&mut self, version: Version4) -> bool {
+        if self.notified_version == Some(version) {
+            return false;
+        }
+        self.notified_version = Some(version);
+        true
     }
 }

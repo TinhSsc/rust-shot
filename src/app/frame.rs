@@ -305,6 +305,8 @@ impl App {
             || self.jobs.file_ops > 0
             || self.bar.export.checking
             || self.bar.export.previewing
+            || self.bar.recovering
+            || self.bar.saving_progress.is_some()
     }
 
     pub(super) fn check_update(&mut self) {
@@ -328,7 +330,8 @@ impl App {
     }
 
     pub(super) fn install_update(&mut self) {
-        if !self.bar.update.queue_install(self.update_busy()) {
+        self.bar.update.busy = self.update_busy();
+        if !self.bar.update.install_ready() {
             return;
         }
         self.open_update_feed();
@@ -343,12 +346,7 @@ impl App {
     fn tick_update(&mut self, ctx: &egui::Context) {
         let now = Instant::now();
         let busy = self.update_busy();
-        if self.bar.update.take_pending_install(busy) {
-            self.open_update_feed();
-        }
-        if self.bar.update.pending_install {
-            ctx.request_repaint_after(Duration::from_secs(5));
-        }
+        self.bar.update.busy = busy;
         if !self.bar.update.due(now) {
             if let Some(due) = self.bar.update.next_due {
                 ctx.request_repaint_after(due.saturating_duration_since(now));

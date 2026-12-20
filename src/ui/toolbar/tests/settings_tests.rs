@@ -1,4 +1,4 @@
-use super::*;
+﻿use super::*;
 
 #[test]
 fn settings_menu_drills_in_and_back() {
@@ -280,7 +280,7 @@ fn window_list_preserves_scope_until_commit_and_handles_empty() {
 }
 
 #[test]
-fn about_shows_installed_version_update_status_and_install_link() {
+fn about_shows_installed_version_channel_and_opens_update_panel() {
     use crate::core::update::{PackageIdentity, UpdateStatus, UpdateUi, Version4};
     let ctx = Context::default();
     setup(&ctx);
@@ -301,18 +301,19 @@ fn about_shows_installed_version_update_status_and_install_link() {
     };
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
-    assert!(all.iter().any(|t| t == "v0.3.0.4"), "{all:?}");
+    assert!(all.iter().any(|t| t == "v0.3.0.4 · Beta"), "{all:?}");
     assert!(
         all.iter().any(|t| t.contains("Update available: 0.3.0.5")),
         "{all:?}"
     );
-    let link = text_rect(&out, "Install version 0.3.0.5 (.appinstaller)").center();
-    let cmd = click_at(&ctx, &mut s, link);
-    assert!(matches!(cmd, Some(Command::InstallUpdate)));
+    let button = text_rect(&out, "Update").center();
+    click_at(&ctx, &mut s, button);
+    assert_eq!(s.panel, Panel::Update);
+    assert!(s.update_from_about);
 }
 
 #[test]
-fn about_shows_check_error_separately_and_deferred_install_state() {
+fn about_shows_check_error_and_has_no_hide_or_quit_buttons() {
     use crate::core::update::{UpdateError, UpdateStatus, UpdateUi};
     let ctx = Context::default();
     setup(&ctx);
@@ -323,51 +324,48 @@ fn about_shows_check_error_separately_and_deferred_install_state() {
     s.group = 5;
     s.update = UpdateUi {
         status: UpdateStatus::Failed(UpdateError::Network),
-        pending_install: true,
         ..Default::default()
     };
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
     assert!(
         all.iter()
-            .any(|t| t.contains("Could not check for updates (network)")),
+            .any(|t| t.contains("Could not check for updates: No network connection.")),
         "{all:?}"
     );
-    assert!(
-        all.iter()
-            .any(|t| t.contains("Updates are managed by Windows App Installer.")),
-        "{all:?}"
-    );
-    assert!(
-        all.iter()
-            .any(|t| t.contains("The update will open after recording or export finishes.")),
-        "{all:?}"
-    );
-    let link = text_rect(&out, "Open update (.appinstaller)").center();
-    let cmd = click_at(&ctx, &mut s, link);
-    assert!(matches!(cmd, Some(Command::InstallUpdate)));
+    assert!(!all.iter().any(|t| t == "Hide to tray"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Quit app"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Technical info"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Copy diagnostics"), "{all:?}");
 }
 
 #[test]
-fn about_hide_button_uses_tray_label_and_advanced_group_is_collapsed() {
+fn about_lists_support_links_and_license() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
     s.prefs.reduce_motion = true;
-    s.prefs.lang = Language::Vi;
+    s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
     s.group = 5;
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
-    assert!(all.iter().any(|t| t == "Ẩn xuống khay"), "{all:?}");
-    assert!(!all.iter().any(|t| t == "Chạy ngầm"), "{all:?}");
-    assert!(all.iter().any(|t| t == "Nâng cao"), "{all:?}");
-    assert!(
-        !all.iter().any(|t| t == "Sao chép thông tin chẩn đoán"),
-        "{all:?}"
-    );
+    for label in [
+        "Software update",
+        "Information and support",
+        "User guide",
+        "GitHub source",
+        "Release history",
+        "Report an issue",
+        "License",
+        "GPL-3.0-only",
+    ] {
+        assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+    }
+    let guide = text_rect(&out, "User guide").center();
+    let cmd = click_at(&ctx, &mut s, guide);
+    assert!(matches!(cmd, Some(Command::OpenUrl(url)) if url.contains("user-guide")));
 }
-
 #[test]
 fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
     let ctx = Context::default();
@@ -424,70 +422,6 @@ fn about_copy_diagnostics_emits_copy_text_command() {
         }
         _ => panic!("expected CopyText command"),
     }
-}
-
-#[test]
-fn about_update_row_checks_manually_and_shows_last_checked_time() {
-    use crate::core::update::{ChannelKind, PackageIdentity, UpdateStatus, UpdateUi, Version4};
-    let ctx = Context::default();
-    setup(&ctx);
-    let mut s = State::default();
-    s.prefs.reduce_motion = true;
-    s.prefs.lang = Language::Vi;
-    s.panel = Panel::Settings;
-    s.group = 5;
-    s.update = UpdateUi {
-        channel: Some(ChannelKind::Beta),
-        installed: Some(PackageIdentity {
-            name: "TinhSsc.RustShot.Beta".into(),
-            version: Version4::parse("0.3.0.4").unwrap(),
-            architecture: "x64".into(),
-        }),
-        status: UpdateStatus::UpToDate,
-        last_checked: Some(
-            chrono::NaiveDate::from_ymd_opt(2026, 12, 20)
-                .unwrap()
-                .and_hms_opt(9, 5, 0)
-                .unwrap()
-                .and_local_timezone(chrono::Local)
-                .single()
-                .unwrap(),
-        ),
-        ..Default::default()
-    };
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
-    assert!(all.iter().any(|t| t == "Cập nhật"), "{all:?}");
-    assert!(
-        all.iter()
-            .any(|t| t.contains("Bạn đang dùng bản mới nhất · Kiểm tra lần cuối: 20/12 09:05")),
-        "{all:?}"
-    );
-    let button = text_rect(&out, "Kiểm tra cập nhật").center();
-    let cmd = click_at(&ctx, &mut s, button);
-    assert!(matches!(cmd, Some(Command::CheckUpdate)));
-}
-
-#[test]
-fn about_update_button_is_disabled_while_checking() {
-    use crate::core::update::UpdateStatus;
-    let ctx = Context::default();
-    setup(&ctx);
-    let mut s = State::default();
-    s.prefs.reduce_motion = true;
-    s.prefs.lang = Language::Vi;
-    s.panel = Panel::Settings;
-    s.group = 5;
-    s.update.status = UpdateStatus::Checking;
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
-    assert!(
-        all.iter().any(|t| t.contains("Đang kiểm tra bản mới…")),
-        "{all:?}"
-    );
-    let button = text_rect(&out, "Kiểm tra cập nhật").center();
-    let cmd = click_at(&ctx, &mut s, button);
-    assert!(cmd.is_none());
 }
 
 #[test]

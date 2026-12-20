@@ -1,4 +1,4 @@
-use super::*;
+﻿use super::*;
 use crate::i18n::Language;
 
 pub(crate) fn frame(
@@ -104,3 +104,4 @@ mod nav_tests;
 mod notify_tests;
 mod recording_tests;
 mod settings_tests;
+mod update_panel_tests;

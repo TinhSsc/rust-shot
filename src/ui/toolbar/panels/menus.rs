@@ -1,6 +1,7 @@
-use super::notice::notice_card;
+﻿use super::notice::notice_card;
 use super::scope::scope_menu;
 use super::settings::{audio_panel, more_panel, settings_panel};
+use super::update::update_panel;
 use super::*;
 
 pub(crate) fn folder_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
@@ -79,6 +80,12 @@ pub(crate) fn render(ui: &mut Ui, a: &mut State) -> Option<Command> {
         return ScrollArea::vertical()
             .id_salt("audio")
             .show(ui, |ui| audio_panel(ui, a))
+            .inner;
+    }
+    if a.panel == Panel::Update {
+        return ScrollArea::vertical()
+            .id_salt("update")
+            .show(ui, |ui| update_panel(ui, a))
             .inner;
     }
     if a.panel == Panel::FolderMenu {
