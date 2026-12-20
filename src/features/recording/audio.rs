@@ -503,35 +503,26 @@ impl Mix {
     }
 }
 
-pub fn start_mix(
-    mic: bool,
-    system: bool,
-    mic_device: Option<&str>,
-    system_device: Option<&str>,
-    mic_volume: u8,
-    system_volume: u8,
-    dir: &Path,
-    session: &str,
-) -> Result<Mix, String> {
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+pub fn start_mix(cfg: &Config) -> Result<Mix, String> {
+    std::fs::create_dir_all(&cfg.dir).map_err(|e| e.to_string())?;
     let meter = Meter::default();
     let mut tracks = Vec::new();
-    if mic {
-        let p = dir.join(format!("{session}.mic.wav"));
+    if cfg.mic {
+        let p = cfg.dir.join(format!("{}.mic.wav", cfg.session));
         tracks.push(start(
             Source::Mic,
-            mic_device,
-            mic_volume,
+            cfg.mic_device.as_deref(),
+            cfg.mic_volume,
             &p,
             meter.clone(),
         )?);
     }
-    if system {
-        let p = dir.join(format!("{session}.system.wav"));
+    if cfg.system {
+        let p = cfg.dir.join(format!("{}.system.wav", cfg.session));
         tracks.push(start(
             Source::System,
-            system_device,
-            system_volume,
+            cfg.system_device.as_deref(),
+            cfg.system_volume,
             &p,
             meter.clone(),
         )?);
