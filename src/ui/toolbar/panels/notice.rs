@@ -10,8 +10,9 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
         return bell_card(ui, a, a.prefs.lang);
     }
     let t = if !quit && a.prefs.effects.toast && !a.prefs.reduced_motion() {
-        a.notice_at
-            .map_or(1., |at| (at.elapsed().as_secs_f32() / 0.25).min(1.))
+        a.notice_at.map_or(1., |at| {
+            (at.elapsed().as_secs_f32() / super::super::paint::CARD_OPEN_SEC).min(1.)
+        })
     } else {
         1.
     };

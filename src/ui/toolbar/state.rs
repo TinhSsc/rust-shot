@@ -1,5 +1,5 @@
 use super::kinds::*;
-use super::paint::{animated_width, PanelPaint};
+use super::paint::{animated_panel, animated_width, panel_instant, PanelPaint};
 use super::{overlay_windows, shortcuts, Failure};
 use crate::core::clock::Snapshot;
 use crate::settings::preferences::Preferences;
@@ -420,8 +420,8 @@ impl State {
     }
     pub fn panel_geometry(&self, ctx: &Context, width: f32) -> (f32, f32) {
         if self.panel == Panel::None && !self.notice_open() {
-            if let Some((w, x, _)) =
-                ctx.data(|d| d.get_temp::<(f32, f32, f32)>(Id::new("panel-size")))
+            if let Some((w, x, _, _)) =
+                ctx.data(|d| d.get_temp::<(f32, f32, f32, bool)>(Id::new("panel-size")))
             {
                 return (w, x);
             }
@@ -468,33 +468,43 @@ impl State {
         };
         let size = Id::new("panel-size");
         let open = h > 0.;
-        let tool = open && !self.confirm_open() && !self.notice_open();
-        let fade = ctx.animate_bool_with_time(
-            Id::new("panel-fade"),
-            tool,
-            if !self.prefs.effects.menus
-                || self.prefs.reduced_motion()
-                || self.moving_nav
-                || (open && !tool)
-            {
-                0.
-            } else {
-                0.12
-            },
+        let opened_card = open && (self.confirm_open() || self.notice_open());
+        let card = if open {
+            opened_card
+        } else {
+            ctx.data(|d| d.get_temp::<(f32, f32, f32, bool)>(size))
+                .map_or(opened_card, |(_, _, _, cached)| cached)
+        };
+        let instant = panel_instant(
+            self.prefs.reduced_motion() || self.moving_nav,
+            card,
+            self.prefs.effects.menus,
+            self.prefs.effects.toast,
         );
+        let fade = animated_panel(ctx, open, instant);
+        let effects = if card {
+            self.prefs.effects.toast
+        } else {
+            self.prefs.effects.menus
+        };
         let h = ctx.data_mut(|d| {
-            if tool {
-                d.insert_temp(size, (self.panel_width(), self.panel_anchor(width), h));
-            } else if !open && fade > 0. && self.prefs.effects.menus && !self.prefs.reduced_motion()
-            {
-                if let Some((_, _, old)) = d.get_temp::<(f32, f32, f32)>(size) {
-                    return old;
+            if open {
+                d.insert_temp(
+                    size,
+                    (self.panel_width(), self.panel_anchor(width), h, opened_card),
+                );
+                h
+            } else if fade > 0. && effects && !self.prefs.reduced_motion() {
+                if let Some((_, _, old, _)) = d.get_temp::<(f32, f32, f32, bool)>(size) {
+                    old
+                } else {
+                    h
                 }
             } else {
-                d.remove::<(f32, f32, f32)>(size);
+                d.remove::<(f32, f32, f32, bool)>(size);
                 d.remove::<PanelPaint>(Id::new("panel-paint"));
+                h
             }
-            h
         });
         (width.round(), h)
     }

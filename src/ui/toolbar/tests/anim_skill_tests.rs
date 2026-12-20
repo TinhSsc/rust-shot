@@ -1,9 +1,20 @@
-use super::super::{paint::NavTween, Panel, State};
+use super::super::{
+    paint::{
+        animated_panel, panel_instant, panel_slide_y, NavTween, CARD_OPEN_SEC, PANEL_CLOSE_SEC,
+        PANEL_OPEN_SEC, PANEL_SLIDE_PX,
+    },
+    Mode, Notice, NoticeKind, Panel, State,
+};
 use crate::core::anim_metrics::{
     analyze, AnalyzeError, Profile, ProfileKind, Report, Sample, Severity, Verdict as CoreVerdict,
 };
 use crate::core::anim_report::{emit, ErrorClass, Layer, Record, RecordVerdict};
+use crate::settings::preferences::{MotionLevel, Preferences};
 use eframe::egui::{self, Context, Pos2, RawInput, Rect};
+use std::time::{Duration, Instant};
+
+const PANEL_TEST_HZ: f64 = 100.0;
+
 fn rec_verdict(v: CoreVerdict) -> RecordVerdict {
     match v {
         CoreVerdict::Pass => RecordVerdict::Pass,
@@ -162,6 +173,82 @@ fn sample_animate_bool(id: &'static str, anim_time: f32, hz: f64) -> Vec<Sample>
     out
 }
 
+fn panel_input(time: f64) -> RawInput {
+    RawInput {
+        time: Some(time),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(100., 100.))),
+        ..Default::default()
+    }
+}
+
+fn run_panel(ctx: &Context, open: bool, instant: bool, time: f64) -> f32 {
+    let mut value = 0.;
+    let _ = ctx.run(panel_input(time), |ctx| {
+        value = animated_panel(ctx, open, instant);
+    });
+    value
+}
+
+fn sample_panel(ctx: &Context, open: bool, start: f64, duration: f32, hz: f64) -> Vec<Sample> {
+    let frames = (duration as f64 * hz).round() as usize;
+    (0..=frames)
+        .map(|i| {
+            let t = i as f64 / hz;
+            let value = run_panel(ctx, open, false, start + t);
+            Sample::new(t, value as f64)
+        })
+        .collect()
+}
+
+fn sample_at(samples: &[Sample], fraction: f64) -> f64 {
+    let index = ((samples.len() - 1) as f64 * fraction).round() as usize;
+    samples[index].x
+}
+
+fn full_motion_prefs() -> Preferences {
+    let mut prefs = Preferences::default();
+    prefs.motion = MotionLevel::Full;
+    prefs.reduce_motion = false;
+    prefs.effects.menus = true;
+    prefs.effects.toast = true;
+    prefs
+}
+
+fn sample_notice() -> Notice {
+    Notice {
+        id: 1,
+        kind: NoticeKind::Success,
+        rows: Vec::new(),
+        title: "title".into(),
+        message: "message".into(),
+        error: false,
+        path: None,
+        image: None,
+        created: Instant::now(),
+        remaining: Duration::from_secs(5),
+        total: Duration::from_secs(5),
+        shown: Duration::ZERO,
+        count: 1,
+        collapsed: false,
+        retry: None,
+        copy_failed: false,
+        save_failed: false,
+    }
+}
+
+fn run_dimensions(ctx: &Context, time: f64, state: &mut State) -> (f32, f32) {
+    let mut dimensions = (0., 0.);
+    let _ = ctx.run(
+        RawInput {
+            time: Some(time),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(850., 480.))),
+            ..Default::default()
+        },
+        |ctx| dimensions = state.dimensions(ctx, 850.),
+    );
+    dimensions
+}
+
 #[test]
 fn anim_a_nav_tween_matches_core_scoring() {
     for (from, to, duration) in [(538.0_f32, 124.0_f32, 0.22_f32), (124.0, 538.0, 0.25)] {
@@ -293,17 +380,163 @@ fn anim_a_nav_pause_icon_fade_matches_core_scoring() {
 
 #[test]
 fn anim_a_panel_fade_matches_core_scoring() {
-    let samples = sample_animate_bool("panel-fade", 0.14, 100.0);
+    let ctx = Context::default();
+    assert_eq!(run_panel(&ctx, false, false, 0.), 0.);
+    let open = sample_panel(&ctx, true, 0., PANEL_OPEN_SEC, PANEL_TEST_HZ);
     check_animation_pass(
-        "panel.fade",
+        "panel.fade.open",
         Layer::A,
-        &samples,
+        &open,
         1.0,
-        0.14,
-        Profile::for_kind(ProfileKind::Linear),
+        PANEL_OPEN_SEC as f64,
+        Profile::for_kind(ProfileKind::Fade),
         &[],
-        "egui_animate_bool",
+        "animated_panel",
     );
+    let close = sample_panel(
+        &ctx,
+        false,
+        PANEL_OPEN_SEC as f64,
+        PANEL_CLOSE_SEC,
+        PANEL_TEST_HZ,
+    );
+    check_animation_pass(
+        "panel.fade.close",
+        Layer::A,
+        &close,
+        0.0,
+        PANEL_CLOSE_SEC as f64,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "animated_panel",
+    );
+}
+
+#[test]
+fn anim_b_panel_open_eases_out_and_close_eases_in() {
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    let open = sample_panel(&ctx, true, 0., PANEL_OPEN_SEC, PANEL_TEST_HZ);
+    let close = sample_panel(
+        &ctx,
+        false,
+        PANEL_OPEN_SEC as f64,
+        PANEL_CLOSE_SEC,
+        PANEL_TEST_HZ,
+    );
+    assert!(
+        sample_at(&open, 0.25) + 0.25 < sample_at(&close, 0.25),
+        "open should lead early: {:?}",
+        open
+    );
+    assert!(
+        sample_at(&open, 0.75) > sample_at(&close, 0.75) + 0.25,
+        "close should lag late: {:?}",
+        close
+    );
+    assert!(open.last().unwrap().x > 0.999, "open {:?}", open.last());
+    assert!(close.last().unwrap().x < 0.001, "close {:?}", close.last());
+    assert!(open.iter().all(|s| (0.0..=1.0).contains(&s.x)));
+    assert!(close.iter().all(|s| (0.0..=1.0).contains(&s.x)));
+}
+
+#[test]
+fn anim_b_panel_reversal_keeps_current_opacity_and_velocity() {
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    let at = 0.10;
+    let before = run_panel(&ctx, true, false, at);
+    let after = run_panel(&ctx, false, false, at);
+    assert!((after - before).abs() < 1e-4, "{before} -> {after}");
+    let next = run_panel(&ctx, false, false, at + 1.0 / PANEL_TEST_HZ);
+    assert!(
+        (before..=1.0).contains(&next),
+        "open-to-close should not snap: {before} -> {next}"
+    );
+    let settled = run_panel(&ctx, false, false, at + PANEL_CLOSE_SEC as f64);
+    assert!(settled < 0.001, "settled close {settled}");
+
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    run_panel(&ctx, true, false, 0.);
+    run_panel(&ctx, true, false, PANEL_OPEN_SEC as f64);
+    let at = PANEL_OPEN_SEC as f64 + 0.10;
+    let before = run_panel(&ctx, false, false, at);
+    let after = run_panel(&ctx, true, false, at);
+    assert!((after - before).abs() < 1e-4, "{before} -> {after}");
+    let next = run_panel(&ctx, true, false, at + 1.0 / PANEL_TEST_HZ);
+    assert!(
+        (0.0..=before).contains(&next),
+        "close-to-open should not snap: {before} -> {next}"
+    );
+    let settled = run_panel(&ctx, true, false, at + PANEL_OPEN_SEC as f64);
+    assert!(settled > 0.999, "settled open {settled}");
+}
+
+#[test]
+fn anim_b_panel_slide_and_effect_gates_keep_cards_animated() {
+    let ctx = Context::default();
+    assert_eq!(run_panel(&ctx, true, true, 0.), 1.);
+    assert_eq!(run_panel(&ctx, false, true, 0.01), 0.);
+    assert!(!panel_instant(false, true, false, true));
+    assert!(panel_instant(false, false, false, true));
+    assert!(panel_instant(true, true, true, true));
+    assert_eq!(panel_slide_y(0.), PANEL_SLIDE_PX);
+    assert_eq!(panel_slide_y(1.), 0.);
+    assert!((panel_slide_y(0.5) - PANEL_SLIDE_PX / 2.).abs() < 1e-6);
+}
+
+#[test]
+fn anim_b_tool_panel_and_notice_card_keep_geometry_while_fading() {
+    let ctx = Context::default();
+    let mut state = State {
+        prefs: full_motion_prefs(),
+        mode: Mode::Video,
+        selecting: false,
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 420.);
+    state.panel = Panel::None;
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 420.);
+    assert_eq!(
+        run_dimensions(&ctx, PANEL_CLOSE_SEC as f64 + 0.02, &mut state).1,
+        0.
+    );
+
+    let ctx = Context::default();
+    let mut prefs = full_motion_prefs();
+    prefs.effects.menus = false;
+    let mut state = State {
+        prefs,
+        mode: Mode::Video,
+        selecting: false,
+        notices: vec![sample_notice()],
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 74.);
+    state.notices.clear();
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 74.);
+    assert_eq!(
+        run_dimensions(&ctx, PANEL_CLOSE_SEC as f64 + 0.02, &mut state).1,
+        0.
+    );
+}
+
+#[test]
+fn anim_b_moving_nav_snaps_panel_instead_of_fading() {
+    let ctx = Context::default();
+    let mut state = State {
+        prefs: full_motion_prefs(),
+        mode: Mode::Video,
+        selecting: false,
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 420.);
+    state.panel = Panel::None;
+    state.moving_nav = true;
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 0.);
 }
 
 #[test]
