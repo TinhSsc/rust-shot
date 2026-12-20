@@ -443,7 +443,7 @@ fn narrow_display_keeps_record_cancel_and_window_controls() {
     s.countdown = Some(3);
     assert!(matches!(press(&mut s, 204.), Some(Command::Cancel)));
     s.countdown = None;
-    assert!(matches!(press(&mut s, 327.), Some(Command::Hide)));
+    assert!(matches!(press(&mut s, 327.), Some(Command::Close)));
     press(&mut s, 291.);
     assert!(s.folded);
 }

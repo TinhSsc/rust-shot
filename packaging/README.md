@@ -33,3 +33,10 @@ In addition to the MSIX package, the release workflow builds standalone Windows 
 The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to the same rolling beta release as the MSIX. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.
 
 `build.rs` embeds `packaging/Assets/app.ico` into `rust-shot.exe`, and `vpk pack --icon` applies the same icon to `Setup.exe` and `Update.exe`. Windows Explorer still shows the generic archive icon for the `.zip` file itself; the `rust-shot.exe` inside it carries the logo.
+
+## Windows identity
+
+- `build.rs` writes FileDescription `Rust Shot`, ProductName `Rust Shot`, OriginalFilename `rust-shot.exe`, plus FileVersion/ProductVersion from the Cargo package version.
+- The window title is `Rust Shot`; the process name stays `rust-shot.exe`.
+- Portable builds set the explicit AppUserModelID `TinhSsc.RustShot` (`src/platform/identity.rs`). MSIX builds keep the package identity from the manifest.
+- Single-instance lookup verifies the live PID, the executable name and the `RustShot.Instance` window property; it no longer depends on a hardcoded window title or class.

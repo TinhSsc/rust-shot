@@ -12,29 +12,26 @@ impl App {
                     self.event(action)
                 }
             }
-            Action::Show => {
-                self.tray_hidden = false;
-                self.hidden = false;
-                self.temp_open = false;
+            Action::Show => self.window_action(lifecycle::WindowAction::ShowWindow),
+            Action::Hide => self.window_action(lifecycle::WindowAction::HideWindow),
+            Action::Update => {
+                self.window_action(lifecycle::WindowAction::ShowWindow);
+                self.bar.panel = Panel::Update;
+                self.bar.update_from_about = false;
             }
+            Action::SessionLock => self.session_lock(),
+            Action::SessionUnlock => self.session_unlock(),
+            Action::SessionEnding => self.session_ending(),
+            Action::DisplaysChanged => self.displays_changed(),
             Action::ToggleShow | Action::Collapse | Action::Expand | Action::AddSession => {
                 self.nav_shortcut(a)
             }
             Action::Upgrade => {
                 crate::logging::event("UPGRADE", "quit-for-newer-build");
-                self.jobs.pending = None;
-                self.bar.countdown = None;
-                self.bar.panel = Panel::None;
-                self.anchor = None;
-                if self.jobs.video.is_some() {
-                    self.stop_video();
-                }
-                self.quitting = true;
+                self.request_quit();
             }
             Action::Settings => {
-                self.tray_hidden = false;
-                self.hidden = false;
-                self.temp_open = false;
+                self.window_action(lifecycle::WindowAction::ShowWindow);
                 self.bar.panel = Panel::Settings;
                 self.bar.section = false;
             }
@@ -42,11 +39,11 @@ impl App {
                 if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
                     return;
                 }
-                if self.hidden || self.tray_hidden {
+                let was_hidden = self.hidden || self.tray_hidden;
+                self.window_action(lifecycle::WindowAction::ShowWindow);
+                if was_hidden {
                     self.temp_open = true;
                 }
-                self.tray_hidden = false;
-                self.hidden = false;
                 self.bar.switch_mode(mode);
                 if self.jobs.video.is_some() && mode == Mode::Photo {
                     self.bar.selection = None;
@@ -71,7 +68,7 @@ impl App {
                 }
             }
             Action::Stop => self.stop_video(),
-            Action::Quit => self.request_quit(),
+            Action::Quit => self.window_action(lifecycle::WindowAction::RequestExit),
             Action::Captured(id, area) => {
                 if self.jobs.photos.get(&id) == Some(&area)
                     && self.feedback.last_photo.is_none_or(|last| id > last)
@@ -295,13 +292,7 @@ impl App {
 
     fn nav_shortcut(&mut self, a: Action) {
         match a {
-            Action::ToggleShow => {
-                if self.hidden || self.tray_hidden {
-                    self.event(Action::Show);
-                } else {
-                    self.execute(Command::Hide);
-                }
-            }
+            Action::ToggleShow => self.window_action(lifecycle::WindowAction::ToggleWindow),
             Action::Collapse => {
                 self.bar.folded = true;
                 self.bar.idle_since = None;
@@ -318,20 +309,30 @@ impl App {
             _ => {}
         }
     }
-    fn request_quit(&mut self) {
+    pub(super) fn request_quit(&mut self) {
         crate::logging::event("EXIT", "quit-requested");
         let pending_photo = self
             .bar
             .notices
             .iter()
             .any(|n| n.kind == crate::ui::toolbar::NoticeKind::Pending);
-        if self.jobs.busy() || pending_photo || self.bar.failed_video.is_some() {
-            self.tray_hidden = false;
-            self.hidden = false;
-            self.bar.panel = Panel::Quit;
-            self.bar.confirm_discard = None;
-        } else {
-            self.quitting = true;
+        let plan = lifecycle::exit_plan(lifecycle::ExitSignals {
+            activity: self.activity(),
+            pending_photo,
+            failed_video: self.bar.failed_video.is_some(),
+        });
+        match plan {
+            lifecycle::ExitPlan::ExitNow => self.quitting = true,
+            lifecycle::ExitPlan::ConfirmStopAndSave => {
+                self.window_action(lifecycle::WindowAction::ShowWindow);
+                self.bar.panel = Panel::Quit;
+                self.bar.confirm_discard = None;
+            }
+            lifecycle::ExitPlan::WaitForWork => {
+                self.window_action(lifecycle::WindowAction::ShowWindow);
+                self.bar.panel = Panel::Quit;
+                self.bar.confirm_discard = None;
+            }
         }
     }
 }

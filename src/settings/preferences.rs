@@ -130,7 +130,7 @@ impl Default for Preferences {
             theme: crate::core::theme::DEFAULT_THEME,
             font: 0,
             startup: false,
-            on_close: CloseAction::Hide,
+            on_close: CloseAction::Quit,
             on_launch: LaunchAction::Nothing,
             mode: Mode::Photo,
             nav_level: NavLevel::Full,

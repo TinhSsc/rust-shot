@@ -17,6 +17,10 @@ impl App {
             self.bar.prefs.position = None;
         }
         let p = &mut self.bar.prefs;
+        if p.always_on_top != self.last_prefs.always_on_top {
+            self.overlay.set_topmost(p.always_on_top);
+            super::startup::apply_topmost(self.shell.bus.hwnd, p.always_on_top);
+        }
         if p.startup != self.last_prefs.startup {
             if let Err(e) = storage::startup(p.startup) {
                 p.startup = !p.startup;
@@ -31,10 +35,8 @@ impl App {
         } else {
             false
         };
-        let lang_changed = self.bar.prefs.lang != self.last_prefs.lang;
-        if lang_changed {
-            self.shell
-                .sync(self.bar.prefs.lang.text(), self.jobs.status());
+        if self.bar.prefs.lang != self.last_prefs.lang {
+            self.last_status = None;
         }
         let snapshot = self.bar.prefs.clone();
         if let Err(e) = snapshot.save() {

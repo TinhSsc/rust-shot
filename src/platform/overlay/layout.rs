@@ -51,6 +51,7 @@ impl Overlay {
             layout: None,
             region: None,
             placement: None,
+            topmost: true,
             excluded: super::exclude(toolbar) && super::exclude(input_hwnd) && safe,
             wanted_hint_on: false,
             wanted_hint_text: String::new(),
@@ -187,14 +188,20 @@ impl Overlay {
             } else {
                 (2. * scale).ceil() as i32
             };
-        let key = (area.x, area.y, w, h);
+        let topmost = self.topmost;
+        let key = (area.x, area.y, w, h, topmost);
         if self.placement == Some(key) {
             return;
         }
+        let insert_after = if topmost {
+            HWND_TOPMOST
+        } else {
+            HWND_NOTOPMOST
+        };
         unsafe {
             if SetWindowPos(
                 self.toolbar,
-                HWND_TOPMOST,
+                insert_after,
                 area.x,
                 area.y,
                 w,
@@ -204,6 +211,12 @@ impl Overlay {
             {
                 self.placement = Some(key);
             }
+        }
+    }
+    pub fn set_topmost(&mut self, topmost: bool) {
+        if self.topmost != topmost {
+            self.topmost = topmost;
+            self.placement = None;
         }
     }
     fn show_input(&mut self, select: bool, bounds: Region, redraw: bool) {

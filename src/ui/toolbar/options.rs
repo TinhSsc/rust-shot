@@ -33,6 +33,20 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     ),
     (
         0,
+        |t| t.search_always_on_top,
+        crate::i18n::search_keys::ALWAYS_ON_TOP,
+        SettingsSection::None,
+        "general.topmost",
+    ),
+    (
+        0,
+        |t| t.search_window_app,
+        crate::i18n::search_keys::WINDOW_APP,
+        SettingsSection::None,
+        "general.window",
+    ),
+    (
+        0,
         |t| t.search_appearance,
         crate::i18n::search_keys::APPEARANCE,
         SettingsSection::None,

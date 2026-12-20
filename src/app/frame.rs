@@ -15,11 +15,8 @@ impl eframe::App for App {
             .dragging
             .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
         if ctx.input(|i| i.viewport().close_requested()) {
-            if !self.jobs.busy() {
-                return;
-            }
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.event(Action::Quit);
+            self.window_action(lifecycle::WindowAction::RequestClose);
         }
         let shortcuts_open = self.bar.panel == Panel::Settings
             && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP;
@@ -67,10 +64,27 @@ impl eframe::App for App {
         }
         self.feedback_tick();
         self.sync_audio();
-        let state = status.map(|s| (s.paused, s.stopped));
-        if state != self.last_status {
-            self.last_status = state;
-            self.shell.sync(self.bar.prefs.lang.text(), status);
+        let tray_status = lifecycle::tray_status(
+            lifecycle::resolve_visibility(self.hidden, self.tray_hidden, self.temp_open),
+            self.activity(),
+            self.needs_attention(),
+        );
+        let tray_key = (
+            status.map(|s| (s.paused, s.stopped)),
+            tray_status,
+            self.can_restore_ui(),
+            self.hidden,
+            self.bar.prefs.lang,
+        );
+        if self.last_status != Some(tray_key) {
+            self.last_status = Some(tray_key);
+            self.shell.sync(
+                self.bar.prefs.lang,
+                status,
+                tray_status,
+                self.can_restore_ui(),
+                self.hidden,
+            );
         }
         if !self.overlay.excluded && self.jobs.video.is_some()
             || self.hidden && self.bar.notices.is_empty()

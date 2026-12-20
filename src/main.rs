@@ -60,6 +60,9 @@ fn main() -> eframe::Result {
         if !qa {
             if let Some((_, hwnd)) = instance::running() {
                 instance::activate(hwnd);
+            } else {
+                let prefs = settings::preferences::Preferences::load();
+                instance::report_missing_window(prefs.lang.text().instance_not_found);
             }
         }
         return Ok(());
@@ -67,10 +70,18 @@ fn main() -> eframe::Result {
     logging::event("SINGLE_INSTANCE", "first");
     instance::write(&mine);
     let prefs = settings::preferences::Preferences::load();
+    let packaged = platform::package::is_packaged();
+    platform::identity::apply_aumid(packaged);
 
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([toolbar::INITIAL_WIDTH, toolbar::HEIGHT])
-        .with_title("rust-shot · 0.3")
+        .with_title("Rust Shot")
+        .with_icon(egui::IconData {
+            rgba: platform::identity::icon_rgba(32),
+            width: 32,
+            height: 32,
+        })
+        .with_app_id(platform::identity::app_user_model_id(packaged).unwrap_or("RustShot"))
         .with_resizable(false)
         .with_decorations(false)
         .with_always_on_top()
@@ -78,7 +89,7 @@ fn main() -> eframe::Result {
         .with_taskbar(false)
         .with_visible(!autostart);
     let result = eframe::run_native(
-        "rust-shot",
+        "Rust Shot",
         eframe::NativeOptions {
             viewport,
             ..Default::default()
