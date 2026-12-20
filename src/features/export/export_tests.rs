@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 #[test]
-fn result_card_sits_below_the_expanded_nav() {
+fn result_card_sits_below_the_nav_without_expanding_it() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
@@ -19,7 +19,7 @@ fn result_card_sits_below_the_expanded_nav() {
     let (out, cmd) = frame(&ctx, &mut s, vec![]);
     assert!(cmd.is_none());
     assert_eq!(s.panel_width(), WIDTH);
-    assert_eq!(s.dimensions(&ctx, 850.), (WIDTH, 74.));
+    assert_eq!(s.dimensions(&ctx, 850.), (442., 74.));
     let all = texts(&out);
     assert!(all.iter().any(|t| t == "Đã chụp ảnh"));
     assert!(all.iter().any(|t| t.contains("1280 × 720 · PNG")));
@@ -28,7 +28,7 @@ fn result_card_sits_below_the_expanded_nav() {
 
     let cmd = click_at(&ctx, &mut s, pos2(397., 97.));
     assert!(matches!(cmd, Some(Command::Open(_))));
-    click_at(&ctx, &mut s, pos2(478., 97.));
+    click_at(&ctx, &mut s, pos2(419., 97.));
     assert!(s.notices.is_empty());
 }
 
