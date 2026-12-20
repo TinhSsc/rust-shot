@@ -1,4 +1,4 @@
-﻿use super::Text;
+use super::Text;
 pub static TEXT: Text = Text {
     pause: "Tạm dừng",
     resume: "Tiếp tục",
@@ -424,9 +424,6 @@ pub static TEXT: Text = Text {
     search_about: "Giới thiệu",
     microphone: "Micrô",
     system_audio: "Âm thanh máy tính",
-    audio_device: "Thiết bị",
-    audio_test: "Nghe thử",
-    audio_level: "Mức tín hiệu",
     audio_split_track: "Tách track âm thanh",
     update_title: "Cập nhật",
     update_unavailable_title: "Không hỗ trợ kiểm tra cập nhật",
@@ -457,4 +454,21 @@ pub static TEXT: Text = Text {
     about_report_issue: "Báo cáo lỗi",
     about_license: "Giấy phép",
     about_license_name: "GPL-3.0-only",
+    audio_settings: "Cài đặt âm thanh",
+    audio_test_mic: "Kiểm tra micrô",
+    audio_test_system: "Kiểm tra âm thanh",
+    audio_test_stop: "Dừng",
+    audio_test_play: "Nghe lại",
+    audio_test_pause: "Tạm dừng",
+    audio_test_again: "Thu lại",
+    audio_test_delete: "Xóa bản thử",
+    audio_test_recording: "Đang thu",
+    audio_test_ready: "Đã thu xong",
+    audio_input_device: "Thiết bị đầu vào",
+    audio_output_device: "Thiết bị đầu ra",
+    recording_section: "Ghi hình",
+    audio_section: "Âm thanh",
+    export_section: "Tệp xuất",
+    split_track_hint: "Lưu micrô và âm thanh máy tính thành các track riêng trong video.",
+    audio_test_limit: "Tối đa 10 giây",
 };

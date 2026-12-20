@@ -382,14 +382,290 @@ impl Config {
     }
 }
 
-pub fn probe_level(source: Source, device_id: Option<&str>, millis: u64) -> Result<f32, String> {
+pub const TEST_MAX_SECS: u64 = 10;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum TestState {
+    #[default]
+    Idle,
+    Recording,
+    Ready,
+    Playing,
+    Paused,
+}
+
+pub struct AudioTest {
+    pub source: Source,
+    pub state: TestState,
+    pub samples: Vec<u8>,
+    pub started: Option<Instant>,
+    pub position: usize,
+    pub peak: f32,
+    stop: Arc<AtomicBool>,
+    handle: Option<thread::JoinHandle<Vec<u8>>>,
+    play_stop: Arc<AtomicBool>,
+    play_handle: Option<thread::JoinHandle<()>>,
+}
+
+impl Default for AudioTest {
+    fn default() -> Self {
+        Self {
+            source: Source::Mic,
+            state: TestState::Idle,
+            samples: Vec::new(),
+            started: None,
+            position: 0,
+            peak: 0.,
+            stop: Arc::new(AtomicBool::new(false)),
+            handle: None,
+            play_stop: Arc::new(AtomicBool::new(false)),
+            play_handle: None,
+        }
+    }
+}
+
+impl AudioTest {
+    pub fn duration_secs(&self) -> f32 {
+        self.samples.len() as f32 / (BYTES_PER_FRAME * SAMPLE_RATE as usize) as f32
+    }
+    pub fn elapsed_secs(&self) -> f32 {
+        match self.state {
+            TestState::Recording => self
+                .started
+                .map(|t| t.elapsed().as_secs_f32().min(TEST_MAX_SECS as f32))
+                .unwrap_or(0.),
+            _ => self.duration_secs(),
+        }
+    }
+    pub fn start_record(&mut self, source: Source, device: Option<&str>, volume: u8) {
+        self.cancel();
+        self.source = source;
+        self.samples.clear();
+        self.position = 0;
+        self.peak = 0.;
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let device = device.map(str::to_owned);
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
+        let handle = thread::Builder::new()
+            .name("audio-test".into())
+            .spawn(move || run_test_capture(source, device.as_deref(), volume, &stop_thread, &tx))
+            .ok();
+        match rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => {
+                self.stop = stop;
+                self.handle = handle;
+                self.started = Some(Instant::now());
+                self.state = TestState::Recording;
+            }
+            Ok(Err(e)) => {
+                stop.store(true, Ordering::SeqCst);
+                if let Some(h) = handle {
+                    let _ = h.join();
+                }
+                crate::logging::event("AUDIO", &format!("test capture failed: {e}"));
+                self.state = TestState::Idle;
+            }
+            Err(_) => {
+                stop.store(true, Ordering::SeqCst);
+                if let Some(h) = handle {
+                    let _ = h.join();
+                }
+                self.state = TestState::Idle;
+            }
+        }
+    }
+    pub fn stop_record(&mut self) {
+        if self.state != TestState::Recording {
+            return;
+        }
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            if let Ok(samples) = h.join() {
+                self.samples = samples;
+            }
+        }
+        self.peak = peak_of(&self.samples);
+        self.position = 0;
+        self.state = if self.samples.is_empty() {
+            TestState::Idle
+        } else {
+            TestState::Ready
+        };
+    }
+    pub fn tick(&mut self) {
+        if self.state == TestState::Recording
+            && self
+                .started
+                .is_some_and(|t| t.elapsed() >= Duration::from_secs(TEST_MAX_SECS))
+        {
+            self.stop_record();
+        }
+        if matches!(self.state, TestState::Playing) && self.play_handle.is_none() {
+            self.state = TestState::Ready;
+            self.position = 0;
+        }
+    }
+    pub fn play(&mut self) {
+        if self.samples.is_empty()
+            || matches!(self.state, TestState::Recording | TestState::Playing)
+        {
+            return;
+        }
+        let start_at = if self.state == TestState::Paused {
+            self.position
+        } else {
+            0
+        };
+        let data = self.samples[start_at.min(self.samples.len())..].to_vec();
+        if data.is_empty() {
+            self.state = TestState::Ready;
+            self.position = 0;
+            return;
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let handle = thread::Builder::new()
+            .name("audio-test-play".into())
+            .spawn(move || {
+                let _ = play_samples(&data, &stop_thread);
+            })
+            .ok();
+        self.play_stop = stop;
+        self.play_handle = handle;
+        self.state = TestState::Playing;
+    }
+    pub fn pause(&mut self) {
+        if self.state != TestState::Playing {
+            return;
+        }
+        self.stop_play();
+        self.state = TestState::Paused;
+    }
+    pub fn stop_play(&mut self) {
+        self.play_stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.play_handle.take() {
+            let _ = h.join();
+        }
+    }
+    pub fn clear(&mut self) {
+        self.cancel();
+        self.samples.clear();
+        self.position = 0;
+        self.peak = 0.;
+        self.state = TestState::Idle;
+    }
+    pub fn cancel(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        self.stop_play();
+        if self.state == TestState::Recording {
+            self.state = TestState::Idle;
+        }
+    }
+}
+
+impl Drop for AudioTest {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.play_stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        if let Some(h) = self.play_handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn run_test_capture(
+    source: Source,
+    device_id: Option<&str>,
+    volume: u8,
+    stop: &AtomicBool,
+    ready: &std::sync::mpsc::SyncSender<Result<(), String>>,
+) -> Vec<u8> {
     let _ = wasapi::initialize_mta();
     let direction = match source {
         Source::Mic => Direction::Capture,
         Source::System => Direction::Render,
     };
+    let result = (|| -> Result<Vec<u8>, String> {
+        let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
+        let device = open_device(&enumerator, direction, device_id)?;
+        let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
+        let format = WaveFormat::new(
+            32,
+            32,
+            SampleType::Float,
+            SAMPLE_RATE as usize,
+            CHANNELS as usize,
+            None,
+        );
+        let (default_period, _) = client.get_device_period().map_err(|e| e.to_string())?;
+        let mode = StreamMode::EventsShared {
+            autoconvert: true,
+            buffer_duration_hns: default_period,
+        };
+        client
+            .initialize_client(&format, Direction::Capture, mode, None)
+            .map_err(|e| e.to_string())?;
+        let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
+        let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
+        client.start_stream().map_err(|e| e.to_string())?;
+        let _ = ready.send(Ok(()));
+        let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
+        let mut out: Vec<u8> = Vec::new();
+        let max_bytes = TEST_MAX_SECS as usize * SAMPLE_RATE as usize * BYTES_PER_FRAME;
+        let started = Instant::now();
+        let mut last = Instant::now();
+        while !stop.load(Ordering::SeqCst) && out.len() < max_bytes {
+            if started.elapsed() >= Duration::from_secs(TEST_MAX_SECS) {
+                break;
+            }
+            let pending = capture
+                .get_next_packet_size()
+                .map_err(|e| e.to_string())?
+                .unwrap_or(0) as usize;
+            if pending > 0 {
+                let frames = pending.min(buf.len() / BYTES_PER_FRAME);
+                let slice = &mut buf[..frames * BYTES_PER_FRAME];
+                let (read, _) = capture.read_from_device(slice).map_err(|e| e.to_string())?;
+                let bytes = read as usize * BYTES_PER_FRAME;
+                if bytes > 0 {
+                    apply_volume(&mut slice[..bytes], volume);
+                    out.extend_from_slice(&slice[..bytes]);
+                    last = Instant::now();
+                }
+                continue;
+            }
+            if last.elapsed() >= Duration::from_millis(40) {
+                let frames = (SAMPLE_RATE / 25) as usize;
+                out.extend_from_slice(&silence_bytes(frames as u64));
+                last = Instant::now();
+            }
+            let _ = event.wait_for_event(10);
+        }
+        let _ = client.stop_stream();
+        Ok(out)
+    })();
+    match result {
+        Ok(samples) => samples,
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            Vec::new()
+        }
+    }
+}
+
+fn play_samples(data: &[u8], stop: &AtomicBool) -> Result<(), String> {
+    let _ = wasapi::initialize_mta();
     let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
-    let device = open_device(&enumerator, direction, device_id)?;
+    let device = enumerator
+        .get_default_device(Direction::Render)
+        .map_err(|e| e.to_string())?;
     let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
     let format = WaveFormat::new(
         32,
@@ -405,38 +681,30 @@ pub fn probe_level(source: Source, device_id: Option<&str>, millis: u64) -> Resu
         buffer_duration_hns: default_period,
     };
     client
-        .initialize_client(&format, Direction::Capture, mode, None)
+        .initialize_client(&format, Direction::Render, mode, None)
         .map_err(|e| e.to_string())?;
     let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
-    let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
+    let render = client.get_audiorenderclient().map_err(|e| e.to_string())?;
     client.start_stream().map_err(|e| e.to_string())?;
-    let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
-    let mut peak = 0f32;
-    let deadline = Instant::now() + Duration::from_millis(millis);
-    while Instant::now() < deadline {
-        let pending = capture
-            .get_next_packet_size()
-            .map_err(|e| e.to_string())?
-            .unwrap_or(0) as usize;
-        if pending > 0 {
-            let frames = pending.min(buf.len() / BYTES_PER_FRAME);
-            let slice = &mut buf[..frames * BYTES_PER_FRAME];
-            let (read, _) = capture.read_from_device(slice).map_err(|e| e.to_string())?;
-            let bytes = read as usize * BYTES_PER_FRAME;
-            if bytes > 0 {
-                let p = peak_of(&slice[..bytes]);
-                if p > peak {
-                    peak = p;
-                }
+    let mut offset = 0usize;
+    while offset < data.len() && !stop.load(Ordering::SeqCst) {
+        let space = client
+            .get_available_space_in_frames()
+            .map_err(|e| e.to_string())? as usize;
+        if space > 0 {
+            let frames = space.min((data.len() - offset) / BYTES_PER_FRAME);
+            if frames > 0 {
+                render
+                    .write_to_device(&data[offset..offset + frames * BYTES_PER_FRAME], None)
+                    .map_err(|e| e.to_string())?;
+                offset += frames * BYTES_PER_FRAME;
             }
-            continue;
         }
         let _ = event.wait_for_event(10);
     }
     let _ = client.stop_stream();
-    Ok(peak)
+    Ok(())
 }
-
 #[allow(clippy::too_many_arguments)]
 pub fn mux_args(
     video: &Path,
@@ -922,5 +1190,59 @@ mod tests {
         let bytes = std::fs::read(&tracks[0]).unwrap();
         assert!(bytes.len() > 44);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod test_engine_tests {
+    use super::*;
+
+    #[test]
+    fn audio_test_starts_idle_and_clears_to_idle() {
+        let mut test = AudioTest::default();
+        assert_eq!(test.state, TestState::Idle);
+        assert_eq!(test.duration_secs(), 0.0);
+        test.clear();
+        assert_eq!(test.state, TestState::Idle);
+    }
+
+    #[test]
+    fn audio_test_records_into_memory_when_a_device_exists() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let mut test = AudioTest::default();
+        test.start_record(Source::Mic, None, 80);
+        assert_eq!(test.state, TestState::Recording);
+        thread::sleep(Duration::from_millis(300));
+        test.stop_record();
+        assert_eq!(test.state, TestState::Ready);
+        assert!(!test.samples.is_empty());
+        assert!(test.duration_secs() > 0.05);
+        assert!(test.duration_secs() <= TEST_MAX_SECS as f32 + 0.1);
+    }
+
+    #[test]
+    fn audio_test_play_and_pause_transitions() {
+        let mut test = AudioTest::default();
+        test.samples = silence_bytes(4800);
+        test.state = TestState::Ready;
+        test.play();
+        assert_eq!(test.state, TestState::Playing);
+        test.pause();
+        assert_eq!(test.state, TestState::Paused);
+        test.clear();
+        assert_eq!(test.state, TestState::Idle);
+        assert!(test.samples.is_empty());
+    }
+
+    #[test]
+    fn audio_test_auto_stops_at_limit() {
+        let mut test = AudioTest::default();
+        test.samples = silence_bytes(4800);
+        test.state = TestState::Recording;
+        test.started = Some(Instant::now() - Duration::from_secs(TEST_MAX_SECS + 1));
+        test.tick();
+        assert_eq!(test.state, TestState::Ready);
     }
 }

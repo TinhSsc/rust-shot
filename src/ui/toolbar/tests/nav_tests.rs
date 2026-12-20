@@ -588,3 +588,46 @@ fn large_export_anchor_keeps_panel_from_shifting_nav() {
     assert!(anchor >= 0.);
     assert!(anchor <= width);
 }
+
+#[test]
+fn video_mode_has_audio_button_before_recording_photo_does_not() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        selection: Region::between((0, 0), (340, 250)),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    let cmd = click(&ctx, &mut s, 374.);
+    assert!(cmd.is_none());
+    assert_eq!(s.panel, Panel::Audio);
+    s.panel = Panel::None;
+    s.mode = Mode::Photo;
+    click(&ctx, &mut s, 372.);
+    assert_eq!(s.panel, Panel::None);
+}
+
+#[test]
+fn audio_panel_is_quick_controls_and_links_to_settings() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        panel: Panel::Audio,
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Micrô"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Âm thanh máy tính"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Cài đặt âm thanh"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Thiết bị"), "{all:?}");
+    assert!(!all.iter().any(|t| t == "Tách track âm thanh"), "{all:?}");
+    let link = text_rect(&out, "Cài đặt âm thanh").center();
+    click_at(&ctx, &mut s, link);
+    assert_eq!(s.panel, Panel::Settings);
+    assert_eq!(s.group, 2);
+}

@@ -1,4 +1,4 @@
-﻿use super::Text;
+use super::Text;
 pub static TEXT: Text = Text {
     pause: "Pause",
     resume: "Resume",
@@ -424,9 +424,6 @@ pub static TEXT: Text = Text {
     search_about: "About",
     microphone: "Microphone",
     system_audio: "System audio",
-    audio_device: "Device",
-    audio_test: "Test",
-    audio_level: "Signal level",
     audio_split_track: "Split audio tracks",
     update_title: "Update",
     update_unavailable_title: "Update check unavailable",
@@ -457,4 +454,21 @@ pub static TEXT: Text = Text {
     about_report_issue: "Report an issue",
     about_license: "License",
     about_license_name: "GPL-3.0-only",
+    audio_settings: "Audio settings",
+    audio_test_mic: "Test microphone",
+    audio_test_system: "Test audio",
+    audio_test_stop: "Stop",
+    audio_test_play: "Play back",
+    audio_test_pause: "Pause",
+    audio_test_again: "Record again",
+    audio_test_delete: "Delete test",
+    audio_test_recording: "Recording",
+    audio_test_ready: "Recorded",
+    audio_input_device: "Input device",
+    audio_output_device: "Output device",
+    recording_section: "Recording",
+    audio_section: "Audio",
+    export_section: "Export files",
+    split_track_hint: "Save microphone and system audio as separate tracks in the video.",
+    audio_test_limit: "Up to 10 seconds",
 };

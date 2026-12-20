@@ -43,7 +43,13 @@ pub(crate) fn interactive_row(
     }
     b
 }
-fn menu_row(ui: &mut Ui, p: &theme::Palette, icon: Icon, text: &str, chevron: bool) -> bool {
+pub(crate) fn menu_row(
+    ui: &mut Ui,
+    p: &theme::Palette,
+    icon: Icon,
+    text: &str,
+    chevron: bool,
+) -> bool {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 32.), Sense::hover());
     let b = interactive_row(ui, p, r, text, false);

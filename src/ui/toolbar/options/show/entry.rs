@@ -42,7 +42,21 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             cmd
         }
         1 => group_1(ui, p, &pp, vi, open(SettingsSection::PhotoAdvanced)),
-        2 => group_2(ui, p, &pp, vi, open(SettingsSection::VideoAdvanced)),
+        2 => {
+            let recording = a.status.is_some_and(|s| !s.stopped);
+            let mut test = std::mem::take(&mut a.audio_test);
+            let cmd = group_2(
+                ui,
+                p,
+                &pp,
+                vi,
+                open(SettingsSection::VideoAdvanced),
+                &mut test,
+                recording,
+            );
+            a.audio_test = test;
+            cmd
+        }
         3 => group_4(ui, p, &pp, vi, t, open(SettingsSection::StorageAdvanced)),
         _ => group_other(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }

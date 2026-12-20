@@ -129,6 +129,7 @@ impl App {
                     self.bar.folded = false;
                     self.request(self.bar.selection.unwrap())
                 }
+                self.bar.audio_test.cancel();
             }
             Command::Select(r) => {
                 self.bar.folded = false;
