@@ -99,7 +99,7 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
 
 fn normalize_theme_font(v: &mut Preferences) {
     if v.theme >= crate::core::theme::THEME_COUNT {
-        v.theme = 0;
+        v.theme = crate::core::theme::DEFAULT_THEME;
     }
     if v.font >= crate::core::theme::FONT_COUNT {
         v.font = 0;

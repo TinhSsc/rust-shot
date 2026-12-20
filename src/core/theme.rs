@@ -10,6 +10,7 @@ pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
+pub const DEFAULT_THEME: u8 = 7;
 
 pub struct Palette {
     pub surface: Color32,
@@ -163,6 +164,111 @@ pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
             toggle_knob: c(0, 0, 0),
             on_accent: c(0, 0, 0),
         },
+        7 => {
+            if system_dark {
+                Palette {
+                    surface: c(42, 30, 25),
+                    text: c(251, 239, 232),
+                    muted: c(192, 167, 154),
+                    muted_panel: c(192, 167, 154),
+                    well: c(58, 42, 35),
+                    blue: c(255, 147, 100),
+                    edge: c(58, 42, 35),
+                    divider: c(58, 42, 35),
+                    tab_active: c(74, 42, 28),
+                    danger: c(255, 122, 122),
+                    warning: c(255, 196, 104),
+                    pause: c(240, 160, 58),
+                    on_danger: c(42, 18, 15),
+                    stop_bg: c(74, 35, 38),
+                    focus: c(255, 147, 100),
+                    shadow: c(20, 13, 10),
+                    toggle_knob: c(42, 30, 25),
+                    on_accent: c(42, 18, 15),
+                }
+            } else {
+                Palette {
+                    surface: c(255, 250, 246),
+                    text: c(43, 27, 20),
+                    muted: c(124, 103, 92),
+                    muted_panel: c(107, 83, 70),
+                    well: c(246, 231, 222),
+                    blue: c(184, 58, 15),
+                    edge: c(239, 220, 209),
+                    divider: c(239, 220, 209),
+                    tab_active: c(251, 224, 210),
+                    danger: c(192, 39, 58),
+                    warning: c(154, 91, 0),
+                    pause: c(199, 122, 18),
+                    on_danger: c(255, 255, 255),
+                    stop_bg: c(249, 218, 214),
+                    focus: c(228, 87, 46),
+                    shadow: c(230, 210, 198),
+                    toggle_knob: c(255, 255, 255),
+                    on_accent: c(255, 255, 255),
+                }
+            }
+        }
+        8 => Palette {
+            surface: c(18, 48, 51),
+            text: c(230, 245, 242),
+            muted: c(147, 184, 179),
+            muted_panel: c(147, 184, 179),
+            well: c(27, 65, 68),
+            blue: c(79, 209, 197),
+            edge: c(27, 65, 68),
+            divider: c(27, 65, 68),
+            tab_active: c(31, 82, 84),
+            danger: c(255, 123, 123),
+            warning: c(245, 196, 107),
+            pause: c(233, 162, 59),
+            on_danger: c(6, 32, 31),
+            stop_bg: c(63, 42, 51),
+            focus: c(79, 209, 197),
+            shadow: c(7, 22, 23),
+            toggle_knob: c(18, 48, 51),
+            on_accent: c(6, 32, 31),
+        },
+        9 => Palette {
+            surface: c(250, 250, 251),
+            text: c(22, 24, 28),
+            muted: c(110, 115, 123),
+            muted_panel: c(74, 78, 85),
+            well: c(236, 238, 241),
+            blue: c(47, 52, 59),
+            edge: c(225, 228, 232),
+            divider: c(225, 228, 232),
+            tab_active: c(230, 232, 235),
+            danger: c(193, 38, 58),
+            warning: c(138, 90, 0),
+            pause: c(181, 115, 20),
+            on_danger: c(255, 255, 255),
+            stop_bg: c(243, 221, 224),
+            focus: c(75, 85, 99),
+            shadow: c(214, 217, 222),
+            toggle_knob: c(255, 255, 255),
+            on_accent: c(255, 255, 255),
+        },
+        10 => Palette {
+            surface: c(255, 247, 248),
+            text: c(58, 31, 39),
+            muted: c(132, 96, 108),
+            muted_panel: c(124, 85, 96),
+            well: c(248, 227, 232),
+            blue: c(194, 58, 99),
+            edge: c(240, 214, 221),
+            divider: c(240, 214, 221),
+            tab_active: c(249, 220, 228),
+            danger: c(179, 27, 53),
+            warning: c(154, 91, 0),
+            pause: c(199, 122, 18),
+            on_danger: c(255, 255, 255),
+            stop_bg: c(248, 215, 220),
+            focus: c(217, 79, 116),
+            shadow: c(232, 207, 214),
+            toggle_knob: c(255, 255, 255),
+            on_accent: c(255, 255, 255),
+        },
         _ => palette(theme_is_dark(theme, system_dark)),
     }
 }
@@ -175,7 +281,11 @@ pub fn active(ctx: &Context) -> Palette {
 }
 
 pub fn apply_theme(ctx: &Context, theme: u8) {
-    let theme = if theme < THEME_COUNT { theme } else { 0 };
+    let theme = if theme < THEME_COUNT {
+        theme
+    } else {
+        DEFAULT_THEME
+    };
     if ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))) == Some(theme) {
         return;
     }
@@ -184,8 +294,8 @@ pub fn apply_theme(ctx: &Context, theme: u8) {
         d.insert_temp(Id::new(APPLIED_THEME), theme);
     });
     ctx.set_theme(match theme {
-        1 | 4 => ThemePreference::Light,
-        2 | 3 | 5 | 6 => ThemePreference::Dark,
+        1 | 4 | 9 | 10 => ThemePreference::Light,
+        2 | 3 | 5 | 6 | 8 => ThemePreference::Dark,
         _ => ThemePreference::System,
     });
 }
@@ -325,6 +435,15 @@ mod tests {
         assert_eq!(palette_for(99, false).surface, light.surface);
         assert_eq!(theme_label(1, true), "Sáng");
         assert_eq!(theme_label(3, false), "Midnight");
+        assert_ne!(palette_for(7, false).surface, palette_for(7, true).surface);
+        assert_eq!(palette_for(8, false).surface, palette_for(8, true).surface);
+        assert_ne!(palette_for(8, false).surface, palette_for(3, true).surface);
+        assert_ne!(palette_for(9, false).surface, light.surface);
+        assert_ne!(palette_for(10, false).surface, light.surface);
+        assert_eq!(theme_label(7, false), "Ember");
+        assert_eq!(theme_label(8, true), "Đại dương");
+        assert_eq!(theme_label(9, false), "Mono");
+        assert_eq!(theme_label(10, false), "Blush");
         assert_eq!(theme_label(0, true), "Theo Windows");
         assert_eq!(font_label(1), "Arial");
         assert_eq!(font_label(5), "Georgia");
