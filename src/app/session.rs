@@ -13,6 +13,8 @@ pub struct Video {
     pub path: PathBuf,
     pub plan: Option<resolve::ResolvedPlan>,
     pub statuses: Option<Statuses>,
+    pub audio: Arc<Mutex<Option<recording::audio::Live>>>,
+    pub audio_session: String,
 }
 #[derive(Default)]
 pub struct Jobs {
@@ -51,6 +53,21 @@ impl Jobs {
     }
 }
 impl App {
+    pub(super) fn sync_audio(&mut self) {
+        let Some(v) = self.jobs.video.as_ref() else {
+            return;
+        };
+        let cfg = recording::audio::Config::from_settings(
+            &self.bar.prefs.video,
+            &v.audio_session,
+            &std::env::temp_dir().join("rust-shot-audio"),
+        );
+        if let Ok(mut g) = v.audio.lock() {
+            if let Some(live) = g.as_mut() {
+                live.sync(&cfg);
+            }
+        }
+    }
     pub(super) fn request(&mut self, r: Region) {
         let mode = self.bar.mode;
         if self.jobs.pending.is_some()
@@ -164,11 +181,13 @@ impl App {
         let control = recording::Control::default();
         let mut plan = None;
         let mut statuses = None;
+        let audio_session = format!("{}-{id}", chrono::Local::now().format("%Y%m%d-%H%M%S"));
         let audio_cfg = recording::audio::Config::from_settings(
             &p.video,
-            &format!("{}-{id}", chrono::Local::now().format("%Y%m%d-%H%M%S")),
+            &audio_session,
             &std::env::temp_dir().join("rust-shot-audio"),
         );
+        let audio_live: Arc<Mutex<Option<recording::audio::Live>>> = Arc::new(Mutex::new(None));
         if video {
             self.feedback.saved = None;
             if let Some(set) = p.export.applied.clone() {
@@ -194,6 +213,8 @@ impl App {
                 control: control.clone(),
                 plan: plan.clone(),
                 statuses: statuses.clone(),
+                audio: audio_live.clone(),
+                audio_session: audio_session.clone(),
             });
             self.bar.folded = false;
             self.bar.idle_since = None;
@@ -215,15 +236,15 @@ impl App {
                 windows_sys::Win32::Graphics::Dwm::DwmFlush();
             }
             if video {
-                let capture = if audio_cfg.active() {
-                    let c = recording::audio::Capture::start(&audio_cfg);
-                    if let Some(e) = &c.error {
-                        crate::logging::event("AUDIO", &format!("capture failed: {e}"));
-                    }
-                    Some(c)
-                } else {
-                    None
-                };
+                let mut live = recording::audio::Live::new(
+                    control.clone(),
+                    audio_cfg.dir.clone(),
+                    audio_cfg.session.clone(),
+                );
+                live.sync(&audio_cfg);
+                if let Ok(mut g) = audio_live.lock() {
+                    *g = Some(live);
+                }
                 match plan {
                     Some(pl) => {
                         let deferred = pl.mode == crate::features::export::RunMode::Deferred;
@@ -264,8 +285,9 @@ impl App {
                             })
                         };
                         let mut out = out;
-                        if let Some(capture) = capture {
-                            let tracks = capture.stop();
+                        let live = audio_live.lock().ok().and_then(|mut g| g.take());
+                        if let Some(live) = live {
+                            let tracks = live.stop();
                             if !tracks.is_empty() {
                                 for result in &mut out.outputs {
                                     if result.state != recording::BranchState::Saved {
@@ -295,8 +317,9 @@ impl App {
                     }
                     None => {
                         let result = recording::record(r, &path, control, &p.video, t);
-                        if let Some(capture) = capture {
-                            let tracks = capture.stop();
+                        let live = audio_live.lock().ok().and_then(|mut g| g.take());
+                        if let Some(live) = live {
+                            let tracks = live.stop();
                             if result.is_ok() && !tracks.is_empty() {
                                 if let Err(e) = recording::audio::mux(
                                     &path,
@@ -341,6 +364,8 @@ fn independent_jobs() {
             path: "test.mp4".into(),
             plan: None,
             statuses: None,
+            audio: Arc::new(Mutex::new(None)),
+            audio_session: "t".into(),
         }),
         ..Default::default()
     };
