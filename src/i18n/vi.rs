@@ -431,9 +431,6 @@ pub static TEXT: Text = Text {
     system_audio: "Âm thanh máy tính",
     audio_device: "Thiết bị",
     audio_test: "Nghe thử",
-    audio_testing: "Đang nghe thử…",
     audio_level: "Mức tín hiệu",
-    audio_no_device: "Không tìm thấy thiết bị âm thanh",
-    audio_capture_failed: "Không mở được thiết bị âm thanh",
     audio_split_track: "Tách track âm thanh",
 };

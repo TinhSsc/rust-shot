@@ -82,8 +82,8 @@ pub fn list_devices(source: Source) -> Vec<AudioDevice> {
 
 pub fn peak_of(samples: &[u8]) -> f32 {
     let mut peak = 0f32;
-    for chunk in samples.chunks_exact(4) {
-        let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]).abs();
+    for chunk in samples.as_chunks::<4>().0 {
+        let v = f32::from_le_bytes(*chunk).abs();
         if v > peak {
             peak = v;
         }
@@ -96,8 +96,8 @@ pub fn apply_volume(samples: &mut [u8], volume: u8) {
     if (gain - 1.).abs() < f32::EPSILON {
         return;
     }
-    for chunk in samples.chunks_exact_mut(4) {
-        let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) * gain;
+    for chunk in samples.as_chunks_mut::<4>().0 {
+        let v = f32::from_le_bytes(*chunk) * gain;
         chunk.copy_from_slice(&v.to_le_bytes());
     }
 }
@@ -329,16 +329,7 @@ impl Capture {
                 error: None,
             };
         }
-        match start_mix(
-            cfg.mic,
-            cfg.system,
-            cfg.mic_device.as_deref(),
-            cfg.system_device.as_deref(),
-            cfg.mic_volume,
-            cfg.system_volume,
-            &cfg.dir,
-            &cfg.session,
-        ) {
+        match start_mix(cfg) {
             Ok(mix) => Self {
                 mix: Some(mix),
                 error: None,

@@ -431,9 +431,6 @@ pub static TEXT: Text = Text {
     system_audio: "System audio",
     audio_device: "Device",
     audio_test: "Test",
-    audio_testing: "Listening…",
     audio_level: "Signal level",
-    audio_no_device: "No audio device found",
-    audio_capture_failed: "Could not open the audio device",
     audio_split_track: "Split audio tracks",
 };
