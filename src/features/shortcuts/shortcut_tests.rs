@@ -169,6 +169,34 @@ fn shortcut_capture_assigns_esc_cancels_overwrite_and_undo() {
 }
 
 #[test]
+fn shortcut_capture_hook_tracks_modifiers_and_commits() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    open_shortcuts(&ctx, &mut s);
+    click_text(&ctx, &mut s, "Ctrl", 0);
+    assert!(s.sc.capture.is_some());
+    s.sc.capture.as_mut().unwrap().mods = Default::default();
+    crate::platform::keys::push_test_event(0x11, true);
+    crate::platform::keys::push_test_event(0x10, true);
+    crate::platform::keys::push_test_event(0x51, true);
+    let _ = frame_polling_keys(&ctx, &mut s, vec![]);
+    assert!(s.sc.capture.is_none());
+    assert_eq!(
+        s.prefs.shortcuts.binding(Id::Shot),
+        Binding::parse("ctrl+shift+q")
+    );
+    click_text(&ctx, &mut s, "Ctrl", 0);
+    crate::platform::keys::push_test_event(0x1B, true);
+    let _ = frame_polling_keys(&ctx, &mut s, vec![]);
+    assert!(s.sc.capture.is_none());
+    assert_eq!(
+        s.prefs.shortcuts.binding(Id::Shot),
+        Binding::parse("ctrl+shift+q")
+    );
+}
+
+#[test]
 fn shortcut_capture_ignores_repeat_and_backspace_clears() {
     let ctx = Context::default();
     setup(&ctx);

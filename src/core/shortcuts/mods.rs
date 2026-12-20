@@ -25,6 +25,10 @@ impl Mods {
         self.0 |= bit & (CTRL | ALT | SHIFT | WIN);
     }
 
+    pub fn remove(&mut self, bit: u8) {
+        self.0 &= !(bit & (CTRL | ALT | SHIFT | WIN));
+    }
+
     pub fn labels(self) -> Vec<&'static str> {
         let mut out = Vec::new();
         for (bit, name) in [(CTRL, "Ctrl"), (ALT, "Alt"), (SHIFT, "Shift"), (WIN, "Win")] {

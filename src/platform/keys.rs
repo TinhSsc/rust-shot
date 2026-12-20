@@ -1,10 +1,114 @@
 use crate::core::shortcuts::{Mods, ALT, CTRL, SHIFT, WIN};
 use eframe::egui::{Key, Modifiers};
 use global_hotkey::hotkey::Code;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use std::cell::RefCell;
+use windows_sys::Win32::{
+    Foundation::{LPARAM, LRESULT, WPARAM},
+    System::LibraryLoader::GetModuleHandleW,
+    UI::{
+        Input::KeyboardAndMouse::GetAsyncKeyState,
+        WindowsAndMessaging::{
+            CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
+            WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+        },
+    },
+};
 
 fn down(vk: u16) -> bool {
     unsafe { GetAsyncKeyState(vk as i32) & 0x8000u16 as i16 != 0 }
+}
+
+pub fn modifier_bit(vk: u16) -> Option<u8> {
+    match vk {
+        0x10 | 0xA0 | 0xA1 => Some(SHIFT),
+        0x11 | 0xA2 | 0xA3 => Some(CTRL),
+        0x12 | 0xA4 | 0xA5 => Some(ALT),
+        0x5B | 0x5C => Some(WIN),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct RawKey {
+    pub vk: u16,
+    pub down: bool,
+}
+
+thread_local! {
+    static EVENTS: RefCell<Vec<RawKey>> = const { RefCell::new(Vec::new()) };
+}
+
+fn push_event(ev: RawKey) {
+    EVENTS.with(|q| {
+        if let Ok(mut q) = q.try_borrow_mut() {
+            q.push(ev);
+        }
+    });
+}
+
+fn clear_events() {
+    EVENTS.with(|q| {
+        if let Ok(mut q) = q.try_borrow_mut() {
+            q.clear();
+        }
+    });
+}
+
+fn take_events() -> Vec<RawKey> {
+    EVENTS.with(|q| {
+        q.try_borrow_mut()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default()
+    })
+}
+
+unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 && lparam != 0 {
+        let info = &*(lparam as *const KBDLLHOOKSTRUCT);
+        let vk = info.vkCode as u16;
+        match wparam as u32 {
+            WM_KEYDOWN | WM_SYSKEYDOWN => {
+                push_event(RawKey { vk, down: true });
+                return 1;
+            }
+            WM_KEYUP | WM_SYSKEYUP => {
+                push_event(RawKey { vk, down: false });
+                return 1;
+            }
+            _ => {}
+        }
+    }
+    CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam)
+}
+
+struct Hook {
+    handle: isize,
+}
+
+impl Drop for Hook {
+    fn drop(&mut self) {
+        unsafe {
+            UnhookWindowsHookEx(self.handle as _);
+        }
+        clear_events();
+    }
+}
+
+fn install_hook() -> Option<Hook> {
+    if cfg!(test) || crate::core::qa::active() {
+        return None;
+    }
+    clear_events();
+    let module = unsafe { GetModuleHandleW(std::ptr::null()) };
+    let hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0) };
+    (!hook.is_null()).then_some(Hook {
+        handle: hook as isize,
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn push_test_event(vk: u16, down: bool) {
+    push_event(RawKey { vk, down });
 }
 
 pub fn mods() -> Mods {
@@ -183,15 +287,26 @@ pub fn numpad_override(key: Key) -> Option<Code> {
 
 pub struct Keys {
     down: Vec<bool>,
+    hook: Option<Hook>,
 }
 
 impl Keys {
     pub fn start() -> Self {
         let mut keys = Self {
             down: vec![false; 256],
+            hook: None,
         };
         keys.snapshot();
+        keys.hook = install_hook();
         keys
+    }
+
+    pub fn hook_active(&self) -> bool {
+        self.hook.is_some()
+    }
+
+    pub fn take_events(&mut self) -> Vec<RawKey> {
+        take_events()
     }
 
     fn snapshot(&mut self) {

@@ -5,10 +5,11 @@ pub fn start_capture(a: &mut Ctx, id: Id) {
     a.sc.confirm_all = false;
     a.sc.retry_id = None;
     a.sc.pending_all = false;
+    let mods = crate::platform::keys::mods();
     a.sc.capture = Some(Capture {
         id,
         keys: crate::platform::keys::Keys::start(),
-        mods: sc::Mods::default(),
+        mods,
     });
 }
 
@@ -25,10 +26,86 @@ pub fn poll(a: &mut Ctx, ctx: &Context) {
     let Some(id) = a.sc.capture.as_ref().map(|cap| cap.id) else {
         return;
     };
+    if capture_from_hook(a, id) {
+        return;
+    }
     if capture_from_events(a, id, ctx) {
         return;
     }
+    if a.sc
+        .capture
+        .as_ref()
+        .is_some_and(|cap| cap.keys.hook_active())
+    {
+        return;
+    }
     capture_from_vk(a, ctx);
+}
+
+enum HookAction {
+    Cancel,
+    Clear,
+    Commit(Binding),
+}
+
+fn capture_from_hook(a: &mut Ctx, id: Id) -> bool {
+    let Some((events, mut mods)) =
+        a.sc.capture
+            .as_mut()
+            .map(|cap| (cap.keys.take_events(), cap.mods))
+    else {
+        return false;
+    };
+    if events.is_empty() {
+        return false;
+    }
+    let mut decided = None;
+    for ev in events {
+        if let Some(bit) = crate::platform::keys::modifier_bit(ev.vk) {
+            if ev.down {
+                mods.insert(bit);
+            } else {
+                mods.remove(bit);
+            }
+            continue;
+        }
+        if !ev.down {
+            continue;
+        }
+        if ev.vk == 0x1B {
+            decided = Some(HookAction::Cancel);
+            break;
+        }
+        if (ev.vk == 0x08 || ev.vk == 0x2E) && mods.empty() {
+            decided = Some(HookAction::Clear);
+            break;
+        }
+        let Some(code) = sc::from_vk(ev.vk) else {
+            continue;
+        };
+        decided = Some(HookAction::Commit(Binding::new(mods, code)));
+        break;
+    }
+    if let Some(cap) = a.sc.capture.as_mut() {
+        cap.mods = mods;
+    }
+    match decided {
+        Some(HookAction::Cancel) => {
+            cancel_capture(a);
+            true
+        }
+        Some(HookAction::Clear) => {
+            a.sc.capture = None;
+            clear_now(a, id);
+            true
+        }
+        Some(HookAction::Commit(binding)) => {
+            a.sc.capture = None;
+            commit(a, id, binding);
+            true
+        }
+        None => false,
+    }
 }
 
 fn capture_from_events(a: &mut Ctx, id: Id, ctx: &Context) -> bool {
