@@ -427,4 +427,10 @@ pub static TEXT: Text = Text {
     search_name_template: "Mẫu tên",
     search_shortcuts_2: "Phím tắt",
     search_about: "Giới thiệu",
+    microphone: "Micrô",
+    system_audio: "Âm thanh máy tính",
+    audio_device: "Thiết bị",
+    audio_test: "Nghe thử",
+    audio_level: "Mức tín hiệu",
+    audio_split_track: "Tách track âm thanh",
 };

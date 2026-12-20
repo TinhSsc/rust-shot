@@ -44,7 +44,7 @@ impl Default for Settings {
     }
 }
 
-pub const AUDIO_BACKEND_AVAILABLE: bool = false;
+pub const AUDIO_BACKEND_AVAILABLE: bool = true;
 
 impl Settings {
     pub fn audio_available() -> bool {

@@ -64,6 +64,7 @@ pub struct State {
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
+    pub audio_probe: std::sync::Arc<std::sync::Mutex<Option<(Instant, f32)>>>,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
@@ -415,7 +416,8 @@ impl State {
         match self.panel {
             Panel::Settings if self.export_large() => 1040.,
             Panel::Settings => 580.,
-            Panel::Audio | Panel::FolderMenu | Panel::More => 254.,
+            Panel::Audio => 300.,
+            Panel::FolderMenu | Panel::More => 254.,
 
             Panel::Quit | Panel::StopAndHide => WIDTH,
             Panel::Scope => 318.,
@@ -463,7 +465,7 @@ impl State {
             Panel::Scope if self.scope_sub.is_none() => 306.,
             Panel::Settings if self.export_large() => 660.,
             Panel::Settings => 420.,
-            Panel::Audio => 162.,
+            Panel::Audio => 330.,
             Panel::FolderMenu => 204.,
             Panel::Scope if self.scope_sub == Some(ScopeKind::Window) => {
                 88. + 51. * self.windows.len().clamp(1, 5) as f32

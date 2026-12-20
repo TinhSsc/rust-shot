@@ -77,7 +77,7 @@ fn encode_rules() {
 
     let mut e = draft("e", "e");
     e.audio.mode = AudioMode::Required;
-    assert!(validate(&set(vec![e]))
+    assert!(!validate(&set(vec![e]))
         .iter()
         .any(|i| i.code == IssueCode::AudioRequired));
 

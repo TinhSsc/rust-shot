@@ -134,10 +134,7 @@ impl App {
                 .pending
                 .as_ref()
                 .is_some_and(|v| v.0 == Mode::Video);
-        if crate::settings::Settings::audio_available()
-            && (p.video.mic || p.video.system_audio)
-            && recording
-        {
+        if crate::settings::Settings::audio_available() && p.video.system_audio && recording {
             return;
         }
         self.feedback.play(p, c);

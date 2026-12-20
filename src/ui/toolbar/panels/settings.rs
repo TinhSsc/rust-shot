@@ -216,25 +216,178 @@ pub(crate) fn toggle_row(
 pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let lang = a.prefs.lang;
+    let t = lang.text();
     ui.spacing_mut().item_spacing.y = 4.;
-    if close_row(ui, lang.text().audio_2, lang.text().close_2) {
+    if close_row(ui, t.audio_2, t.close_2) {
         a.panel = Panel::None;
         return None;
     }
-    ui.label(
-        RichText::new(lang.text().audio_not_supported)
-            .size(13.)
-            .color(p.text),
-    );
-    ui.label(
-        RichText::new(
-            lang.text()
-                .microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,
-        )
-        .size(12.)
-        .color(p.muted),
-    );
+    if !crate::settings::Settings::audio_available() {
+        ui.label(RichText::new(t.audio_not_supported).size(13.).color(p.text));
+        ui.label(
+            RichText::new(
+                t.microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,
+            )
+            .size(12.)
+            .color(p.muted),
+        );
+        return None;
+    }
+    if toggle_row(ui, &p, Some(Icon::Mic), t.microphone, a.prefs.video.mic) {
+        a.prefs.video.mic = !a.prefs.video.mic;
+    }
+    if a.prefs.video.mic {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t.audio_device).size(12.).color(p.muted));
+            combo("audio-mic-device")
+                .selected_text(device_label(
+                    crate::features::recording::audio::Source::Mic,
+                    a.prefs.video.mic_device.as_deref(),
+                    t,
+                ))
+                .width(180.)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut a.prefs.video.mic_device, None, t.default);
+                    for d in crate::features::recording::audio::list_devices(
+                        crate::features::recording::audio::Source::Mic,
+                    ) {
+                        ui.selectable_value(
+                            &mut a.prefs.video.mic_device,
+                            Some(d.id.clone()),
+                            d.name,
+                        );
+                    }
+                });
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t.volume).size(12.).color(p.muted));
+            ui.add(
+                Slider::new(&mut a.prefs.video.mic_volume, 0..=100)
+                    .suffix("%")
+                    .show_value(true),
+            );
+        });
+        if ui.button(t.audio_test).clicked() {
+            let dev = a.prefs.video.mic_device.clone();
+            spawn_probe(a, crate::features::recording::audio::Source::Mic, dev);
+        }
+        probe_meter(ui, a, &p, t, crate::features::recording::audio::Source::Mic);
+    }
+    ui.separator();
+    if toggle_row(ui, &p, None, t.system_audio, a.prefs.video.system_audio) {
+        a.prefs.video.system_audio = !a.prefs.video.system_audio;
+    }
+    if a.prefs.video.system_audio {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t.audio_device).size(12.).color(p.muted));
+            combo("audio-sys-device")
+                .selected_text(device_label(
+                    crate::features::recording::audio::Source::System,
+                    a.prefs.video.system_device.as_deref(),
+                    t,
+                ))
+                .width(180.)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut a.prefs.video.system_device, None, t.default);
+                    for d in crate::features::recording::audio::list_devices(
+                        crate::features::recording::audio::Source::System,
+                    ) {
+                        ui.selectable_value(
+                            &mut a.prefs.video.system_device,
+                            Some(d.id.clone()),
+                            d.name,
+                        );
+                    }
+                });
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t.volume).size(12.).color(p.muted));
+            ui.add(
+                Slider::new(&mut a.prefs.video.system_volume, 0..=100)
+                    .suffix("%")
+                    .show_value(true),
+            );
+        });
+        if ui.button(t.audio_test).clicked() {
+            let dev = a.prefs.video.system_device.clone();
+            spawn_probe(a, crate::features::recording::audio::Source::System, dev);
+        }
+        probe_meter(
+            ui,
+            a,
+            &p,
+            t,
+            crate::features::recording::audio::Source::System,
+        );
+    }
+    ui.separator();
+    if toggle_row(ui, &p, None, t.audio_split_track, a.prefs.video.split_track) {
+        a.prefs.video.split_track = !a.prefs.video.split_track;
+    }
     None
+}
+
+fn device_label(
+    source: crate::features::recording::audio::Source,
+    id: Option<&str>,
+    t: &crate::i18n::Text,
+) -> String {
+    match id {
+        None => t.default.to_owned(),
+        Some(id) => crate::features::recording::audio::list_devices(source)
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.name)
+            .unwrap_or_else(|| t.default.to_owned()),
+    }
+}
+
+fn spawn_probe(
+    a: &mut State,
+    source: crate::features::recording::audio::Source,
+    device: Option<String>,
+) {
+    let slot = a.audio_probe.clone();
+    std::thread::spawn(move || {
+        let peak = crate::features::recording::audio::probe_level(source, device.as_deref(), 1500)
+            .unwrap_or(0.);
+        if let Ok(mut g) = slot.lock() {
+            *g = Some((Instant::now(), peak));
+        }
+    });
+}
+
+fn probe_meter(
+    ui: &mut Ui,
+    a: &State,
+    p: &theme::Palette,
+    t: &crate::i18n::Text,
+    source: crate::features::recording::audio::Source,
+) {
+    let value = a
+        .audio_probe
+        .lock()
+        .ok()
+        .and_then(|g| *g)
+        .filter(|(at, _)| at.elapsed() < std::time::Duration::from_secs(3))
+        .map(|(_, v)| v);
+    let Some(peak) = value else {
+        return;
+    };
+    let _ = source;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t.audio_level).size(12.).color(p.muted));
+        let (rect, _) = ui.allocate_exact_size(vec2(140., 8.), Sense::hover());
+        ui.painter().rect_filled(rect, 4, p.well);
+        let w = (rect.width() * peak.clamp(0., 1.)).max(0.);
+        if w > 0. {
+            ui.painter().rect_filled(
+                Rect::from_min_size(rect.min, vec2(w, rect.height())),
+                4,
+                p.blue,
+            );
+        }
+    });
 }
 
 fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {

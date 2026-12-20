@@ -35,14 +35,35 @@ pub(super) fn group_2(
     );
     ui.separator();
     anchor(ui, "video.audio", |ui| {
-        ui.label(
-            RichText::new(
-                crate::i18n::text(vi)
-                    .audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
-            )
-            .size(12.)
-            .color(pp.muted),
-        );
+        if !crate::settings::Settings::audio_available() {
+            ui.label(
+                RichText::new(
+                    crate::i18n::text(vi)
+                        .audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
+                )
+                .size(12.)
+                .color(pp.muted),
+            );
+            return;
+        }
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            Some(Icon::Mic),
+            crate::i18n::text(vi).microphone,
+            p.video.mic,
+        ) {
+            p.video.mic = !p.video.mic;
+        }
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            crate::i18n::text(vi).system_audio,
+            p.video.system_audio,
+        ) {
+            p.video.system_audio = !p.video.system_audio;
+        }
     });
     ui.separator();
     anchor(ui, "video.quality", |ui| quality_row(ui, p, vi));

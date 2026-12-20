@@ -439,6 +439,12 @@ text! {
     search_keep_source_after_export,
     search_storage,
     search_name_template,
+    microphone,
+    system_audio,
+    audio_device,
+    audio_test,
+    audio_level,
+    audio_split_track,
     search_shortcuts_2,
     search_about,
 }

@@ -202,7 +202,8 @@ pub fn validate(set: &ExportSet) -> Vec<Issue> {
         if output.encode.gop > 1200 {
             push(&mut issues, IssueCode::BadGop);
         }
-        if output.audio.mode == AudioMode::Required {
+        if output.audio.mode == AudioMode::Required && !crate::settings::Settings::audio_available()
+        {
             push(&mut issues, IssueCode::AudioRequired);
         }
         if output.audio.mode != AudioMode::Off && !(32..=512).contains(&output.audio.kbps) {

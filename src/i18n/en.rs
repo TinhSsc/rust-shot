@@ -427,4 +427,10 @@ pub static TEXT: Text = Text {
     search_name_template: "Name template",
     search_shortcuts_2: "Shortcuts",
     search_about: "About",
+    microphone: "Microphone",
+    system_audio: "System audio",
+    audio_device: "Device",
+    audio_test: "Test",
+    audio_level: "Signal level",
+    audio_split_track: "Split audio tracks",
 };

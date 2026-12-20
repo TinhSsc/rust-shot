@@ -164,6 +164,11 @@ impl App {
         let control = recording::Control::default();
         let mut plan = None;
         let mut statuses = None;
+        let audio_cfg = recording::audio::Config::from_settings(
+            &p.video,
+            &format!("{}-{id}", chrono::Local::now().format("%Y%m%d-%H%M%S")),
+            &std::env::temp_dir().join("rust-shot-audio"),
+        );
         if video {
             self.feedback.saved = None;
             if let Some(set) = p.export.applied.clone() {
@@ -210,12 +215,40 @@ impl App {
                 windows_sys::Win32::Graphics::Dwm::DwmFlush();
             }
             if video {
+                let capture = if audio_cfg.active() {
+                    let c = recording::audio::Capture::start(&audio_cfg);
+                    if let Some(e) = &c.error {
+                        crate::logging::event("AUDIO", &format!("capture failed: {e}"));
+                    }
+                    Some(c)
+                } else {
+                    None
+                };
                 match plan {
                     Some(pl) => {
                         let deferred = pl.mode == crate::features::export::RunMode::Deferred;
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
                         let grabber = recording::Grabber::new();
+                        let audio_meta: Vec<(
+                            String,
+                            crate::core::export::Container,
+                            u32,
+                            bool,
+                            bool,
+                        )> = pl
+                            .outputs
+                            .iter()
+                            .map(|o| {
+                                (
+                                    o.output_id.clone(),
+                                    o.container,
+                                    o.audio_kbps,
+                                    o.audio_mono,
+                                    o.audio_split,
+                                )
+                            })
+                            .collect();
                         let out = if deferred {
                             recording::deferred::record_with_keep(
                                 pl,
@@ -230,10 +263,53 @@ impl App {
                                 grabber.grab(bmp, r, show_cursor)
                             })
                         };
+                        let mut out = out;
+                        if let Some(capture) = capture {
+                            let tracks = capture.stop();
+                            if !tracks.is_empty() {
+                                for result in &mut out.outputs {
+                                    if result.state != recording::BranchState::Saved {
+                                        continue;
+                                    }
+                                    if let Some((_, container, kbps, mono, _)) =
+                                        audio_meta.iter().find(|(id, ..)| id == &result.output_id)
+                                    {
+                                        if let Err(e) = recording::audio::mux(
+                                            &result.path,
+                                            &tracks,
+                                            *container,
+                                            *kbps,
+                                            *mono,
+                                            audio_cfg.split,
+                                        ) {
+                                            crate::logging::event(
+                                                "AUDIO",
+                                                &format!("mux failed: {e}"),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         bus.send(Action::Session(id, out));
                     }
                     None => {
                         let result = recording::record(r, &path, control, &p.video, t);
+                        if let Some(capture) = capture {
+                            let tracks = capture.stop();
+                            if result.is_ok() && !tracks.is_empty() {
+                                if let Err(e) = recording::audio::mux(
+                                    &path,
+                                    &tracks,
+                                    crate::core::export::Container::Mp4,
+                                    p.video.bitrate_kbps.min(192),
+                                    false,
+                                    false,
+                                ) {
+                                    crate::logging::event("AUDIO", &format!("mux failed: {e}"));
+                                }
+                            }
+                        }
                         bus.send(Action::Video(id, result));
                     }
                 }

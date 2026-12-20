@@ -15,6 +15,10 @@ pub struct OutputPlan {
     pub video_kbps: u32,
     pub audio_kbps: u32,
     pub audio: bool,
+    #[serde(default)]
+    pub audio_mono: bool,
+    #[serde(default)]
+    pub audio_split: bool,
     pub codec: Codec,
     pub container: Container,
     pub encoder: String,

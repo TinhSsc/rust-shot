@@ -1,3 +1,4 @@
+pub mod audio;
 mod clock;
 pub mod deferred;
 mod desktop;

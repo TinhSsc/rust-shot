@@ -48,16 +48,18 @@ pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
             });
         },
     );
-    ui.label(
-        RichText::new(
-            a.prefs
-                .lang
-                .text()
-                .audio_is_not_captured_yet_so_the_file_has_no_audio_track,
-        )
-        .size(11.)
-        .color(p.warning),
-    );
+    if !crate::settings::Settings::audio_available() {
+        ui.label(
+            RichText::new(
+                a.prefs
+                    .lang
+                    .text()
+                    .audio_is_not_captured_yet_so_the_file_has_no_audio_track,
+            )
+            .size(11.)
+            .color(p.warning),
+        );
+    }
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
