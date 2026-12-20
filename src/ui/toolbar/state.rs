@@ -25,6 +25,8 @@ pub struct State {
     pub selecting: bool,
     pub dragging: bool,
     pub scope_kind: ScopeKind,
+    pub photo_scope: ScopeKind,
+    pub video_scope: ScopeKind,
     pub scope_sub: Option<ScopeKind>,
     pub status: Option<Snapshot>,
     pub source: Option<Region>,
@@ -161,10 +163,35 @@ impl State {
         }
     }
     pub fn restore_video(&mut self) {
-        self.mode = Mode::Video;
+        self.set_mode(Mode::Video);
         self.selecting = false;
         self.selection = self.source;
         self.dragging = false;
+    }
+    fn scope_for_mode(&self, mode: Mode) -> ScopeKind {
+        match mode {
+            Mode::Photo => self.photo_scope,
+            Mode::Video => self.video_scope,
+        }
+    }
+    fn store_scope_for_mode(&mut self, mode: Mode, kind: ScopeKind) {
+        match mode {
+            Mode::Photo => self.photo_scope = kind,
+            Mode::Video => self.video_scope = kind,
+        }
+    }
+    pub fn set_mode(&mut self, target: Mode) {
+        if self.mode == target {
+            return;
+        }
+        let old = self.mode;
+        self.store_scope_for_mode(old, self.scope_kind);
+        self.mode = target;
+        self.scope_kind = self.scope_for_mode(target);
+    }
+    pub fn reset_scope(&mut self) {
+        self.scope_kind = ScopeKind::Region;
+        self.store_scope_for_mode(self.mode, ScopeKind::Region);
     }
     pub fn switch_mode(&mut self, target: Mode) {
         if self.panel == Panel::Scope {
@@ -187,7 +214,7 @@ impl State {
                 }
             }
         }
-        self.mode = target;
+        self.set_mode(target);
         self.selection = match target {
             Mode::Photo => self.photo_draft,
             Mode::Video => self.sources.selected().map(|s| s.area),

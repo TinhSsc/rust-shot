@@ -136,7 +136,7 @@ fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::
         bar.panel = crate::ui::toolbar::Panel::None;
     }
     if !prefs.remember_mode {
-        bar.mode = Mode::Photo;
+        bar.set_mode(Mode::Photo);
     }
     bar
 }

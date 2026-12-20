@@ -91,7 +91,7 @@ impl App {
         self.bar.folded = false;
         self.bar.idle_since = None;
         if !self.bar.selecting {
-            self.bar.mode = Mode::Video;
+            self.bar.set_mode(Mode::Video);
             let partial = out.saved() != out.outputs.len();
             let keep = partial || out.interrupted;
             self.bar.selection = keep_video_selection(v.area, keep);
@@ -231,7 +231,7 @@ impl App {
         }
         self.bar.idle_since = None;
         if !self.bar.selecting {
-            self.bar.mode = Mode::Video;
+            self.bar.set_mode(Mode::Video);
             self.bar.selection = keep_video_selection(v.area, result.is_err());
         }
         if self.bar.confirm_open() {

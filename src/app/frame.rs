@@ -367,7 +367,7 @@ impl App {
             if let Some(r) = self.bar.prefs.area.filter(|r| {
                 r.intersection(self.overlay.screen) == Some(*r) && self.bar.prefs.remember_area
             }) {
-                self.bar.mode = mode;
+                self.bar.set_mode(mode);
                 self.request(r);
             }
         }
