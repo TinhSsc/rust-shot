@@ -248,6 +248,16 @@ impl App {
     ) {
         self.bar.update.finish(result, Instant::now());
         crate::logging::event("UPDATE", self.bar.update.status.code());
+        let Some(version) = self.bar.update.available_version() else {
+            return;
+        };
+        if !self.bar.update.mark_notified(version) {
+            return;
+        }
+        let t = self.bar.prefs.lang.text();
+        let title = t.update_new_version.to_owned();
+        let message = format!("{} {version}", t.update_new_version_ready);
+        self.notice(title, message, false, None, None);
     }
 
     fn apply_export_import(&mut self, result: Result<ExportPayload, String>) {
