@@ -38,6 +38,10 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             });
             scroll_target(ui, "general.effects", resp.header_response.rect);
             ui.separator();
+            anchor_top(ui, "general.window", |ui| {
+                window_app_group(ui, p, &pp, vi);
+            });
+            ui.separator();
             reset_confirm(ui, p, &pp, vi);
             cmd
         }

@@ -216,8 +216,6 @@ impl App {
             } else {
                 self.bar.selection = self.bar.photo_draft;
             }
-        } else if self.jobs.video.is_none() {
-            self.hide()
         }
     }
 }

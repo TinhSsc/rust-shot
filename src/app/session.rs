@@ -53,6 +53,69 @@ impl Jobs {
     }
 }
 impl App {
+    /// Lock or sleep: cancel pending work, hide the UI, stop-and-save active
+    /// sessions, and remember whether the window was visible.
+    pub(super) fn session_lock(&mut self) {
+        crate::logging::event("SESSION", "lock");
+        self.was_visible_before_lock = !self.hidden;
+        self.jobs.pending = None;
+        self.bar.countdown = None;
+        self.anchor = None;
+        self.bar.dragging = false;
+        self.bar.selecting = false;
+        if self.jobs.video.is_some() {
+            self.stop_video();
+        }
+        self.tray_hidden = true;
+        self.temp_open = false;
+        self.hidden = true;
+        self.overlay.hide();
+        self.shell.bus.hide();
+        self.window_visible = false;
+    }
+
+    /// Unlock or wake: restore the window if it was visible before the lock.
+    pub(super) fn session_unlock(&mut self) {
+        crate::logging::event("SESSION", "unlock");
+        if self.was_visible_before_lock {
+            self.window_action(lifecycle::WindowAction::ShowWindow);
+        }
+        self.was_visible_before_lock = false;
+    }
+
+    /// Shutdown, restart or logoff: stop-and-save within the time Windows allows.
+    pub(super) fn session_ending(&mut self) {
+        crate::logging::event("SESSION", "ending");
+        self.jobs.pending = None;
+        self.bar.countdown = None;
+        if self.jobs.video.is_some() {
+            self.stop_video();
+        }
+        self.quitting = true;
+    }
+
+    /// Display or DPI change: invalidate cached geometry and clamp stored areas.
+    pub(super) fn displays_changed(&mut self) {
+        crate::platform::overlay::invalidate_displays();
+        let screen = crate::platform::overlay::screen();
+        self.overlay.screen = screen;
+        if let Some((x, y)) = self.pos {
+            let b = crate::platform::overlay::monitor_at_or_first(x, y).unwrap_or(screen);
+            self.pos = Some((x.clamp(b.x, b.x + b.w - 1), y.clamp(b.y, b.y + b.h - 1)));
+        }
+        if let Some(r) = self.bar.selection {
+            if r.intersection(screen) != Some(r) {
+                self.bar.selection = None;
+                self.anchor = None;
+            }
+        }
+        if let Some(r) = self.bar.prefs.area {
+            if r.intersection(screen) != Some(r) {
+                self.bar.prefs.area = None;
+            }
+        }
+    }
+
     pub(super) fn sync_audio(&mut self) {
         let Some(v) = self.jobs.video.as_ref() else {
             return;

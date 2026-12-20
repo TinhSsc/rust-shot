@@ -29,6 +29,49 @@ fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
                 });
         });
     });
+    let desc = match p.on_close {
+        crate::settings::preferences::CloseAction::Hide => crate::i18n::text(vi).close_hide_desc,
+        crate::settings::preferences::CloseAction::Quit => crate::i18n::text(vi).close_quit_desc,
+    };
+    ui.label(RichText::new(desc).size(11.).color(theme::panels(ui).muted));
+}
+
+/// Group "Cửa sổ và ứng dụng": close behaviour, always on top and Windows startup.
+pub(super) fn window_app_group(
+    ui: &mut Ui,
+    p: &mut Preferences,
+    pp: &theme::Palette,
+    vi: bool,
+) -> Option<Command> {
+    ui.label(
+        RichText::new(crate::i18n::text(vi).window_app_group)
+            .strong()
+            .size(13.),
+    );
+    anchor(ui, "general.close", |ui| close_row(ui, p, vi));
+    anchor(ui, "general.topmost", |ui| {
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            crate::i18n::text(vi).always_on_top,
+            p.always_on_top,
+        ) {
+            p.always_on_top = !p.always_on_top;
+        }
+    });
+    anchor(ui, "general.startup", |ui| {
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            crate::i18n::text(vi).start_with_windows,
+            p.startup,
+        ) {
+            p.startup = !p.startup;
+        }
+    });
+    None
 }
 
 fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
@@ -132,18 +175,6 @@ pub(super) fn group_0(
             });
         });
     });
-    anchor(ui, "general.startup", |ui| {
-        if crate::ui::toolbar::panels::toggle_row(
-            ui,
-            pp,
-            None,
-            crate::i18n::text(vi).start_with_windows,
-            p.startup,
-        ) {
-            p.startup = !p.startup;
-        }
-    });
-    anchor(ui, "general.close", |ui| close_row(ui, p, vi));
     launch_row(ui, p, vi);
     ui.separator();
     if crate::ui::toolbar::panels::toggle_row(

@@ -8,10 +8,10 @@ fn settings_menu_drills_in_and_back() {
     s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let row = text_rect(&out, "Khởi động cùng Windows").center();
+    let row = scroll_until(&ctx, &mut s, "Khởi động cùng Windows").center();
     click_at(&ctx, &mut s, row);
     assert!(s.prefs.startup);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
     let row = text_rect(&out, "Chụp ảnh").center();
     click_at(&ctx, &mut s, row);
     assert_eq!(s.group, 1);

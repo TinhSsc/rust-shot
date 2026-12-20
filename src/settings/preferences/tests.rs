@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn default_close_action_is_quit_for_new_install() {
+    assert_eq!(Preferences::default().on_close, CloseAction::Quit);
+}
+
+#[test]
+fn legacy_profile_without_on_close_migrates_to_hide_and_keeps_saved_choice() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-close-migrate-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"schema_version":1,"prefix":"abc"}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    assert_eq!(Preferences::load().on_close, CloseAction::Hide);
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"schema_version":2,"on_close":"quit"}"#,
+    )
+    .unwrap();
+    assert_eq!(Preferences::load().on_close, CloseAction::Quit);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn old_config_seeds_one_compatible_output() {
     let _env = crate::core::export::env_lock();
     let dir = std::env::temp_dir().join(format!(

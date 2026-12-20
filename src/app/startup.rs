@@ -17,11 +17,13 @@ impl App {
         crate::instance::attach_hwnd(hwnd);
         toolbar::setup(&cc.egui_ctx);
         let t = prefs.lang.text();
-        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, t).inspect_err(|e| {
-            crate::logging::event("SHELL_ERROR", &e.to_string());
-        })?;
+        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, t);
         shell.bind(&prefs);
-        let overlay = Overlay::new(hwnd as _, cc.egui_ctx.clone()).map_err(|e| {
+        let tray_ok = shell.tray_ok;
+        let hotkey_show_ok = shell.hotkey_show_ok;
+        let can_restore_ui = crate::app::lifecycle::can_hide(tray_ok, hotkey_show_ok);
+        let hidden = autostart && can_restore_ui;
+        let mut overlay = Overlay::new(hwnd as _, cc.egui_ctx.clone()).map_err(|e| {
             crate::logging::event("OVERLAY_ERROR", &e.to_string());
             format!("{} · {e}", t.overlay_error)
         })?;
@@ -57,14 +59,15 @@ impl App {
             ),
         );
         apply_topmost(hwnd, prefs.always_on_top);
+        overlay.set_topmost(prefs.always_on_top);
         let launch = startup_launch(&prefs, autostart);
         let mut app = Self {
             shell,
             overlay,
             tips: crate::platform::tooltips::Tooltips::new(hwnd as _),
             bar,
-            hidden: autostart,
-            tray_hidden: autostart,
+            hidden,
+            tray_hidden: hidden,
             jobs: Default::default(),
             anchor: None,
             quitting: false,
@@ -78,10 +81,22 @@ impl App {
             launch,
             pending_save: None,
             focused: None,
-            window_visible: !autostart,
+            window_visible: !hidden,
+            tray_ok,
+            hotkey_show_ok,
+            was_visible_before_lock: false,
         };
-        if !autostart {
+        if !hidden {
             app.show_startup_notices(&prefs);
+        }
+        if !tray_ok {
+            app.notice_kind(
+                crate::ui::toolbar::NoticeKind::Warning,
+                prefs.lang.text().notice_error.into(),
+                prefs.lang.text().tray_error.into(),
+                None,
+                None,
+            );
         }
         if !autostart {
             crate::features::recording::warm_encoder_probe();
@@ -152,21 +167,24 @@ fn startup_launch(prefs: &Preferences, autostart: bool) -> Option<Mode> {
     }
 }
 
-fn apply_topmost(hwnd: isize, always_on_top: bool) {
-    if always_on_top {
-        return;
-    }
+pub(super) fn apply_topmost(hwnd: isize, always_on_top: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    let insert_after = if always_on_top {
+        HWND_TOPMOST
+    } else {
+        HWND_NOTOPMOST
+    };
     unsafe {
-        windows_sys::Win32::UI::WindowsAndMessaging::SetWindowPos(
+        SetWindowPos(
             hwnd as _,
-            windows_sys::Win32::UI::WindowsAndMessaging::HWND_NOTOPMOST,
+            insert_after,
             0,
             0,
             0,
             0,
-            windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOMOVE
-                | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE
-                | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
     }
 }

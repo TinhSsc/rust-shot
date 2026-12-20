@@ -43,6 +43,10 @@ impl Registry {
         }
     }
 
+    pub fn available(&self) -> bool {
+        self.manager.is_some()
+    }
+
     pub fn errors(&self) -> [Option<Failure>; crate::core::shortcuts::COUNT] {
         self.errors.clone()
     }

@@ -162,7 +162,7 @@ pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.folded = true;
         a.panel = Panel::None;
     }
-    if menu_row(ui, &p, Icon::ChevronDown, t.hide, false) {
+    if menu_row(ui, &p, Icon::ChevronDown, t.hide_window, false) {
         cmd = Some(Command::Hide);
     }
     if menu_row(ui, &p, Icon::Close, t.quit, false) {

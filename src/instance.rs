@@ -10,10 +10,14 @@ use windows_sys::Win32::{
         PROCESS_QUERY_LIMITED_INFORMATION,
     },
     UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-        PostMessageW, ShowWindowAsync, SW_SHOW, WM_APP,
+        EnumWindows, GetPropW, GetWindowThreadProcessId, IsWindow, PostMessageW, SetPropW,
+        ShowWindowAsync, SW_SHOW, WM_APP,
     },
 };
+
+/// Window property stamped on the app's own top-level window so single-instance
+/// lookup never depends on a hardcoded window title or class name.
+const WINDOW_PROP: &str = "RustShot.Instance";
 
 pub const ACTIVATE: u32 = WM_APP + 77;
 pub const UPGRADE: u32 = WM_APP + 78;
@@ -102,6 +106,7 @@ pub fn write(info: &Instance) {
 }
 
 pub fn attach_hwnd(hwnd: isize) {
+    stamp_window(hwnd as HWND);
     let Some(path) = path() else {
         return;
     };
@@ -115,6 +120,26 @@ pub fn attach_hwnd(hwnd: isize) {
     if let Ok(bytes) = serde_json::to_vec_pretty(&info) {
         let _ = std::fs::write(path, bytes);
     }
+}
+
+fn prop_name() -> Vec<u16> {
+    WINDOW_PROP.encode_utf16().chain(Some(0)).collect()
+}
+
+fn stamp_window(hwnd: HWND) {
+    let name = prop_name();
+    unsafe {
+        SetPropW(
+            hwnd,
+            name.as_ptr(),
+            std::ptr::dangling_mut::<std::ffi::c_void>(),
+        );
+    }
+}
+
+fn is_stamped(hwnd: HWND) -> bool {
+    let name = prop_name();
+    unsafe { !GetPropW(hwnd, name.as_ptr()).is_null() }
 }
 
 pub fn clear(pid: u32) {
@@ -174,18 +199,14 @@ fn process_path(pid: u32) -> Option<String> {
 }
 
 unsafe extern "system" fn each_window(hwnd: HWND, data: isize) -> i32 {
-    let mut class = [0u16; 64];
-    let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
-    if n <= 0 || String::from_utf16_lossy(&class[..n as usize]) != "Window Class" {
-        return 1;
-    }
-    let mut title = [0u16; 128];
-    let t = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
-    if t <= 0 || !String::from_utf16_lossy(&title[..t as usize]).starts_with("rust-shot") {
+    if !is_stamped(hwnd) {
         return 1;
     }
     let mut pid = 0u32;
     GetWindowThreadProcessId(hwnd, &mut pid);
+    if pid == 0 || !alive(pid) {
+        return 1;
+    }
     *(data as *mut Option<(HWND, u32)>) = Some((hwnd, pid));
     0
 }
@@ -198,7 +219,7 @@ pub fn running() -> Option<(Instance, HWND)> {
     if let Some(info) = &cached {
         if let Some(hwnd) = info.hwnd {
             let hwnd = hwnd as HWND;
-            if app_window(hwnd, info.pid) {
+            if app_window(hwnd, info.pid) && same_executable(info.pid, &info.exe) {
                 return Some((info.clone(), hwnd));
             }
         }
@@ -229,6 +250,22 @@ pub fn running() -> Option<(Instance, HWND)> {
     Some((info, hwnd))
 }
 
+/// Shows a blocking error dialog when a second launch cannot find the window
+/// of the running instance instead of exiting silently.
+pub fn report_missing_window(message: &str) {
+    let title: Vec<u16> = "Rust Shot".encode_utf16().chain(Some(0)).collect();
+    let body: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
+            std::ptr::null_mut(),
+            body.as_ptr(),
+            title.as_ptr(),
+            windows_sys::Win32::UI::WindowsAndMessaging::MB_OK
+                | windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
+        );
+    }
+}
+
 fn app_window(hwnd: HWND, pid: u32) -> bool {
     unsafe {
         if IsWindow(hwnd) == 0 {
@@ -236,18 +273,25 @@ fn app_window(hwnd: HWND, pid: u32) -> bool {
         }
         let mut owner = 0u32;
         GetWindowThreadProcessId(hwnd, &mut owner);
-        if owner != pid {
+        if owner != pid || !alive(pid) {
             return false;
         }
-        let mut class = [0u16; 64];
-        let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
-        if n <= 0 || String::from_utf16_lossy(&class[..n as usize]) != "Window Class" {
-            return false;
-        }
-        let mut title = [0u16; 128];
-        let t = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
-        t > 0 && String::from_utf16_lossy(&title[..t as usize]).starts_with("rust-shot")
+        is_stamped(hwnd)
     }
+}
+
+/// True when the window belongs to a live process running the same executable
+/// path as this process.
+fn same_executable(pid: u32, expected: &str) -> bool {
+    if expected.is_empty() {
+        return true;
+    }
+    process_path(pid).is_some_and(|path| {
+        std::path::Path::new(&path)
+            .file_name()
+            .zip(std::path::Path::new(expected).file_name())
+            .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+    })
 }
 
 pub fn activate(hwnd: HWND) {
@@ -358,6 +402,23 @@ mod tests {
     fn half_dev_pair_uses_mtime() {
         assert!(newer(&at("0.3.0", "2026", 30), &at("0.3.0", "dev", 20)));
         assert!(!newer(&at("0.3.0", "2026", 10), &at("0.3.0", "dev", 20)));
+    }
+
+    #[test]
+    fn same_executable_accepts_matching_file_name_and_rejects_other_names() {
+        let me = std::env::current_exe().unwrap();
+        let name = me.to_string_lossy().into_owned();
+        assert!(same_executable(std::process::id(), &name));
+        assert!(!same_executable(
+            std::process::id(),
+            "C:/other/not-rust-shot.exe"
+        ));
+        assert!(same_executable(std::process::id(), ""));
+    }
+
+    #[test]
+    fn app_window_requires_stamped_window_for_own_pid() {
+        assert!(!app_window(std::ptr::null_mut(), std::process::id()));
     }
 }
 

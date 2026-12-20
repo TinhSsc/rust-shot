@@ -50,7 +50,7 @@ impl App {
             Command::PickExportSource => self.pick_export_source(),
             Command::PickExportBackground(index) => self.pick_export_background(index),
             Command::GrabExportSource => self.grab_export_source(),
-            Command::Quit => self.event(Action::Quit),
+            Command::Quit => self.window_action(lifecycle::WindowAction::RequestExit),
             Command::Snapshot => {
                 if let Some(area) = self.jobs.video.as_ref().map(|v| v.area).or(self.bar.source) {
                     self.bar.set_mode(Mode::Photo);
@@ -59,14 +59,11 @@ impl App {
             }
             Command::Toggle => self.event(Action::Toggle),
             Command::Stop => self.event(Action::Stop),
-            Command::Hide | Command::StopAndHide => {
-                if matches!(c, Command::StopAndHide) {
-                    self.stop_video();
-                }
-                self.jobs.pending = None;
-                self.bar.countdown = None;
-                self.tray_hidden = true;
-                self.hide();
+            Command::Close => self.window_action(lifecycle::WindowAction::RequestClose),
+            Command::Hide => self.window_action(lifecycle::WindowAction::HideWindow),
+            Command::StopAndHide => {
+                self.stop_video();
+                self.window_action(lifecycle::WindowAction::HideWindow);
             }
             Command::Exit => {
                 self.stop_video();

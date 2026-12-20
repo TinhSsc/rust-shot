@@ -56,10 +56,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
     };
     nav.ui.set_opacity(opacity);
     if close {
-        if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
-            return Some(Command::Quit);
-        }
-        return Some(Command::Hide);
+        return Some(Command::Close);
     }
     result
 }

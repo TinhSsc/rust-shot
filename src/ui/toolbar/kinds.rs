@@ -24,6 +24,7 @@ pub enum Panel {
     Update,
 }
 pub enum Command {
+    Close,
     Hide,
     OpenExport,
     ExportPersist,
