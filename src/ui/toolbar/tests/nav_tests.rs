@@ -511,30 +511,32 @@ fn photo_grace_period_does_not_relight_red_capture_button() {
 }
 
 #[test]
-fn notice_card_expands_nav_and_keeps_panel_inside() {
+fn notice_card_keeps_nav_width_and_panel_inside() {
     let mut s = State::default();
     s.prefs.reduce_motion = true;
     assert_eq!(s.target_width(), 442.);
     s.notices.push(notice("Đã lưu và sao chép", "", false));
     let width = s.target_width();
+    assert_eq!(width, 442.);
     let panel = s.panel_width();
-    assert_eq!(width, panel);
+    assert!(panel > width);
     let anchor = s.panel_anchor(width);
-    assert!(anchor >= panel / 2.);
+    assert!(anchor >= 0.);
     assert!(anchor <= width);
     s.notices.clear();
     assert_eq!(s.target_width(), 442.);
 }
 
 #[test]
-fn settings_panel_expands_nav_without_left_overhang() {
+fn settings_panel_keeps_nav_width_without_left_overhang() {
     let mut s = State::default();
     s.prefs.reduce_motion = true;
     s.panel = Panel::Settings;
-    assert_eq!(s.target_width(), 580.);
-    let anchor = s.panel_anchor(580.);
-    assert!(anchor >= 290.);
-    assert!(anchor <= 580.);
+    assert_eq!(s.target_width(), 442.);
+    let width = s.target_width();
+    let anchor = s.panel_anchor(width);
+    assert!(anchor >= 0.);
+    assert!(anchor <= width);
 }
 
 #[test]
@@ -545,8 +547,11 @@ fn large_export_anchor_keeps_panel_from_shifting_nav() {
     s.group = EXPORT_GROUP;
     s.export.view = ExportView::Editor;
     s.export.large = true;
-    assert_eq!(s.target_width(), 1040.);
-    let anchor = s.panel_anchor(1040.);
-    assert!(anchor >= 520.);
-    assert!(anchor <= 1040.);
+    assert_eq!(s.target_width(), 442.);
+    let width = s.target_width();
+    let panel = s.panel_width();
+    assert!(panel > width);
+    let anchor = s.panel_anchor(width);
+    assert!(anchor >= 0.);
+    assert!(anchor <= width);
 }

@@ -90,7 +90,7 @@ fn export_panel_expands_nav_to_its_own_width_and_renders() {
     assert_eq!(s.panel_width(), 580.);
     let (w, h) = s.dimensions(&ctx, 850.);
     assert_eq!(h, 420.);
-    assert_eq!(w, 580.);
+    assert_eq!(w, 442.);
     let (out, cmd) = frame(&ctx, &mut s, vec![]);
     assert!(cmd.is_none());
     assert!(out.shapes.len() > 20);
