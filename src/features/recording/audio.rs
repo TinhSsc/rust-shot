@@ -152,6 +152,7 @@ pub fn start(
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
     let path = path.to_path_buf();
+    let thread_path = path.clone();
     let device_id = device_id.map(str::to_owned);
     let stop_thread = stop.clone();
     let handle = thread::Builder::new()
@@ -161,7 +162,7 @@ pub fn start(
                 source,
                 device_id.as_deref(),
                 volume,
-                &path,
+                &thread_path,
                 &stop_thread,
                 &meter,
                 &tx,
@@ -170,7 +171,9 @@ pub fn start(
                 let _ = tx.send(Err(e));
             }
             // Return bytes written for diagnostics.
-            std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)
+            std::fs::metadata(&thread_path)
+                .map(|m| m.len())
+                .unwrap_or(0)
         })
         .map_err(|e| e.to_string())?;
     match rx.recv_timeout(Duration::from_secs(5)) {

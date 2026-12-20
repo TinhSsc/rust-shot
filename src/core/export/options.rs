@@ -206,7 +206,6 @@ impl Container {
             _ => Codec::H264,
         }
     }
-    #[cfg(test)]
     pub fn audio_codec(self) -> &'static str {
         match self {
             Self::Webm => "libopus",
