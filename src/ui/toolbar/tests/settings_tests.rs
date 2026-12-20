@@ -327,7 +327,8 @@ fn about_shows_check_error_and_has_no_hide_or_quit_buttons() {
         ..Default::default()
     };
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
     assert!(
         all.iter()
             .any(|t| t.contains("Could not check for updates: No network connection.")),
@@ -349,7 +350,8 @@ fn about_lists_support_links_and_license() {
     s.panel = Panel::Settings;
     s.group = 5;
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
     for label in [
         "Software update",
         "Information and support",
@@ -362,7 +364,7 @@ fn about_lists_support_links_and_license() {
     ] {
         assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
     }
-    let guide = text_rect(&out, "User guide").center();
+    let guide = scroll_until(&ctx, &mut s, "User guide").center();
     let cmd = click_at(&ctx, &mut s, guide);
     assert!(matches!(cmd, Some(Command::OpenUrl(url)) if url.contains("user-guide")));
 }
@@ -411,7 +413,9 @@ fn about_copy_diagnostics_emits_copy_text_command() {
         anchor: "about.advanced",
     });
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let copy = text_rect(&out, "Copy").center();
+    let copy = find_text(&out, "Copy")
+        .unwrap_or_else(|| scroll_until(&ctx, &mut s, "Copy"))
+        .center();
     let cmd = click_at(&ctx, &mut s, copy);
     match cmd {
         Some(Command::CopyText(text)) => {

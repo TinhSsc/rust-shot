@@ -81,6 +81,7 @@ fn update_panel_shows_failure_reason_and_retry_without_claiming_up_to_date() {
     s.prefs.lang = Language::En;
     s.panel = Panel::Update;
     s.update = UpdateUi {
+        channel: Some(crate::core::update::ChannelKind::Beta),
         status: UpdateStatus::Failed(UpdateError::Network),
         last_checked: Some(
             chrono::NaiveDate::from_ymd_opt(2026, 12, 20)
