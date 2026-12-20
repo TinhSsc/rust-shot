@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rust Shot — Screenshots and screen recording for Windows</title>
+  <meta name="description" content="Rust Shot captures a region, a window or the full screen and records video on Windows. Installed and updated through Windows App Installer.">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <meta name="theme-color" content="#F0531F">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Rust Shot — capture and record on Windows">
+  <meta property="og:description" content="One small bar for screenshots and screen recording. Installed and updated through Windows App Installer.">
+  <meta property="og:image" content="media/capture.webp">
+  <meta property="og:url" content="https://tinhssc.github.io/rust-shot/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Rust Shot",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "softwareVersion": "0.3.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "url": "https://tinhssc.github.io/rust-shot/",
+    "downloadUrl": "https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller",
+    "description": "Capture a screenshot or record a selected area on Windows, installed and updated through Windows App Installer."
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 4.6-2.3A1 1 0 0 1 22 8.6v6.8a1 1 0 0 1-1.4.9L16 14"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1.1 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-3.3-4.5-6-10-6Z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8V4Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 12h3"/><path d="M14 12h3"/><path d="M7 15h6"/><path d="M16 15h1"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Rust Shot home">
+        <img src="assets/logo.svg" alt="" width="30" height="30">
+        <span>Rust Shot</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu">
+        <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
+      </button>
+      <nav class="nav-links" id="nav" aria-label="Primary">
+        <a href="#screens">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#guide">Guide</a>
+        <a href="#changelog">Changelog</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn-primary btn-sm nav-cta" href="RustShot-beta.appinstaller">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+          Install Beta
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span>Windows · Beta 0.3.0</span>
+          <h1>Screenshots and recording, <span class="accent">minus the clutter.</span></h1>
+          <p class="lead">Rust Shot lives in one small bar: grab a region, a window or the whole screen, copy it, or record video. Installed and updated through Windows App Installer.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="RustShot-beta.appinstaller">
+              <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+              Install Beta
+            </a>
+            <a class="btn btn-secondary" href="user-guide.html">
+              <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>
+              Read the guide
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/TinhSsc/rust-shot">
+              <svg class="gh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.19a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.19 3.17-1.19.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+              GitHub
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>Windows 10 1809+ / 11</span>
+            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg>MSIX auto-update</span>
+            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>GPL-3.0</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <figure class="window">
+            <div class="window-bar"><span class="dots"><i></i><i></i><i></i></span><span class="title">rust-shot · capture bar</span></div>
+            <img src="media/capture.webp" alt="The Rust Shot capture bar over a selected area of the screen" loading="eager">
+          </figure>
+          <div class="toast">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>
+            <span>Screenshot copied<small>Saved to clipboard</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screens">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">See it work</p>
+          <h2>Four tools, one bar.</h2>
+          <p>Switch between what the capture bar does. Every mode is a click away.</p>
+        </div>
+        <div class="showcase">
+          <div class="tabs" role="tablist" aria-label="Rust Shot modes">
+            <button class="tab" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="true" tabindex="0">Capture</button>
+            <button class="tab" role="tab" id="tab-record" aria-controls="panel-record" aria-selected="false" tabindex="-1">Record</button>
+            <button class="tab" role="tab" id="tab-export" aria-controls="panel-export" aria-selected="false" tabindex="-1">Export</button>
+            <button class="tab" role="tab" id="tab-save" aria-controls="panel-save" aria-selected="false" tabindex="-1">Save &amp; copy</button>
+          </div>
+          <div class="panels">
+            <div class="panel active" id="panel-capture" role="tabpanel" aria-labelledby="tab-capture" tabindex="0">
+              <div class="panel-copy">
+                <p class="panel-kicker">Photo</p>
+                <h3>Pick the pixels.</h3>
+                <p>Drag an area, or choose a window, a monitor or the full screen from the scope menu. Release the mouse to capture with your default settings.</p>
+              </div>
+              <figure class="panel-media"><img src="media/capture.webp" alt="Selecting a screenshot area in Rust Shot" loading="lazy"></figure>
+            </div>
+            <div class="panel" id="panel-record" role="tabpanel" aria-labelledby="tab-record" tabindex="0">
+              <div class="panel-copy">
+                <p class="panel-kicker">Video</p>
+                <h3>Press record, keep moving.</h3>
+                <p>Record a selected area, pause and resume whenever you need, then save the clip. Bring your own FFmpeg with the encoder you want to use.</p>
+              </div>
+              <figure class="panel-media"><img src="media/record.webp" alt="Recording a screen area in Rust Shot" loading="lazy"></figure>
+            </div>
+            <div class="panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" tabindex="0">
+              <div class="panel-copy">
+                <p class="panel-kicker">Formats</p>
+                <h3>Choose the right format.</h3>
+                <p>PNG keeps transparency, JPEG trades a little quality for a smaller file, and WebP is ready for the web.</p>
+              </div>
+              <figure class="panel-media"><img src="media/export.webp" alt="Export options in Rust Shot" loading="lazy"></figure>
+            </div>
+            <div class="panel" id="panel-save" role="tabpanel" aria-labelledby="tab-save" tabindex="0">
+              <div class="panel-copy">
+                <p class="panel-kicker">Files</p>
+                <h3>Find it where you expect.</h3>
+                <p>Save to your folder, copy to the clipboard, and reopen recent files. Automatic saving and clipboard copying are separate settings.</p>
+              </div>
+              <figure class="panel-media"><img src="media/save-copy.webp" alt="Saving and copying a screenshot in Rust Shot" loading="lazy"></figure>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">What is inside</p>
+          <h2>Small bar. Full toolkit.</h2>
+          <p>Built for quick captures: choose the scope, take the shot, and get out of the way.</p>
+        </div>
+        <div class="features">
+          <article class="feature feature--wide">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg></span>
+            <h3>Every capture scope</h3>
+            <p>Area, active window, a single monitor or the whole screen. Keyboard selection works too: arrows to move, Space for the corner, Enter to confirm.</p>
+            <div class="bar-mock" aria-hidden="true">
+              <span class="bm-seg active">Photo</span>
+              <span class="bm-seg">Video</span>
+              <span class="bm-scope">Area ▾</span>
+            </div>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
+            <h3>Clipboard and recent files</h3>
+            <p>Copy the result instantly and reopen what you just captured without hunting through folders.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+            <h3>Shortcuts and save folders</h3>
+            <p>Set global keyboard shortcuts and choose where each kind of file goes.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg></span>
+            <h3>Themes and two languages</h3>
+            <p>Vietnamese and English, with light, dark and colour themes that update instantly.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg></span>
+            <h3>Recording with pause</h3>
+            <p>Record a region, pause and resume, and save the result with the encoder you configured.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Get started</p>
+          <h2>Three steps to the first shot.</h2>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <span class="num" aria-hidden="true"></span>
+            <h3>Install the beta</h3>
+            <p>Open the installer, review the publisher and choose <strong>Install</strong> in Windows App Installer.</p>
+          </div>
+          <div class="step">
+            <span class="num" aria-hidden="true"></span>
+            <h3>Capture something</h3>
+            <p>Launch Rust Shot, choose <strong>Photo</strong>, drag an area and release the mouse.</p>
+          </div>
+          <div class="step">
+            <span class="num" aria-hidden="true"></span>
+            <h3>Find the file</h3>
+            <p>Open <strong>Save locations</strong>. Windows keeps the app updated in the background.</p>
+          </div>
+        </div>
+        <div class="callout">
+          <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+          <p><strong>Requirements:</strong> 64-bit Windows 10 version 1809 or later, or Windows 11. Recording needs an external FFmpeg executable with the selected encoder on <code>PATH</code> — the MSIX program folder is not writable.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="guide">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Documentation</p>
+          <h2>Watch it, then read it.</h2>
+          <p>The tutorial and the full user guide cover the bar, saving, recording and troubleshooting.</p>
+        </div>
+        <div class="guide-grid">
+          <a class="tutorial" href="media/tutorial.mp4">
+            <img src="media/tutorial-poster.png" alt="Video tutorial cover showing Rust Shot in action" loading="lazy">
+            <span class="play" aria-hidden="true"><span><svg class="ico"><use href="#i-play"/></svg></span></span>
+            <span class="label">Watch the tutorial</span>
+          </a>
+          <div class="guide-links">
+            <a class="guide-link" href="user-guide.html#install-and-start"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Install &amp; start<small>First launch and language</small></span></a>
+            <a class="guide-link" href="user-guide.html#take-your-first-screenshot"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg><span>Capture<small>Area, window, screen</small></span></a>
+            <a class="guide-link" href="user-guide.html#save-and-copy"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg><span>Save &amp; copy<small>Formats and clipboard</small></span></a>
+            <a class="guide-link" href="user-guide.html#record-your-screen"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg><span>Record<small>FFmpeg and pause</small></span></a>
+            <a class="guide-link" href="user-guide.html#troubleshooting"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg><span>Troubleshooting<small>Common fixes</small></span></a>
+            <a class="guide-link" href="media/tutorial.en.vtt"><svg class="ico" aria-hidden="true"><use href="#i-captions"/></svg><span>Captions<small>English subtitles</small></span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="changelog">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Changelog</p>
+          <h2>What changed, build by build.</h2>
+          <p>Beta builds are published automatically from <code>master</code>. The full history lives on GitHub Releases.</p>
+        </div>
+        <div class="changelog">
+          <div class="highlights">
+            <span class="ver">Current beta · 0.3.0</span>
+            <h3>Highlights</h3>
+            <ul>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Area, window, monitor and full-screen capture</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>PNG, JPEG and WebP output</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Clipboard copy and recent files</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Recording with pause and resume</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Custom save folders and keyboard shortcuts</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Vietnamese and English UI, light and dark themes</li>
+            </ul>
+            <p class="note">Highlights describe the current beta feature set, not a per-build diff.</p>
+          </div>
+          <div>
+            <ol class="timeline">
+              <li class="latest">
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.26</span><span class="badge">Latest</span><span class="date"><time datetime="2026-12-20T18:26:33Z">20 Dec 2026</time></span></div>
+                <p>Automated beta build · MSIX + portable EXE · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.26">Release notes</a></p>
+              </li>
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.25</span><span class="date"><time datetime="2026-12-20T18:03:38Z">20 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.25">Release notes</a></p>
+              </li>
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.24</span><span class="date"><time datetime="2026-12-20T17:49:28Z">20 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.24">Release notes</a></p>
+              </li>
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.23</span><span class="date"><time datetime="2026-12-20T17:31:07Z">20 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.23">Release notes</a></p>
+              </li>
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.22</span><span class="date"><time datetime="2026-12-20T16:42:18Z">20 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.22">Release notes</a></p>
+              </li>
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div class="row"><span class="v">0.3.0.21</span><span class="date"><time datetime="2026-12-19T19:53:25Z">19 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.21">Release notes</a></p>
+              </li>
+            </ol>
+            <div class="changelog-actions">
+              <a class="btn btn-secondary btn-sm" href="https://github.com/TinhSsc/rust-shot/releases">View all 21 releases <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Questions</p>
+          <h2>Good to know.</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Which Windows versions are supported?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer.</div>
+          </details>
+          <details>
+            <summary>Do I need FFmpeg to record?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">Yes, for recording. Rust Shot uses an external FFmpeg executable with your chosen encoder available on <code>PATH</code>, because the MSIX program folder is read-only.</div>
+          </details>
+          <details>
+            <summary>How do updates work?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">Windows App Installer keeps the beta updated in the background. The app's About page links to the same update feed.</div>
+          </details>
+          <details>
+            <summary>Where are screenshots saved?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">In the folder shown under Save locations. You can change save locations in settings; automatic saving and clipboard copying are separate options.</div>
+          </details>
+          <details>
+            <summary>Is there a portable version?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">Yes. Release assets include an installer and a portable ZIP alongside the MSIX update feed.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./" aria-label="Rust Shot home">
+            <img src="assets/logo.svg" alt="" width="30" height="30">
+            <span>Rust Shot</span>
+          </a>
+          <p>Screenshots and screen recording for Windows, in one small bar. Beta software: expect changes.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <a href="#screens">Screenshots</a>
+          <a href="#features">Features</a>
+          <a href="#changelog">Changelog</a>
+          <a href="#faq">FAQ</a>
+          <a href="RustShot-beta.appinstaller">Install Beta</a>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <a href="user-guide.html">User guide</a>
+          <a href="media/tutorial.mp4">Tutorial video</a>
+          <a href="media/tutorial.en.vtt">English captions</a>
+          <a href="https://github.com/TinhSsc/rust-shot/releases">Releases</a>
+          <a href="https://github.com/TinhSsc/rust-shot/issues">Issue tracker</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/TinhSsc/rust-shot">Source code</a>
+          <a href="https://github.com/TinhSsc/rust-shot/blob/master/LICENSE">License (GPL-3.0)</a>
+          <a href="https://github.com/TinhSsc/rust-shot/actions">GitHub Actions</a>
+          <a href="https://github.com/TinhSsc/rust-shot/tree/master/assets/icons">Icon sources</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 rust-shot contributors · GPL-3.0-only</span>
+        <span>Windows is a trademark of Microsoft. App icons from Lucide and Lucide Animated.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const toggle = document.querySelector('.nav-toggle');
+    const nav = document.getElementById('nav');
+    if (toggle && nav) {
+      toggle.addEventListener('click', () => {
+        const open = nav.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+      nav.addEventListener('click', (event) => {
+        if (event.target.closest('a')) {
+          nav.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    const tablist = document.querySelector('[role="tablist"]');
+    if (tablist) {
+      const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+      const select = (tab, focus) => {
+        tabs.forEach((item) => {
+          const selected = item === tab;
+          item.setAttribute('aria-selected', String(selected));
+          item.tabIndex = selected ? 0 : -1;
+          document.getElementById(item.getAttribute('aria-controls')).classList.toggle('active', selected);
+        });
+        if (focus) tab.focus();
+      };
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          let next = index;
+          if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+          if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+          if (event.key === 'Home') next = 0;
+          if (event.key === 'End') next = tabs.length - 1;
+          select(tabs[next], true);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
