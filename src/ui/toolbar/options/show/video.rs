@@ -7,91 +7,75 @@ pub(super) fn group_2(
     pp: &theme::Palette,
     vi: bool,
     advanced_open: Option<bool>,
+    test: &mut crate::features::recording::audio::AudioTest,
+    recording: bool,
 ) -> Option<Command> {
+    let t = crate::i18n::text(vi);
     let mut cmd = None;
     anchor(ui, "video.top", |ui| {
+        ui.label(RichText::new(t.recording_section).strong().size(13.));
         ui.horizontal_wrapped(|ui| {
-            ui.add_sized([90., 28.], Label::new(crate::i18n::text(vi).source_rate));
+            ui.add_sized([90., 28.], Label::new(t.source_rate));
             for f in [30, 60] {
                 ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
             }
         });
+        if crate::ui::toolbar::panels::toggle_row(ui, pp, None, t.show_pointer, p.video.show_cursor)
+        {
+            p.video.show_cursor = !p.video.show_cursor;
+        }
+        slider(ui, t.countdown, &mut p.video.countdown_secs, 0..=10, " s");
     });
-    if crate::ui::toolbar::panels::toggle_row(
-        ui,
-        pp,
-        None,
-        crate::i18n::text(vi).show_pointer,
-        p.video.show_cursor,
-    ) {
-        p.video.show_cursor = !p.video.show_cursor;
-    }
-    slider(
-        ui,
-        crate::i18n::text(vi).countdown,
-        &mut p.video.countdown_secs,
-        0..=10,
-        " s",
-    );
     ui.separator();
     anchor(ui, "video.audio", |ui| {
+        ui.label(RichText::new(t.audio_section).strong().size(13.));
         if !crate::settings::Settings::audio_available() {
             ui.label(
                 RichText::new(
-                    crate::i18n::text(vi)
-                        .audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
+                    t.audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
                 )
                 .size(12.)
                 .color(pp.muted),
             );
             return;
         }
-        if crate::ui::toolbar::panels::toggle_row(
-            ui,
-            pp,
-            Some(Icon::Mic),
-            crate::i18n::text(vi).microphone,
-            p.video.mic,
-        ) {
-            p.video.mic = !p.video.mic;
-        }
-        if crate::ui::toolbar::panels::toggle_row(
-            ui,
-            pp,
-            None,
-            crate::i18n::text(vi).system_audio,
-            p.video.system_audio,
-        ) {
-            p.video.system_audio = !p.video.system_audio;
-        }
+        audio_source(ui, p, pp, vi, test, recording, true);
+        ui.separator();
+        audio_source(ui, p, pp, vi, test, recording, false);
     });
     ui.separator();
-    anchor(ui, "video.quality", |ui| quality_row(ui, p, vi));
+    anchor(ui, "video.quality", |ui| {
+        ui.label(RichText::new(t.export_section).strong().size(13.));
+        quality_row(ui, p, vi);
+    });
     let count = p.export.applied_outputs().max(1);
     anchor(ui, "video.export", |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(format!(
-                "{} · {count} {}",
-                crate::i18n::text(vi).per_recording,
-                crate::i18n::text(vi).file_s
-            ));
-            if ui.button(crate::i18n::text(vi).configure_export).clicked() {
+            ui.label(format!("{} · {count} {}", t.per_recording, t.file_s));
+            if ui.button(t.configure_export).clicked() {
                 cmd = Some(Command::OpenExport);
             }
         });
     });
-    let resp = collapsing(
-        "settings-video-advanced",
-        crate::i18n::text(vi).advanced,
-        advanced_open,
-    )
-    .show(ui, |ui| {
+    anchor(ui, "video.split", |ui| {
+        if crate::ui::toolbar::panels::toggle_row(
+            ui,
+            pp,
+            None,
+            t.audio_split_track,
+            p.video.split_track,
+        ) {
+            p.video.split_track = !p.video.split_track;
+        }
+        ui.label(RichText::new(t.split_track_hint).size(11.).color(pp.muted));
+    });
+    let resp = collapsing("settings-video-advanced", t.advanced, advanced_open).show(ui, |ui| {
         anchor(ui, "video.keep", |ui| keep_row(ui, p, vi));
         if crate::ui::toolbar::panels::toggle_row(
             ui,
             pp,
             None,
-            crate::i18n::text(vi).multiple_sources,
+            t.multiple_sources,
             p.video.multi_source,
         ) {
             p.video.multi_source = !p.video.multi_source;
@@ -101,6 +85,155 @@ pub(super) fn group_2(
     cmd
 }
 
+#[allow(clippy::too_many_arguments)]
+fn audio_source(
+    ui: &mut Ui,
+    p: &mut Preferences,
+    pp: &theme::Palette,
+    vi: bool,
+    test: &mut crate::features::recording::audio::AudioTest,
+    recording: bool,
+    mic: bool,
+) {
+    use crate::features::recording::audio::{Source, TestState};
+    let t = crate::i18n::text(vi);
+    test.tick();
+    let (enabled, device, volume, label, test_label) = if mic {
+        (
+            &mut p.video.mic,
+            &mut p.video.mic_device,
+            &mut p.video.mic_volume,
+            t.microphone,
+            t.audio_test_mic,
+        )
+    } else {
+        (
+            &mut p.video.system_audio,
+            &mut p.video.system_device,
+            &mut p.video.system_volume,
+            t.system_audio,
+            t.audio_test_system,
+        )
+    };
+    let source = if mic { Source::Mic } else { Source::System };
+    if crate::ui::toolbar::panels::toggle_row(ui, pp, None, label, *enabled) {
+        *enabled = !*enabled;
+    }
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(if mic {
+                t.audio_input_device
+            } else {
+                t.audio_output_device
+            })
+            .size(12.)
+            .color(pp.muted),
+        );
+        combo(if mic {
+            "audio-mic-device"
+        } else {
+            "audio-sys-device"
+        })
+        .selected_text(device_name(source, device.as_deref(), t))
+        .width(150.)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(device, None, t.default);
+            for d in crate::features::recording::audio::list_devices(source) {
+                ui.selectable_value(device, Some(d.id.clone()), d.name);
+            }
+        });
+        ui.label(RichText::new(t.volume).size(12.).color(pp.muted));
+        ui.add(
+            Slider::new(volume, 0..=100)
+                .suffix("%")
+                .show_value(true)
+                .max_decimals(0),
+        );
+    });
+    ui.add_enabled_ui(!recording, |ui| {
+        ui.horizontal(|ui| {
+            let active = test.source == source && test.state != TestState::Idle;
+            match test.state {
+                TestState::Recording if active => {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} · {:02}:{:02}",
+                            t.audio_test_recording,
+                            (test.elapsed_secs() as u64) / 60,
+                            (test.elapsed_secs() as u64) % 60
+                        ))
+                        .size(12.)
+                        .color(pp.text),
+                    );
+                    if ui.button(t.audio_test_stop).clicked() {
+                        test.stop_record();
+                    }
+                }
+                TestState::Ready | TestState::Playing | TestState::Paused if active => {
+                    ui.label(RichText::new(t.audio_test_ready).size(12.).color(pp.text));
+                    let play = if test.state == TestState::Playing {
+                        t.audio_test_pause
+                    } else {
+                        t.audio_test_play
+                    };
+                    if ui.button(play).clicked() {
+                        if test.state == TestState::Playing {
+                            test.pause();
+                        } else {
+                            test.play();
+                        }
+                    }
+                    if ui.button(t.audio_test_again).clicked() {
+                        test.start_record(source, device.as_deref(), *volume);
+                    }
+                    if ui.button(t.audio_test_delete).clicked() {
+                        test.clear();
+                    }
+                }
+                _ => {
+                    if ui.button(test_label).clicked() {
+                        test.start_record(source, device.as_deref(), *volume);
+                    }
+                    ui.label(RichText::new(t.audio_test_limit).size(11.).color(pp.muted));
+                }
+            }
+        });
+        if test.source == source && test.state != TestState::Idle {
+            let elapsed = test.elapsed_secs();
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(vec2(160., 8.), Sense::hover());
+                ui.painter().rect_filled(rect, 4, pp.well);
+                let w = rect.width() * (elapsed / 10.).clamp(0., 1.);
+                if w > 0. {
+                    ui.painter().rect_filled(
+                        Rect::from_min_size(rect.min, vec2(w, rect.height())),
+                        4,
+                        pp.blue,
+                    );
+                }
+                ui.label(
+                    RichText::new(format!("{:02}:{:02} / 00:10", elapsed as u64, 0))
+                        .size(11.)
+                        .color(pp.muted),
+                );
+            });
+        }
+    });
+}
+fn device_name(
+    source: crate::features::recording::audio::Source,
+    id: Option<&str>,
+    t: &crate::i18n::Text,
+) -> String {
+    match id {
+        None => t.default.to_owned(),
+        Some(id) => crate::features::recording::audio::list_devices(source)
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.name)
+            .unwrap_or_else(|| t.default.to_owned()),
+    }
+}
 fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     ui.horizontal(|ui| {
         ui.label(crate::i18n::text(vi).quick_quality);

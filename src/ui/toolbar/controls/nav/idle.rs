@@ -54,7 +54,7 @@ impl Nav<'_> {
         let scope_ready = ready || (!video && a.processing);
         let mut cmd = self.idle_scope(a, x, photo_countdown, scope_ready);
         let base = if narrow { 228. } else { 406. };
-        let extra = (w - base).round().clamp(0., 96.);
+        let extra = (w - base).round().clamp(0., 132.);
         cmd = self
             .idle_video_button(a, x, ready, video, extra, narrow)
             .or(cmd);
@@ -71,7 +71,21 @@ impl Nav<'_> {
                 extra,
             )
             .or(cmd);
-        let shift = (w - base).clamp(-8., 96.);
+        let shift = (w - base).clamp(-8., 132.);
+        if video
+            && !narrow
+            && extra >= 96.
+            && self.reveal(390.)
+            && self.tool(
+                374.,
+                Icon::Mic,
+                a.prefs.lang.text().audio,
+                a.panel == Panel::Audio,
+                true,
+            )
+        {
+            a.panel(Panel::Audio);
+        }
         if !narrow && self.reveal(350. + shift) {
             self.line(288. + shift);
             self.utilities(a, 312. + shift);
@@ -280,9 +294,11 @@ impl Nav<'_> {
         let p = self.p;
         let mut cmd = None;
         if photo_busy || (video && extra >= 96.) {
-            let cx = x + if video { 139. } else { 49. };
+            let cx = x + if video { 127. } else { 49. };
             if self.reveal(cx + 43.) {
-                let action = self.slot(cx, 86.).expand2(vec2(0., 2.));
+                let action = self
+                    .slot(cx, if video { 74. } else { 86. })
+                    .expand2(vec2(0., 2.));
                 let busy = photo_loading || a.starting() || a.countdown.is_some();
                 // During the short grace window after a capture (`processing`
                 // is set but the spinner is deliberately delayed), keep the

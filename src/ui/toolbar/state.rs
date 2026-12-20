@@ -64,7 +64,7 @@ pub struct State {
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
-    pub audio_probe: std::sync::Arc<std::sync::Mutex<Option<(Instant, f32)>>>,
+    pub audio_test: crate::features::recording::audio::AudioTest,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
@@ -128,6 +128,9 @@ impl State {
     }
     pub fn panel(&mut self, p: Panel) {
         self.panel = if self.panel == p { Panel::None } else { p };
+        if self.panel != Panel::Settings {
+            self.audio_test.cancel();
+        }
         self.section = false;
         self.confirm = None;
         if self.panel == Panel::Scope {
@@ -457,8 +460,9 @@ impl State {
             Panel::More => 204.,
             Panel::Scope if self.scope_sub.is_none() => 306.,
             Panel::Settings if self.export_large() => 660.,
+            Panel::Settings if self.group == 2 => 620.,
             Panel::Settings => 420.,
-            Panel::Audio => 330.,
+            Panel::Audio => self.audio_panel_height(),
             Panel::FolderMenu => 204.,
             Panel::Scope if self.scope_sub == Some(ScopeKind::Window) => {
                 88. + 51. * self.windows.len().clamp(1, 5) as f32
@@ -507,5 +511,24 @@ impl State {
             }
         });
         (width.round(), h)
+    }
+}
+
+impl State {
+    pub fn audio_panel_height(&self) -> f32 {
+        let mut h = 46.;
+        h += 32.;
+        if self.prefs.video.mic {
+            h += 26.;
+        }
+        h += 10.;
+        h += 32.;
+        if self.prefs.video.system_audio {
+            h += 26.;
+        }
+        h += 10.;
+        h += 32.;
+        h += 14.;
+        h
     }
 }
