@@ -129,7 +129,11 @@ fn prop_name() -> Vec<u16> {
 fn stamp_window(hwnd: HWND) {
     let name = prop_name();
     unsafe {
-        SetPropW(hwnd, name.as_ptr(), 1 as *mut std::ffi::c_void);
+        SetPropW(
+            hwnd,
+            name.as_ptr(),
+            std::ptr::dangling_mut::<std::ffi::c_void>(),
+        );
     }
 }
 

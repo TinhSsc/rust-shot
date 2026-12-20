@@ -42,6 +42,14 @@ pub enum Mode {
     Photo,
     Video,
 }
+type TrayKey = (
+    Option<(bool, bool)>,
+    lifecycle::TrayStatus,
+    bool,
+    bool,
+    crate::i18n::Language,
+);
+
 pub struct App {
     shell: Shell,
     overlay: Overlay,
@@ -57,13 +65,7 @@ pub struct App {
     previous: Option<(i32, i32)>,
     last_prefs: Preferences,
     feedback: feedback::Feedback,
-    last_status: Option<(
-        Option<(bool, bool)>,
-        lifecycle::TrayStatus,
-        bool,
-        bool,
-        crate::i18n::Language,
-    )>,
+    last_status: Option<TrayKey>,
     temp_open: bool,
     launch: Option<Mode>,
     pending_save: Option<Preferences>,

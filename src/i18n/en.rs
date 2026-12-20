@@ -2,7 +2,6 @@ use super::Text;
 pub static TEXT: Text = Text {
     pause: "Pause",
     resume: "Resume",
-    paused: "Paused · Click to open",
     saving: "Saving",
     back: "Back",
     keys_short: "Shortcuts",
@@ -13,9 +12,7 @@ pub static TEXT: Text = Text {
     quit: "Quit",
     pictures: "Screenshots",
     videos: "Recordings",
-    open: "Open capture bar",
     stop: "Stop and save",
-    active: "Recording · Click to open",
     lang_vi: "Tiếng Việt",
     lang_en: "English",
 
@@ -482,8 +479,6 @@ pub static TEXT: Text = Text {
     show_window: "Show window",
     quit_rust_shot: "Quit Rust Shot",
     tray_error: "Could not create the tray icon.",
-    shortcut_register_error: "Could not register shortcuts: ",
-    open_shortcuts: "Open Shortcuts",
     always_on_top: "Always on top",
     window_app_group: "Window and app",
     close_hide_desc: "The window hides to the tray; recording continues.",

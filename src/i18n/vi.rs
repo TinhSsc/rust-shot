@@ -2,7 +2,6 @@ use super::Text;
 pub static TEXT: Text = Text {
     pause: "Tạm dừng",
     resume: "Tiếp tục",
-    paused: "Đã tạm dừng · Nhấp để mở",
     saving: "Đang lưu",
     back: "Quay lại",
     keys_short: "Phím tắt",
@@ -13,9 +12,7 @@ pub static TEXT: Text = Text {
     quit: "Thoát",
     pictures: "Ảnh chụp",
     videos: "Video đã quay",
-    open: "Mở thanh chụp",
     stop: "Dừng và lưu",
-    active: "Đang quay · Nhấp để mở",
     lang_vi: "Tiếng Việt",
     lang_en: "English",
 
@@ -482,8 +479,6 @@ pub static TEXT: Text = Text {
     show_window: "Hiện cửa sổ",
     quit_rust_shot: "Thoát Rust Shot",
     tray_error: "Không tạo được biểu tượng khay.",
-    shortcut_register_error: "Không đăng ký được phím tắt: ",
-    open_shortcuts: "Mở Phím tắt",
     always_on_top: "Luôn hiển thị trên cùng",
     window_app_group: "Cửa sổ và ứng dụng",
     close_hide_desc: "Cửa sổ ẩn vào khay, phiên quay tiếp tục.",
