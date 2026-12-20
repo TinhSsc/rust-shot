@@ -19,7 +19,7 @@ fn persistent_record_controls() {
 }
 
 #[test]
-fn recording_utilities_expand_nav_for_wide_panels() {
+fn recording_utilities_keep_nav_width_with_wide_panels() {
     let ctx = Context::default();
     setup(&ctx);
     let ctl = crate::core::clock::Control::default();
@@ -32,7 +32,7 @@ fn recording_utilities_expand_nav_for_wide_panels() {
     for (x, panel, width) in [
         (267., Panel::Audio, 434.),
         (303., Panel::FolderMenu, 434.),
-        (339., Panel::Settings, 580.),
+        (339., Panel::Settings, 434.),
     ] {
         click(&ctx, &mut s, x);
         assert_eq!(s.panel, panel);
