@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018" Version="0.3.0.21" Uri="https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller">
-  <MainPackage Name="TinhSsc.RustShot.Beta" Version="0.3.0.21" Publisher="CN=TinhSsc" ProcessorArchitecture="x64" Uri="https://github.com/TinhSsc/rust-shot/releases/download/beta-0.3.0.21/rust-shot-0.3.0.21-beta-x64.msix" />
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018" Version="0.3.0.22" Uri="https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller">
+  <MainPackage Name="TinhSsc.RustShot.Beta" Version="0.3.0.22" Publisher="CN=TinhSsc" ProcessorArchitecture="x64" Uri="https://github.com/TinhSsc/rust-shot/releases/download/beta-0.3.0.22/rust-shot-0.3.0.22-beta-x64.msix" />
   <UpdateSettings>
     <OnLaunch HoursBetweenUpdateChecks="8" ShowPrompt="false" UpdateBlocksActivation="false" />
     <AutomaticBackgroundTask />
