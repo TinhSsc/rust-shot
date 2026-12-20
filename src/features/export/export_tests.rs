@@ -28,7 +28,7 @@ fn result_card_sits_below_the_nav_without_expanding_it() {
 
     let cmd = click_at(&ctx, &mut s, pos2(397., 97.));
     assert!(matches!(cmd, Some(Command::Open(_))));
-    click_at(&ctx, &mut s, pos2(419., 97.));
+    click_at(&ctx, &mut s, pos2(478., 97.));
     assert!(s.notices.is_empty());
 }
 
