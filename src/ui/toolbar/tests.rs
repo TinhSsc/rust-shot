@@ -73,7 +73,18 @@ pub(crate) fn scroll_until(ctx: &Context, s: &mut State, want: &str) -> Rect {
         );
         if let Some(rect) = find_text(&out, want) {
             if rect.center().y > 100. && rect.center().y < 430. {
-                return rect;
+                let mut last = rect;
+                for _ in 0..40 {
+                    let (out, _) = frame(ctx, s, vec![]);
+                    let Some(now) = find_text(&out, want) else {
+                        break;
+                    };
+                    if (now.min - last.min).length() < 0.01 {
+                        return now;
+                    }
+                    last = now;
+                }
+                return last;
             }
         }
     }
