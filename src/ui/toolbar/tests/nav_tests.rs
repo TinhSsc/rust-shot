@@ -44,7 +44,7 @@ fn switching_mode_closes_scope_menu_and_restores_each_mode_selection() {
     assert_eq!(s.mode, Mode::Video);
     assert_eq!(s.panel, Panel::None);
     assert_eq!(s.scope_sub, None);
-    assert_eq!(s.scope_kind, ScopeKind::Screen);
+    assert_eq!(s.scope_kind, ScopeKind::Region);
     assert_eq!(s.selection, Some(video));
     assert_eq!(s.photo_draft, Some(photo));
     s.panel = Panel::Scope;
@@ -56,6 +56,39 @@ fn switching_mode_closes_scope_menu_and_restores_each_mode_selection() {
     assert_eq!(s.scope_kind, ScopeKind::Screen);
     assert_eq!(s.selection, Some(photo));
     assert_eq!(s.sources.selected().map(|s| s.area), Some(video));
+}
+
+#[test]
+fn switching_mode_restores_each_mode_scope_choice() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let recent = Region::between((10, 10), (310, 210)).unwrap();
+    let mut s = State {
+        mode: Mode::Photo,
+        ..Default::default()
+    };
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.prefs.area = Some(recent);
+    s.panel(Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let cmd = click_at(&ctx, &mut s, text_rect(&out, "Toàn màn hình").center());
+    assert!(matches!(cmd, Some(Command::Select(_))));
+    assert_eq!(s.scope_kind, ScopeKind::Screen);
+    click(&ctx, &mut s, 140.);
+    assert_eq!(s.mode, Mode::Video);
+    assert_eq!(s.scope_kind, ScopeKind::Region);
+    s.panel(Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let cmd = click_at(&ctx, &mut s, text_rect(&out, "Vùng gần nhất").center());
+    assert!(matches!(cmd, Some(Command::Select(r)) if r == recent));
+    assert_eq!(s.scope_kind, ScopeKind::Recent);
+    click(&ctx, &mut s, 54.);
+    assert_eq!(s.mode, Mode::Photo);
+    assert_eq!(s.scope_kind, ScopeKind::Screen);
+    click(&ctx, &mut s, 140.);
+    assert_eq!(s.mode, Mode::Video);
+    assert_eq!(s.scope_kind, ScopeKind::Recent);
 }
 
 #[test]

@@ -53,7 +53,7 @@ impl App {
             Command::Quit => self.event(Action::Quit),
             Command::Snapshot => {
                 if let Some(area) = self.jobs.video.as_ref().map(|v| v.area).or(self.bar.source) {
-                    self.bar.mode = Mode::Photo;
+                    self.bar.set_mode(Mode::Photo);
                     self.request(area);
                 }
             }
@@ -131,7 +131,7 @@ impl App {
                 self.bar.folded = false;
                 self.bar.panel = Panel::None;
                 if self.jobs.video.is_some() {
-                    self.bar.mode = Mode::Photo
+                    self.bar.set_mode(Mode::Photo)
                 }
                 if self.bar.accept_region(r) {
                     if self.bar.mode == Mode::Video && self.jobs.video.is_none() {
@@ -150,14 +150,11 @@ impl App {
                 self.bar.folded = false;
                 self.bar.panel = Panel::None;
                 self.bar.selection = None;
-                self.bar.scope_kind = toolbar::ScopeKind::Region;
-                if self.bar.failed_video.is_some() {
-                    self.bar.mode = Mode::Photo;
+                if self.bar.failed_video.is_some() || self.jobs.video.is_some() {
+                    self.bar.set_mode(Mode::Photo);
                 }
+                self.bar.reset_scope();
                 self.bar.selecting = true;
-                if self.jobs.video.is_some() {
-                    self.bar.mode = Mode::Photo
-                }
             }
             other => self.files(other),
         }

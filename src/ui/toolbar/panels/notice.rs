@@ -187,7 +187,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     ui.interact(text, Id::new("notice.detail"), Sense::hover())
         .on_hover_text(&n.message);
     if matches!(command, Some(Command::Reset)) {
-        a.mode = Mode::Photo;
+        a.set_mode(Mode::Photo);
         a.notices.pop();
     }
     command
