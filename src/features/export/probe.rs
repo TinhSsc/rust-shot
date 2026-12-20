@@ -167,6 +167,8 @@ mod tests {
             video_kbps: 8000,
             audio_kbps: 0,
             audio: false,
+            audio_mono: false,
+            audio_split: false,
             codec: Codec::H264,
             container: Container::Mp4,
             encoder: encoder.into(),
