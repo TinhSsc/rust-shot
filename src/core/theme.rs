@@ -379,8 +379,8 @@ pub mod native {
 
 pub fn install(ctx: &Context) {
     fonts::install(ctx);
-    ctx.data_mut(|d| d.insert_temp(Id::new(ACTIVE_THEME), DEFAULT_THEME));
-    ctx.set_theme(ThemePreference::System);
+    ctx.data_mut(|d| d.insert_temp(Id::new(ACTIVE_THEME), 0u8));
+    ctx.set_theme(ThemePreference::Light);
 }
 
 #[cfg(test)]
