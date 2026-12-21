@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::export::{FileDraft, OutputDraft};
 use crate::ui::toolbar::State;
 
 fn ctx(s: &mut State) -> Ctx<'_> {
