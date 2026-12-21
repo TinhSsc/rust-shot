@@ -1,4 +1,4 @@
-﻿use crate::{Mode, Region};
+use crate::{Mode, Region};
 use std::{path::PathBuf, sync::Arc, time::Instant};
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub enum ScopeKind {
@@ -66,6 +66,7 @@ pub enum Command {
     RetrySave,
     InstallUpdate,
     CheckUpdate,
+    OpenUpdatePanel,
     OpenUrl(String),
 }
 pub enum ExportPayload {
@@ -184,6 +185,7 @@ pub enum NoticeKind {
     Error,
     Decision,
     Pending,
+    Update,
 }
 impl NoticeKind {
     pub fn priority(self) -> u8 {
@@ -192,11 +194,11 @@ impl NoticeKind {
             Self::Decision => 4,
             Self::Error => 3,
             Self::Warning => 2,
-            Self::Success => 1,
+            Self::Success | Self::Update => 1,
         }
     }
     pub fn is_success(self) -> bool {
-        self == Self::Success
+        matches!(self, Self::Success | Self::Update)
     }
     pub fn collapses(self) -> bool {
         matches!(self, Self::Warning | Self::Error)

@@ -12,6 +12,7 @@ struct ChannelDef {
     publisher: String,
     architecture: String,
     feed_url: String,
+    velopack_base_url: String,
 }
 
 fn config() -> &'static ChannelsConfig {
@@ -54,6 +55,13 @@ impl ChannelKind {
         match self {
             Self::Beta => &config().beta.feed_url,
             Self::Tag => &config().tag.feed_url,
+        }
+    }
+
+    pub fn velopack_base_url(self) -> &'static str {
+        match self {
+            Self::Beta => &config().beta.velopack_base_url,
+            Self::Tag => &config().tag.velopack_base_url,
         }
     }
 }

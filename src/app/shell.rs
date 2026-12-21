@@ -64,6 +64,13 @@ pub enum Action {
     ExportBackground(usize, PathBuf),
     Retried(String, Vec<crate::features::recording::OutputResult>),
     UpdateChecked(Result<crate::core::update::CheckResult, crate::core::update::UpdateError>),
+    SetupUpdateChecked(
+        Result<crate::features::update::SetupCheck, crate::core::update::UpdateError>,
+    ),
+    PortableUpdateChecked(
+        Result<crate::features::update::PortableCheck, crate::core::update::UpdateError>,
+    ),
+    SetupUpdateDownloaded(Result<(), crate::core::update::UpdateError>),
     Error(String),
 }
 #[derive(Clone)]

@@ -1,4 +1,4 @@
-﻿mod en;
+mod en;
 pub mod labels;
 pub mod messages;
 pub mod search_keys;
@@ -290,6 +290,8 @@ text! {
     could_not_check_for_updates,
     updates_are_managed_by_windows_app_installer,
     could_not_open_windows_app_installer,
+    updates_are_managed_by_velopack,
+    portable_updates_use_download_link,
     screenshot_and_video_capture_app_for_windows,
     quit_app,
     logs_folder,
@@ -465,8 +467,13 @@ text! {
     update_channel,
     update_whats_new,
     update_view_release,
+    update_view,
     update_check_again,
     update_now,
+    update_download,
+    update_installing,
+    update_install_failed,
+    update_open_download_failed,
     update_retry,
     update_check,
     update_up_to_date_desc,

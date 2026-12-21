@@ -397,6 +397,8 @@ pub fn update_error(code: &str, lang: Language) -> &'static str {
         ("wrong-identity", Language::En) => "The update source does not match this app.",
         ("unsupported-url", Language::Vi) => "Địa chỉ cập nhật không được hỗ trợ.",
         ("unsupported-url", Language::En) => "The update address is not supported.",
+        ("not-installed", Language::Vi) => "Bản cài đặt không được quản lý bởi Velopack.",
+        ("not-installed", Language::En) => "This installation is not managed by Velopack.",
         (_, Language::Vi) => "Không xác định được nguyên nhân.",
         (_, Language::En) => "Unknown cause.",
     }

@@ -13,6 +13,9 @@ use eframe::egui;
 use std::time::Duration;
 use ui::toolbar;
 fn main() -> eframe::Result {
+    velopack::VelopackApp::build()
+        .set_auto_apply_on_startup(false)
+        .run();
     logging::init();
     let args: Vec<String> = std::env::args().collect();
     let autostart = launched_by_autostart(args.iter().cloned());
@@ -70,7 +73,8 @@ fn main() -> eframe::Result {
     logging::event("SINGLE_INSTANCE", "first");
     instance::write(&mine);
     let prefs = settings::preferences::Preferences::load();
-    let packaged = platform::package::is_packaged();
+    let packaged =
+        crate::features::update::distribution() != crate::core::update::Distribution::Portable;
     platform::identity::apply_aumid(packaged);
 
     let viewport = egui::ViewportBuilder::default()
