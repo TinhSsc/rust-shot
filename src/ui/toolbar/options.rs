@@ -26,6 +26,13 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     ),
     (
         0,
+        |t| t.search_icon_visibility,
+        crate::i18n::search_keys::ICON_VISIBILITY,
+        SettingsSection::None,
+        "general.icons",
+    ),
+    (
+        0,
         |t| t.search_when_closing,
         crate::i18n::search_keys::WHEN_CLOSING,
         SettingsSection::None,

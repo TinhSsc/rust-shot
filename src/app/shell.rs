@@ -1,4 +1,4 @@
-use crate::app::lifecycle::TrayStatus;
+use crate::app::lifecycle::{IconState, TrayStatus};
 use crate::core::shortcuts::{Id, Shortcuts};
 use crate::platform::hotkeys::{Failure, Registry};
 use crate::{
@@ -31,7 +31,9 @@ pub enum Action {
     AddSession,
     Upgrade,
     Open(Mode),
+    HotkeyOpen(Mode),
     VideoKey,
+    HotkeyVideoKey,
     Folder(Mode),
     Settings,
     Update,
@@ -84,37 +86,100 @@ pub struct Bus {
 fn focuses(action: &Action) -> bool {
     matches!(
         action,
-        Action::Show | Action::Open(_) | Action::Settings | Action::Update | Action::Quit
+        Action::Show
+            | Action::Open(_)
+            | Action::HotkeyOpen(_)
+            | Action::Settings
+            | Action::Update
+            | Action::Quit
     )
 }
 fn raises_window(action: &Action, dragging: bool) -> bool {
     focuses(action) && !dragging
+}
+fn show_window_now(hwnd: isize, focus: bool) {
+    unsafe {
+        let iconic = IsIconic(hwnd as _) != 0;
+        if crate::core::qa::active() {
+            let cmd = if iconic {
+                SW_RESTORE
+            } else {
+                SW_SHOWNOACTIVATE
+            };
+            ShowWindowAsync(hwnd as _, cmd);
+        } else if focus {
+            let cmd = if iconic { SW_RESTORE } else { SW_SHOW };
+            ShowWindowAsync(hwnd as _, cmd);
+            SetForegroundWindow(hwnd as _);
+        } else {
+            let cmd = if iconic {
+                SW_RESTORE
+            } else {
+                SW_SHOWNOACTIVATE
+            };
+            ShowWindowAsync(hwnd as _, cmd);
+        }
+    }
 }
 impl Bus {
     pub fn send(&self, action: Action) {
         let focus = raises_window(&action, self.dragging.load(Ordering::Relaxed));
         if self.tx.send(action).is_ok() {
             if focus {
-                unsafe {
-                    if crate::core::qa::active() {
-                        ShowWindowAsync(self.hwnd as _, SW_SHOWNOACTIVATE);
-                    } else {
-                        ShowWindowAsync(self.hwnd as _, SW_SHOW);
-                        SetForegroundWindow(self.hwnd as _);
-                    }
-                }
+                show_window_now(self.hwnd, true);
             }
             self.ctx.request_repaint();
         }
     }
     pub fn show_no_activate(&self) {
+        show_window_now(self.hwnd, false);
+    }
+    pub fn restore(&self) {
         unsafe {
-            ShowWindowAsync(self.hwnd as _, SW_SHOWNOACTIVATE);
+            ShowWindowAsync(self.hwnd as _, SW_RESTORE);
+            if !crate::core::qa::active() {
+                SetForegroundWindow(self.hwnd as _);
+            }
         }
+    }
+    pub fn is_minimized(&self) -> bool {
+        unsafe { IsIconic(self.hwnd as _) != 0 }
     }
     pub fn hide(&self) {
         unsafe {
             ShowWindow(self.hwnd as _, SW_HIDE);
+        }
+    }
+}
+
+/// Shows or removes the NAV taskbar button by toggling `WS_EX_APPWINDOW`.
+/// Explorer only picks up the style change after a hide/show cycle, so the
+/// window is briefly hidden when it is currently visible and not minimized.
+pub fn set_taskbar_visible(hwnd: isize, visible: bool) {
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd as _, GWL_EXSTYLE);
+        let style = if visible {
+            (ex | WS_EX_APPWINDOW as isize) & !(WS_EX_TOOLWINDOW as isize)
+        } else {
+            (ex | WS_EX_TOOLWINDOW as isize) & !(WS_EX_APPWINDOW as isize)
+        };
+        if style == ex {
+            return;
+        }
+        SetWindowLongPtrW(hwnd as _, GWL_EXSTYLE, style);
+        if IsWindowVisible(hwnd as _) != 0 && IsIconic(hwnd as _) == 0 {
+            ShowWindow(hwnd as _, SW_HIDE);
+            ShowWindowAsync(hwnd as _, SW_SHOWNOACTIVATE);
+        } else {
+            SetWindowPos(
+                hwnd as _,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
         }
     }
 }
@@ -175,6 +240,7 @@ struct TrayItems {
 #[derive(Clone, Copy, PartialEq)]
 struct TrayKey {
     status: TrayStatus,
+    icon: IconState,
     can_hide: bool,
     hidden: bool,
     recording: bool,
@@ -183,48 +249,36 @@ struct TrayKey {
     lang: crate::i18n::Language,
 }
 
-#[cfg(test)]
-fn icon_rgba(active: bool, paused: bool) -> Vec<u8> {
-    let status = if paused {
-        TrayStatus::Paused
-    } else if active {
-        TrayStatus::Recording
-    } else {
-        TrayStatus::Ready
-    };
-    icon_rgba_for(status)
-}
+const ICON_OPEN: [u8; 4] = [34, 197, 94, 255]; // #22C55E
+const ICON_HIDDEN: [u8; 4] = [156, 163, 175, 255]; // #9CA3AF
+const ICON_RECORDING: [u8; 4] = [239, 68, 68, 255]; // #EF4444
 
-fn badge_color(status: TrayStatus) -> Option<[u8; 4]> {
-    match status {
-        TrayStatus::Recording => Some([245, 60, 68, 255]),
-        TrayStatus::Paused => Some([245, 166, 20, 255]),
-        TrayStatus::Saving => Some([34, 181, 115, 255]),
-        TrayStatus::NeedsAttention => Some([153, 27, 27, 255]),
-        TrayStatus::Hidden => Some([120, 120, 120, 255]),
-        TrayStatus::Ready => None,
+fn badge_color(state: IconState) -> [u8; 4] {
+    match state {
+        IconState::Open => ICON_OPEN,
+        IconState::Hidden => ICON_HIDDEN,
+        IconState::Recording => ICON_RECORDING,
     }
 }
 
-fn icon_rgba_for(status: TrayStatus) -> Vec<u8> {
+fn icon_rgba_for(state: IconState) -> Vec<u8> {
     const PX: usize = 32;
     let mut rgba = logo_rgba(PX as u32);
-    if let Some(state) = badge_color(status) {
-        for y in 0..PX as i32 {
-            for x in 0..PX as i32 {
-                let dx = x - 25;
-                let dy = y - 25;
-                let d = dx * dx + dy * dy;
-                let pixel = if d <= 20 {
-                    state
-                } else if d <= 36 {
-                    [255, 255, 255, 255]
-                } else {
-                    continue;
-                };
-                let i = (y as usize * PX + x as usize) * 4;
-                rgba[i..i + 4].copy_from_slice(&pixel);
-            }
+    let color = badge_color(state);
+    for y in 0..PX as i32 {
+        for x in 0..PX as i32 {
+            let dx = x - 25;
+            let dy = y - 25;
+            let d = dx * dx + dy * dy;
+            let pixel = if d <= 20 {
+                color
+            } else if d <= 36 {
+                [255, 255, 255, 255]
+            } else {
+                continue;
+            };
+            let i = (y as usize * PX + x as usize) * 4;
+            rgba[i..i + 4].copy_from_slice(&pixel);
         }
     }
     rgba
@@ -234,8 +288,8 @@ fn logo_rgba(px: u32) -> Vec<u8> {
     crate::platform::identity::icon_rgba(px)
 }
 
-fn icon_for(status: TrayStatus) -> tray_icon::Icon {
-    tray_icon::Icon::from_rgba(icon_rgba_for(status), 32, 32).unwrap()
+fn icon_for(state: IconState) -> tray_icon::Icon {
+    tray_icon::Icon::from_rgba(icon_rgba_for(state), 32, 32).unwrap()
 }
 
 fn tooltip_for(t: &Text, status: TrayStatus) -> &'static str {
@@ -364,8 +418,69 @@ impl Drop for Shell {
         }
     }
 }
+fn build_tray(t: &Text) -> Option<(TrayIcon, TrayItems)> {
+    let (menu, items) = match build_menu(t) {
+        Ok(pair) => pair,
+        Err(e) => {
+            crate::logging::event("TRAY", &format!("menu failed: {e}"));
+            return None;
+        }
+    };
+    match TrayIconBuilder::new()
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(false)
+        .with_icon(icon_for(IconState::Open))
+        .with_tooltip(t.tray_ready)
+        .build()
+    {
+        Ok(tray) => {
+            crate::logging::event("TRAY", "init ok");
+            Some((tray, items))
+        }
+        Err(e) => {
+            crate::logging::event("TRAY", &format!("init failed: {e}"));
+            None
+        }
+    }
+}
+
+fn install_tray_handlers(bus: &Bus) {
+    let b = bus.clone();
+    MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        b.send(match e.id.0.as_str() {
+            "window" => Action::ToggleShow,
+            "pause" => Action::Toggle,
+            "exit" => Action::Quit,
+            "settings" => Action::Settings,
+            "update" => Action::Update,
+            "pictures" => Action::Folder(Mode::Photo),
+            "videos" => Action::Folder(Mode::Video),
+            "video" => Action::VideoKey,
+            _ => Action::Open(Mode::Photo),
+        })
+    }));
+    let b = bus.clone();
+    TrayIconEvent::set_event_handler(Some(move |e| {
+        if matches!(
+            e,
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+        ) {
+            b.send(Action::Show)
+        }
+    }));
+}
+
 impl Shell {
-    pub fn new(ctx: egui::Context, hwnd: isize, lang: crate::i18n::Language) -> Self {
+    pub fn new(
+        ctx: egui::Context,
+        hwnd: isize,
+        lang: crate::i18n::Language,
+        tray_enabled: bool,
+    ) -> Self {
         let t = lang.text();
         let (tx, rx) = mpsc::channel();
         let bus = Bus {
@@ -377,74 +492,35 @@ impl Shell {
         let qa = crate::core::qa::active();
         let simulate_no_tray = crate::core::qa::simulated_failure("NO_TRAY");
         let simulate_no_hotkey = crate::core::qa::simulated_failure("NO_HOTKEY");
-        let mut tray_items = None;
-        let tray = if qa || simulate_no_tray {
-            if simulate_no_tray {
-                crate::logging::event("TRAY", "init skipped: simulated NO_TRAY");
+        let (tray, tray_items) = if !tray_enabled || qa || simulate_no_tray {
+            let reason = if !tray_enabled {
+                "disabled by setting"
+            } else if simulate_no_tray {
+                "init skipped: simulated NO_TRAY"
             } else {
-                crate::logging::event("TRAY", "init skipped: qa mode");
-            }
-            None
+                "init skipped: qa mode"
+            };
+            crate::logging::event("TRAY", reason);
+            (None, None)
         } else {
-            match build_menu(t) {
-                Ok((menu, items)) => match TrayIconBuilder::new()
-                    .with_menu(Box::new(menu))
-                    .with_menu_on_left_click(false)
-                    .with_icon(icon_for(TrayStatus::Ready))
-                    .with_tooltip(t.tray_ready)
-                    .build()
-                {
-                    Ok(tray) => {
-                        tray_items = Some(items);
-                        crate::logging::event("TRAY", "init ok");
-                        let b = bus.clone();
-                        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-                            b.send(match e.id.0.as_str() {
-                                "window" => Action::ToggleShow,
-                                "pause" => Action::Toggle,
-                                "exit" => Action::Quit,
-                                "settings" => Action::Settings,
-                                "update" => Action::Update,
-                                "pictures" => Action::Folder(Mode::Photo),
-                                "videos" => Action::Folder(Mode::Video),
-                                "video" => Action::VideoKey,
-                                _ => Action::Open(Mode::Photo),
-                            })
-                        }));
-                        let b = bus.clone();
-                        TrayIconEvent::set_event_handler(Some(move |e| {
-                            if matches!(
-                                e,
-                                TrayIconEvent::Click {
-                                    button: MouseButton::Left,
-                                    button_state: MouseButtonState::Up,
-                                    ..
-                                }
-                            ) {
-                                b.send(Action::Show)
-                            }
-                        }));
-                        Some(tray)
-                    }
-                    Err(e) => {
-                        crate::logging::event("TRAY", &format!("init failed: {e}"));
-                        None
-                    }
-                },
-                Err(e) => {
-                    crate::logging::event("TRAY", &format!("menu failed: {e}"));
-                    None
-                }
+            match build_tray(t) {
+                Some((tray, items)) => (Some(tray), Some(items)),
+                None => (None, None),
             }
         };
         let tray_qa_disabled = qa && !simulate_no_tray;
-        let tray_ok = if simulate_no_tray {
+        let tray_ok = if !tray_enabled {
+            false
+        } else if simulate_no_tray {
             false
         } else if qa {
             true
         } else {
             tray.is_some()
         };
+        if !qa {
+            install_tray_handlers(&bus);
+        }
         let registry = if qa || simulate_no_hotkey {
             Registry::disabled()
         } else {
@@ -499,6 +575,7 @@ impl Shell {
             tray_items,
             tray_key: Some(TrayKey {
                 status: TrayStatus::Ready,
+                icon: IconState::Open,
                 can_hide: tray_ok,
                 hidden: false,
                 recording: false,
@@ -508,6 +585,46 @@ impl Shell {
             }),
         }
     }
+    /// Creates or drops the tray icon to match the `Hiển thị biểu tượng` setting.
+    /// Returns whether the tray is currently available for restoring the UI.
+    pub fn sync_tray_enabled(&mut self, enabled: bool, t: &Text) -> bool {
+        let qa = crate::core::qa::active();
+        let simulate_no_tray = crate::core::qa::simulated_failure("NO_TRAY");
+        if !enabled {
+            if self.tray.is_some() {
+                crate::logging::event("TRAY", "disabled by setting");
+            }
+            self.tray = None;
+            self.tray_items = None;
+            self.tray_key = None;
+            self.tray_ok = false;
+            return false;
+        }
+        if simulate_no_tray {
+            self.tray_ok = false;
+            return false;
+        }
+        if qa {
+            self.tray_ok = true;
+            return true;
+        }
+        if self.tray.is_some() {
+            self.tray_ok = true;
+            return true;
+        }
+        match build_tray(t) {
+            Some((tray, items)) => {
+                self.tray = Some(tray);
+                self.tray_items = Some(items);
+                self.tray_key = None;
+                self.tray_ok = true;
+            }
+            None => {
+                self.tray_ok = false;
+            }
+        }
+        self.tray_ok
+    }
     pub(crate) fn take_drag_ended(&self) -> bool {
         self.wake.signals.take_ended()
     }
@@ -516,8 +633,8 @@ impl Shell {
     }
     pub fn action_for(id: Id) -> Action {
         match id {
-            Id::Shot => Action::Open(Mode::Photo),
-            Id::Record => Action::VideoKey,
+            Id::Shot => Action::HotkeyOpen(Mode::Photo),
+            Id::Record => Action::HotkeyVideoKey,
             Id::Pause => Action::Toggle,
             Id::Stop => Action::Stop,
             Id::Show => Action::Show,
@@ -562,6 +679,7 @@ impl Shell {
         lang: crate::i18n::Language,
         status: Option<crate::core::clock::Snapshot>,
         tray_status: TrayStatus,
+        icon: IconState,
         can_hide: bool,
         hidden: bool,
     ) {
@@ -571,6 +689,7 @@ impl Shell {
         let saving = status.is_some_and(|s| s.stopped);
         let key = TrayKey {
             status: tray_status,
+            icon,
             can_hide,
             hidden,
             recording,
@@ -584,10 +703,12 @@ impl Shell {
         let prev = self.tray_key;
         self.tray_key = Some(key);
         if let Some(tray) = &self.tray {
-            if prev.map(|p| p.status) != Some(tray_status) {
-                if let Err(e) = tray.set_icon(Some(icon_for(tray_status))) {
+            if prev.map(|p| p.icon) != Some(icon) {
+                if let Err(e) = tray.set_icon(Some(icon_for(icon))) {
                     crate::logging::event("TRAY", &format!("set_icon failed: {e}"));
                 }
+            }
+            if prev.map(|p| p.status) != Some(tray_status) {
                 if let Err(e) = tray.set_tooltip(Some(tooltip_for(t, tray_status))) {
                     crate::logging::event("TRAY", &format!("set_tooltip failed: {e}"));
                 }
@@ -604,18 +725,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tray_icon_idle_matches_brand_logo() {
-        let expected = logo_rgba(32);
-        let actual = icon_rgba(false, false);
-        assert_eq!(
-            actual.len(),
-            expected.len(),
-            "icon size must match logo raster"
-        );
-        assert_eq!(
-            actual, expected,
-            "idle tray icon must render assets/rust-shot-v2.svg"
-        );
+    fn tray_icon_open_keeps_brand_logo_and_adds_green_badge() {
+        const PX: usize = 32;
+        let logo = logo_rgba(PX as u32);
+        let open = icon_rgba_for(IconState::Open);
+        assert_eq!(open.len(), logo.len(), "icon size must match logo raster");
+        let center = (16 * PX + 16) * 4;
+        assert_eq!(&open[center..center + 4], &logo[center..center + 4]);
+        let badge = (25 * PX + 25) * 4;
+        assert_eq!(&open[badge..badge + 4], &[34, 197, 94, 255]);
     }
 
     #[test]
@@ -640,29 +758,26 @@ mod tests {
     fn tray_icon_state_keeps_brand_logo_and_adds_badge() {
         const PX: usize = 32;
         let idle = logo_rgba(PX as u32);
-        let active = icon_rgba(true, false);
-        let paused = icon_rgba(true, true);
-        assert_ne!(active, idle);
+        let recording = icon_rgba_for(IconState::Recording);
+        let hidden = icon_rgba_for(IconState::Hidden);
+        assert_ne!(recording, idle);
         let center = (16 * PX + 16) * 4;
-        assert_eq!(&active[center..center + 4], &idle[center..center + 4]);
+        assert_eq!(&recording[center..center + 4], &idle[center..center + 4]);
         let badge = (25 * PX + 25) * 4;
-        assert_eq!(&active[badge..badge + 4], &[245, 60, 68, 255]);
-        assert_eq!(&paused[badge..badge + 4], &[245, 166, 20, 255]);
+        assert_eq!(&recording[badge..badge + 4], &[239, 68, 68, 255]);
+        assert_eq!(&hidden[badge..badge + 4], &[156, 163, 175, 255]);
     }
 
     #[test]
-    fn tray_badge_colors_follow_status_table() {
-        let badge = |status| {
-            let rgba = icon_rgba_for(status);
+    fn tray_badge_colors_follow_three_icon_states() {
+        let badge = |state| {
+            let rgba = icon_rgba_for(state);
             let i = (25 * 32 + 25) * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
         };
-        assert_eq!(badge(TrayStatus::Recording), [245, 60, 68, 255]);
-        assert_eq!(badge(TrayStatus::Paused), [245, 166, 20, 255]);
-        assert_eq!(badge(TrayStatus::Saving), [34, 181, 115, 255]);
-        assert_eq!(badge(TrayStatus::NeedsAttention), [153, 27, 27, 255]);
-        assert_eq!(badge(TrayStatus::Hidden), [120, 120, 120, 255]);
-        assert_eq!(icon_rgba_for(TrayStatus::Ready), logo_rgba(32));
+        assert_eq!(badge(IconState::Open), [34, 197, 94, 255]);
+        assert_eq!(badge(IconState::Hidden), [156, 163, 175, 255]);
+        assert_eq!(badge(IconState::Recording), [239, 68, 68, 255]);
     }
 
     #[test]
@@ -701,6 +816,7 @@ mod tests {
         let (_menu, items) = build_menu(t).unwrap();
         let key = TrayKey {
             status: TrayStatus::Recording,
+            icon: IconState::Recording,
             can_hide: true,
             hidden: true,
             recording: true,
@@ -717,6 +833,7 @@ mod tests {
         assert!(items.pause.is_enabled());
         let key = TrayKey {
             status: TrayStatus::Saving,
+            icon: IconState::Open,
             can_hide: true,
             hidden: false,
             recording: false,
@@ -736,6 +853,7 @@ mod tests {
     fn focus_raise_only_happens_for_explicit_user_actions() {
         assert!(focuses(&Action::Show));
         assert!(focuses(&Action::Open(crate::Mode::Photo)));
+        assert!(focuses(&Action::HotkeyOpen(crate::Mode::Photo)));
         assert!(focuses(&Action::Settings));
         assert!(focuses(&Action::Update));
         assert!(focuses(&Action::Quit));

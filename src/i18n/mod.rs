@@ -515,6 +515,16 @@ text! {
     window_app_group,
     close_hide_desc,
     close_quit_desc,
+    icon_visibility,
+    icons_both,
+    icons_taskbar,
+    icons_tray,
+    icons_none,
+    icons_both_desc,
+    icons_taskbar_desc,
+    icons_tray_desc,
+    icons_none_desc,
+    search_icon_visibility,
     search_always_on_top,
     search_self_capture,
     search_window_app,
@@ -560,7 +570,7 @@ pub enum Language {
     #[default]
     En,
 }
-pub const SEARCH_KEYS_GENERAL: &str = "ngôn ngữ khởi động đóng cửa sổ khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng";
+pub const SEARCH_KEYS_GENERAL: &str = "ngôn ngữ khởi động đóng cửa sổ biểu tượng taskbar khay khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng";
 pub fn text(vi: bool) -> &'static Text {
     Language::from_vi(vi).text()
 }

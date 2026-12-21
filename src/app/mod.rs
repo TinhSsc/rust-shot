@@ -46,6 +46,7 @@ pub enum Mode {
 type TrayKey = (
     Option<(bool, bool)>,
     lifecycle::TrayStatus,
+    lifecycle::IconState,
     bool,
     bool,
     crate::i18n::Language,
@@ -57,6 +58,7 @@ pub struct App {
     tips: Tooltips,
     bar: toolbar::State,
     hidden: bool,
+    minimized: bool,
     tray_hidden: bool,
     jobs: session::Jobs,
     setup_update: Option<crate::features::update::PendingUpdate>,
@@ -95,7 +97,7 @@ impl App {
             lifecycle::WindowAction::ShowWindow => self.show_window(),
             lifecycle::WindowAction::HideWindow => self.hide_window(),
             lifecycle::WindowAction::ToggleWindow => {
-                if self.hidden {
+                if self.hidden || self.minimized {
                     self.show_window()
                 } else {
                     self.hide_window()
@@ -113,6 +115,47 @@ impl App {
         self.tray_hidden = false;
         self.hidden = false;
         self.temp_open = false;
+        if self.minimized {
+            self.minimized = false;
+            self.shell.bus.restore();
+        }
+    }
+
+    /// Applies the `Hiển thị biểu tượng` setting immediately: creates or drops
+    /// the tray icon, toggles the taskbar button, and brings the NAV back when
+    /// no restore path is left.
+    fn apply_icon_visibility(&mut self) {
+        let visibility = self.bar.prefs.icon_visibility;
+        let t = self.bar.prefs.lang.text();
+        let tray_ok = self.shell.sync_tray_enabled(visibility.shows_tray(), t);
+        self.tray_ok = tray_ok;
+        shell::set_taskbar_visible(self.shell.bus.hwnd, visibility.shows_taskbar());
+        self.last_status = None;
+        if !self.can_restore_ui() {
+            self.show_window();
+        }
+    }
+
+    /// Opens the capture flow for `mode`. Only a hotkey launch while hidden
+    /// returns the NAV to the hidden state afterwards; an explicit launch keeps
+    /// the window open.
+    fn open_mode(&mut self, mode: Mode, from_hotkey: bool) {
+        if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
+            return;
+        }
+        let was_hidden = self.hidden || self.tray_hidden || self.minimized;
+        self.window_action(lifecycle::WindowAction::ShowWindow);
+        self.bar.pending_update_panel = false;
+        if was_hidden && from_hotkey {
+            self.temp_open = true;
+        }
+        self.bar.switch_mode(mode);
+        if self.jobs.video.is_some() && mode == Mode::Photo {
+            self.bar.selection = None;
+        }
+        self.bar.folded = false;
+        self.bar.panel = Panel::None;
+        self.bar.selecting = true;
     }
 
     fn hide_window(&mut self) {

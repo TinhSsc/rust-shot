@@ -19,6 +19,25 @@ pub enum CloseAction {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+pub enum IconVisibility {
+    #[default]
+    Both,
+    Taskbar,
+    Tray,
+    None,
+}
+
+impl IconVisibility {
+    pub fn shows_taskbar(self) -> bool {
+        matches!(self, Self::Both | Self::Taskbar)
+    }
+    pub fn shows_tray(self) -> bool {
+        matches!(self, Self::Both | Self::Tray)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum LaunchAction {
     #[default]
     Nothing,

@@ -1,4 +1,4 @@
-﻿use super::*;
+use super::*;
 
 #[test]
 fn settings_menu_drills_in_and_back() {
@@ -561,4 +561,51 @@ fn auto_fold_requires_three_uninterrupted_idle_seconds() {
         s.update_fold(15., false);
         assert!(!s.folded);
     }
+}
+
+#[test]
+fn icon_visibility_row_offers_four_choices_and_search_anchor() {
+    let vi_hits = options::search_hits("bieu tuong", true);
+    assert!(vi_hits
+        .iter()
+        .any(|h| h.anchor == "general.icons" && h.page == 0));
+    let en_hits = options::search_hits("taskbar", false);
+    assert!(en_hits
+        .iter()
+        .any(|h| h.anchor == "general.icons" && h.page == 0));
+
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.panel(Panel::Settings);
+    s.group = 0;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Hiển thị biểu tượng"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Taskbar và khay"), "{all:?}");
+    assert!(
+        all.iter()
+            .any(|t| t == "Hiện trên Taskbar và khay hệ thống."),
+        "{all:?}"
+    );
+    let row = text_rect(&out, "Taskbar và khay").center();
+    click_at(&ctx, &mut s, row);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    for label in [
+        "Taskbar và khay",
+        "Chỉ Taskbar",
+        "Chỉ khay hệ thống",
+        "Không hiển thị",
+    ] {
+        assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+    }
+    let option = text_rect(&out, "Không hiển thị").center();
+    click_at(&ctx, &mut s, option);
+    assert_eq!(
+        s.prefs.icon_visibility,
+        crate::settings::preferences::IconVisibility::None
+    );
 }
