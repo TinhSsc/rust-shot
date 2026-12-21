@@ -13,7 +13,6 @@ impl App {
                 }
             }
             Action::Show => self.window_action(lifecycle::WindowAction::ShowWindow),
-            Action::Hide => self.window_action(lifecycle::WindowAction::HideWindow),
             Action::Update => {
                 self.window_action(lifecycle::WindowAction::ShowWindow);
                 self.bar.panel = Panel::Update;
