@@ -20,7 +20,7 @@ The Release workflow runs automatically on pushes to `master`/`main` and tags `v
 2. `build-msix.ps1` renders `AppxManifest.xml`, packs the release EXE and assets with MakeAppx, signs and verifies with SignTool, and writes a SHA256 file.
 3. The unique versioned MSIX asset is uploaded to GitHub Releases. Existing feed-targeted packages are never overwritten.
 4. `verify-download.ps1` downloads the public asset anonymously and verifies checksum and signature.
-5. `publish-feed.ps1` generates the channel `.appinstaller`, commits it to `docs/` through the GitHub API, and waits until the fixed HTTPS feed serves the new version without redirects.
+5. `publish-feed.ps1` generates the channel `.appinstaller` and commits it to `docs/` through the GitHub API. The release calls it with `-NoVerify`, deploys `docs/` to GitHub Pages, then `verify-feeds.ps1` checks that every published feed matches the committed file.
 
 ## Standalone EXE builds (Velopack)
 
@@ -32,7 +32,7 @@ In addition to the MSIX package, the release workflow builds standalone Windows 
 
 The EXE artifacts are packed from `target/build-cache/release/rust-shot.exe` with `--runtime win-x64` and uploaded to the same rolling beta release as the MSIX. The portable ZIP is checked to contain `rust-shot.exe` before upload. The release workflow installs `vpk` with `dotnet tool install -g vpk --version 1.2.161`.
 
-`publish-velopack-feed.ps1` copies the generated Velopack feed into `docs/velopack/beta/releases.win.json` or `docs/velopack/stable/releases.win.json`, adds absolute GitHub download URLs, and verifies the public HTTPS feed. Setup uses the official Velopack updater with this feed. Portable builds compare the current version with the same feed and open the download link without applying files. Packaging installs keep their native Windows/Velopack install, uninstall and update UI; the app only opens its shared **Update** panel once after a version upgrade. The panel's **Uninstall** button opens Windows uninstall settings instead of replacing the native uninstaller.
+`publish-velopack-feed.ps1` copies the generated Velopack feed into `docs/velopack/beta/releases.win.json` or `docs/velopack/stable/releases.win.json` and adds absolute GitHub download URLs; the release calls it with `-NoVerify`, and the shared Pages deploy plus `verify-feeds.ps1` performs the verification. Setup uses the official Velopack updater with this feed. Portable builds compare the current version with the same feed and open the download link without applying files. Packaging installs keep their native Windows/Velopack install, uninstall and update UI; the app only opens its shared **Update** panel once after a version upgrade. The panel's **Uninstall** button opens Windows uninstall settings instead of replacing the native uninstaller.
 
 `build.rs` embeds `packaging/Assets/app.ico` into `rust-shot.exe`, and `vpk pack --icon` applies the same icon to `Setup.exe` and `Update.exe`. Windows Explorer still shows the generic archive icon for the `.zip` file itself; the `rust-shot.exe` inside it carries the logo.
 

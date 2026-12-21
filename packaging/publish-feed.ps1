@@ -6,7 +6,8 @@ param(
     [string]$Branch = 'master',
     [string]$Root = '.',
     [string]$Repo = $env:GITHUB_REPOSITORY,
-    [string]$Token = $env:GITHUB_TOKEN
+    [string]$Token = $env:GITHUB_TOKEN,
+    [switch]$NoVerify
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -48,6 +49,7 @@ try {
     }
     if ($sha) { $payload.sha = $sha }
     Invoke-RestMethod -Uri $uri -Headers $headers -Method Put -Body ($payload | ConvertTo-Json -Depth 5) -ContentType 'application/json' | Out-Null
+    if ($NoVerify) { return }
     $deadline = (Get-Date).AddMinutes(15)
     $verified = $false
     $lastReason = 'no response yet'
