@@ -414,13 +414,13 @@ fn anim_b_panel_open_and_close_use_cubic_out() {
     let open = sample_panel(&ctx, true, 0., BASE, PANEL_TEST_HZ);
     let close = sample_panel(&ctx, false, BASE as f64, BASE, PANEL_TEST_HZ);
     assert!(
-        sample_at(&open, 0.25) > 0.5 && sample_at(&close, 0.25) > 0.5,
+        sample_at(&open, 0.25) > 0.5 && sample_at(&close, 0.25) < 0.5,
         "both directions should lead early: open={:?} close={:?}",
         open,
         close
     );
     assert!(
-        sample_at(&open, 0.75) > 0.9 && sample_at(&close, 0.75) > 0.9,
+        sample_at(&open, 0.75) > 0.9 && sample_at(&close, 0.75) < 0.1,
         "both directions should settle smoothly: open={:?} close={:?}",
         open,
         close

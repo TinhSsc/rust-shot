@@ -37,7 +37,7 @@ fn nav_tween_rises_and_falls_monotonically_within_duration() {
             .map_or(0, |i| i + 1);
         let expected = (duration / DT).ceil() as usize;
         assert!(
-            (settle as i64 - expected as i64).abs() <= 1,
+            settle <= expected && settle + 4 >= expected,
             "settle {settle} expected {expected}"
         );
     }

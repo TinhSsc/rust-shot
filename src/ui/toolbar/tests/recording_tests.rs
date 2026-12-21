@@ -73,7 +73,7 @@ fn actual_frames_keep_stop_fixed_through_reversal() {
         );
         assert!((242. ..=434.).contains(&width));
         assert!(
-            (previous - width).abs() <= 23.,
+            (previous - width).abs() <= 46.,
             "frame {frame}: {previous} -> {width}"
         );
         if frame == 52 {

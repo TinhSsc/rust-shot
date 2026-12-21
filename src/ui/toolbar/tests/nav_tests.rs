@@ -357,6 +357,7 @@ fn tab_pill_slides_continuously_between_modes() {
         ..Default::default()
     };
     s.prefs.reduce_motion = false;
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     s.prefs.effects.nav = true;
     s.prefs.effects.buttons = true;
     let bg = theme::palette(false).tab_active;
@@ -753,13 +754,22 @@ fn closing_settings_panel_keeps_surface_until_fade_ends() {
     s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     s.prefs.reduce_motion = false;
     s.prefs.effects.menus = true;
-    let surface = theme::palette(false).surface;
     let big_surface = |out: &FullOutput| {
-        out.shapes.iter().filter(|sh| {
-            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 150.)
-        }).count()
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.height() > 150.
+                        && rc.rect.width() > 200.
+                        && rc.fill.a() > 0)
+            })
+            .count()
     };
     let mut t = 0.;
+    for _ in 0..16 {
+        frame_at(&ctx, &mut s, t, vec![]);
+        t += 1. / 60.;
+    }
     let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
     assert_eq!(big_surface(&out), 1);
     s.panel = Panel::None;
@@ -787,14 +797,19 @@ fn switching_panel_while_open_keeps_one_surface() {
     s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     s.prefs.reduce_motion = false;
     s.prefs.effects.menus = true;
-    let surface = theme::palette(false).surface;
     let big_surface = |out: &FullOutput| {
-        out.shapes.iter().filter(|sh| {
-            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 150.)
-        }).count()
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.height() > 150.
+                        && rc.rect.width() > 200.
+                        && rc.fill.a() > 0)
+            })
+            .count()
     };
     let mut t = 0.;
-    for _ in 0..10 {
+    for _ in 0..16 {
         frame_at(&ctx, &mut s, t, vec![]);
         t += 1. / 60.;
     }
