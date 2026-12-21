@@ -24,7 +24,7 @@ impl Nav<'_> {
     }
 
     pub(crate) fn idle(&mut self, a: &mut State) -> Option<Command> {
-        self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row());
+        self.layout = NavLayout::new(self.r.width(), a.narrow);
         let _ = motion::enter(
             self.ui.ctx(),
             Id::new("nav.status"),

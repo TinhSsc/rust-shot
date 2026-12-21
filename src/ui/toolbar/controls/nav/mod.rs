@@ -7,15 +7,13 @@ pub(super) const FADE_ZONE: f32 = 16.;
 pub(super) struct NavLayout {
     pub(super) width: f32,
     pub(super) w: f32,
-    pub(super) narrow: bool,
-    pub(super) recording: bool,
     pub(super) expand: f32,
     pub(super) extra: f32,
     pub(super) shift: f32,
 }
 
 impl NavLayout {
-    pub(super) fn new(width: f32, narrow: bool, recording: bool) -> Self {
+    pub(super) fn new(width: f32, narrow: bool) -> Self {
         let w = if narrow {
             width - (width - 124.).clamp(0., CLOSE_SLOT)
         } else {
@@ -32,8 +30,6 @@ impl NavLayout {
         Self {
             width,
             w,
-            narrow,
-            recording,
             expand,
             extra,
             shift,

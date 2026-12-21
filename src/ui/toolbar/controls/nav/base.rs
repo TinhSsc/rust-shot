@@ -180,12 +180,10 @@ impl Nav<'_> {
         } else {
             a.prefs.lang.text().collapse
         };
-        if a.countdown.is_none() && !a.starting() {
-            if self.button("fold", self.slot(x, 32.), tip) {
-                a.folded = !a.folded;
-                a.panel = Panel::None;
-                a.idle_since = None;
-            }
+        if a.countdown.is_none() && !a.starting() && self.button("fold", self.slot(x, 32.), tip) {
+            a.folded = !a.folded;
+            a.panel = Panel::None;
+            a.idle_since = None;
         }
         let instant = self.static_icons || self.moving || self.reduce;
         let target = if a.folded { 0. } else { 1. };
