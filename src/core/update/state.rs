@@ -1,4 +1,4 @@
-﻿use super::channels::{channel_for_package, ChannelKind};
+use super::channels::ChannelKind;
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -39,6 +39,22 @@ pub struct PackageIdentity {
     pub architecture: String,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Distribution {
+    #[default]
+    Msix,
+    Setup,
+    Portable,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstalledUpdate {
+    pub distribution: Distribution,
+    pub channel: Option<ChannelKind>,
+    pub version_label: String,
+    pub package: Option<PackageIdentity>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UpdateError {
     Network,
@@ -47,6 +63,7 @@ pub enum UpdateError {
     InvalidFeed,
     WrongIdentity,
     UnsupportedUrl,
+    NotInstalled,
 }
 
 impl UpdateError {
@@ -58,6 +75,7 @@ impl UpdateError {
             Self::InvalidFeed => "invalid-feed",
             Self::WrongIdentity => "wrong-identity",
             Self::UnsupportedUrl => "unsupported-url",
+            Self::NotInstalled => "not-installed",
         }
     }
 }
@@ -94,6 +112,7 @@ impl UpdateStatus {
 
 #[derive(Clone, Debug, Default)]
 pub struct UpdateUi {
+    pub distribution: Distribution,
     pub channel: Option<ChannelKind>,
     pub installed: Option<PackageIdentity>,
     pub status: UpdateStatus,
@@ -101,37 +120,72 @@ pub struct UpdateUi {
     pub last_checked: Option<chrono::DateTime<chrono::Local>>,
     pub last_success: Option<chrono::DateTime<chrono::Local>>,
     pub busy: bool,
+    pub installing: bool,
     pub install_failed: bool,
     pub notified_version: Option<Version4>,
+    pub version_text: Option<String>,
+    pub available_text: Option<String>,
+    pub download_url: Option<String>,
+    pub release_url: Option<String>,
 }
 
 impl UpdateUi {
+    #[cfg(test)]
     pub fn detect(installed: Option<PackageIdentity>) -> Self {
         let channel = installed
             .as_ref()
-            .and_then(|pkg| channel_for_package(&pkg.name));
+            .and_then(|pkg| super::channels::channel_for_package(&pkg.name));
+        let version_label = installed
+            .as_ref()
+            .map(|pkg| pkg.version.to_string())
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+        Self::from_identity(InstalledUpdate {
+            distribution: Distribution::Msix,
+            channel,
+            version_label,
+            package: installed,
+        })
+    }
+
+    pub fn from_identity(identity: InstalledUpdate) -> Self {
+        let status = if identity.channel.is_some() {
+            UpdateStatus::Idle
+        } else {
+            UpdateStatus::Unavailable
+        };
         Self {
-            status: if channel.is_some() {
-                UpdateStatus::Idle
-            } else {
-                UpdateStatus::Unavailable
-            },
-            next_due: channel.map(|_| Instant::now() + STARTUP_DELAY),
+            distribution: identity.distribution,
+            status,
+            next_due: identity.channel.map(|_| Instant::now() + STARTUP_DELAY),
             last_checked: None,
             last_success: None,
-            channel,
-            installed,
+            channel: identity.channel,
+            installed: identity.package,
             busy: false,
+            installing: false,
             install_failed: false,
             notified_version: None,
+            version_text: Some(identity.version_label),
+            available_text: None,
+            download_url: None,
+            release_url: None,
         }
     }
 
     pub fn version_label(&self) -> String {
+        if let Some(label) = &self.version_text {
+            return label.clone();
+        }
         self.installed
             .as_ref()
             .map(|pkg| pkg.version.to_string())
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned())
+    }
+
+    pub fn available_label(&self) -> Option<String> {
+        self.available_text
+            .clone()
+            .or_else(|| self.available_version().map(|version| version.to_string()))
     }
 
     pub fn has_update(&self) -> bool {
@@ -157,6 +211,10 @@ impl UpdateUi {
 
     pub fn begin_check(&mut self) {
         self.status = UpdateStatus::Checking;
+        self.available_text = None;
+        self.download_url = None;
+        self.release_url = None;
+        self.install_failed = false;
     }
 
     pub fn finish(&mut self, result: Result<CheckResult, UpdateError>, now: Instant) {
@@ -166,18 +224,26 @@ impl UpdateUi {
             Ok(CheckResult::UpToDate) => {
                 self.last_success = Some(at);
                 self.status = UpdateStatus::UpToDate;
+                self.available_text = None;
+                self.download_url = None;
+                self.release_url = None;
             }
             Ok(CheckResult::Available(version)) => {
                 self.last_success = Some(at);
                 self.status = UpdateStatus::Available(version);
             }
-            Err(error) => self.status = UpdateStatus::Failed(error),
+            Err(error) => {
+                self.status = UpdateStatus::Failed(error);
+                self.available_text = None;
+                self.download_url = None;
+                self.release_url = None;
+            }
         }
         self.next_due = Some(now + CHECK_INTERVAL);
     }
 
     pub fn install_ready(&self) -> bool {
-        !self.busy
+        !self.busy && !self.installing
     }
 
     pub fn note_install_failed(&mut self, failed: bool) {

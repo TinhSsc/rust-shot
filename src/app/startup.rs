@@ -45,7 +45,16 @@ impl App {
             .area
             .filter(|r| r.intersection(overlay.screen) == Some(*r) && prefs.remember_area);
         let pos = prefs.position.filter(|_| prefs.remember_position);
-        let bar = startup_bar(&prefs, &shell, autostart);
+        let mut bar = startup_bar(&prefs, &shell, autostart);
+        let upgraded = crate::features::update::note_startup_version(
+            &mut bar.prefs.last_run_version,
+            &bar.update,
+        );
+        bar.pending_update_panel = upgraded && hidden;
+        if upgraded && !hidden {
+            bar.panel = crate::ui::toolbar::Panel::Update;
+            bar.update_from_about = false;
+        }
         crate::logging::event(
             "NAV",
             &format!(
@@ -69,6 +78,7 @@ impl App {
             hidden,
             tray_hidden: hidden,
             jobs: Default::default(),
+            setup_update: None,
             anchor: None,
             quitting: false,
             pos,
@@ -144,7 +154,9 @@ fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::
         sc_errors: shell.errors.clone(),
         shortcuts_page: Some(crate::features::shortcuts::adapter::page),
         export_page: Some(crate::features::export::adapter::page),
-        update: crate::core::update::UpdateUi::detect(crate::platform::package::current()),
+        update: crate::core::update::UpdateUi::from_identity(
+            crate::features::update::detect_installed(),
+        ),
         ..toolbar::State::idle(prefs.clone())
     };
     if autostart {

@@ -233,3 +233,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $msixUrl = "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.release_tag }}/${{ steps.msix.outputs.msix_name }}"
           & ./packaging/publish-feed.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -MsixUrl $msixUrl -Branch "$env:PAGES_BRANCH" -Root .
+
+      - name: Publish Velopack feed on GitHub Pages
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $channel = if ("${{ steps.meta.outputs.channel }}" -eq "tag") { "stable" } else { "beta" }
+          & ./packaging/publish-velopack-feed.ps1 -Channel $channel -ReleaseTag "${{ steps.meta.outputs.release_tag }}" -Branch "$env:PAGES_BRANCH" -Root .

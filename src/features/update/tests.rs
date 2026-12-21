@@ -83,3 +83,108 @@ fn feed_size_limit_is_enforced() {
         Err(UpdateError::TooLarge)
     );
 }
+
+use super::identity;
+use super::pages;
+use super::portable;
+use crate::core::update::{Distribution, InstalledUpdate, UpdateUi};
+use crate::settings::preferences::LastRunVersion;
+
+fn pages_feed(version: &str, url: &str) -> Vec<u8> {
+    format!(
+        r#"{{"Assets":[{{"PackageId":"rust-shot","Version":"{version}","Type":"Full","FileName":"rust-shot-{version}-full.nupkg","SHA1":"abc","SHA256":"def","Size":123,"Url":"{url}"}}],"PortableUrl":"https://github.com/TinhSsc/rust-shot/releases/download/beta/rust-shot-win-Portable.zip","ReleaseUrl":"https://github.com/TinhSsc/rust-shot/releases/tag/beta"}}"#
+    )
+    .into_bytes()
+}
+
+#[test]
+fn pages_feed_parses_assets_and_download_links() {
+    let bytes = pages_feed(
+        "0.3.0-beta.42",
+        "https://github.com/TinhSsc/rust-shot/releases/download/beta/rust-shot-0.3.0-beta.42-full.nupkg",
+    );
+    let feed = pages::parse(&bytes).unwrap();
+    assert_eq!(feed.assets.len(), 1);
+    assert_eq!(
+        feed.latest_full().map(|(_, version)| version.to_string()),
+        Some("0.3.0-beta.42".to_owned())
+    );
+    assert!(feed.portable_url.is_some());
+    assert!(feed.release_url.is_some());
+    let check = portable::evaluate(&feed, "0.3.0-beta.41").unwrap();
+    assert_eq!(
+        check.available.map(|available| available.label),
+        Some("0.3.0-beta.42".to_owned())
+    );
+    assert!(portable::evaluate(&feed, "0.3.0-beta.42")
+        .unwrap()
+        .available
+        .is_none());
+}
+
+#[test]
+fn pages_feed_rejects_invalid_payloads_and_foreign_links() {
+    assert!(matches!(pages::parse(b"{}"), Err(UpdateError::InvalidFeed)));
+    assert!(matches!(
+        pages::parse(br#"{"Assets":[]}"#),
+        Err(UpdateError::InvalidFeed)
+    ));
+    let feed = pages::parse(
+        br#"{"Assets":[{"PackageId":"rust-shot","Version":"0.3.0-beta.42","Type":"Full","FileName":"a-full.nupkg","Url":"https://example.com/a.nupkg"}],"PortableUrl":"https://example.com/a.zip"}"#,
+    )
+    .unwrap();
+    assert!(feed.assets[0].url.is_none());
+    assert!(feed.portable_url.is_none());
+}
+
+#[test]
+fn build_id_fallback_recognizes_each_beta_and_stable() {
+    assert_eq!(
+        identity::fallback_version("beta-42-16c0fa5"),
+        format!("{}-beta.42", env!("CARGO_PKG_VERSION"))
+    );
+    assert_eq!(identity::fallback_version("tag-v0.3.0-16c0fa5"), "0.3.0");
+    assert_eq!(identity::fallback_version("dev"), env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        identity::channel_for_version("0.3.0-beta.42", "beta-42-16c0fa5"),
+        ChannelKind::Beta
+    );
+    assert_eq!(
+        identity::channel_for_version("0.3.0", "tag-v0.3.0-16c0fa5"),
+        ChannelKind::Tag
+    );
+    assert_eq!(
+        identity::version_key("0.3.0-beta.42"),
+        Some(Version4([0, 3, 0, 42]))
+    );
+}
+
+#[test]
+fn startup_upgrade_opens_only_once_and_keeps_distribution_marks_separate() {
+    let mut last = LastRunVersion::default();
+    let mut portable = UpdateUi::from_identity(InstalledUpdate {
+        distribution: Distribution::Portable,
+        channel: Some(ChannelKind::Beta),
+        version_label: "0.3.0-beta.42".into(),
+        package: None,
+    });
+    assert!(!identity::note_startup_version(&mut last, &portable));
+    assert_eq!(last.portable.as_deref(), Some("0.3.0-beta.42"));
+    assert!(!identity::note_startup_version(&mut last, &portable));
+
+    portable.version_text = Some("0.3.0-beta.43".into());
+    assert!(identity::note_startup_version(&mut last, &portable));
+    assert_eq!(last.portable.as_deref(), Some("0.3.0-beta.43"));
+    assert!(last.msix.is_none());
+    assert!(last.setup.is_none());
+
+    let msix = UpdateUi::from_identity(InstalledUpdate {
+        distribution: Distribution::Msix,
+        channel: Some(ChannelKind::Beta),
+        version_label: "0.3.0.32".into(),
+        package: None,
+    });
+    assert!(!identity::note_startup_version(&mut last, &msix));
+    assert_eq!(last.portable.as_deref(), Some("0.3.0-beta.43"));
+    assert_eq!(last.msix.as_deref(), Some("0.3.0.32"));
+}

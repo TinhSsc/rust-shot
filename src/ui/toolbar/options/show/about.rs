@@ -48,7 +48,13 @@ fn status_summary(a: &State, vi: bool, pp: &theme::Palette) -> (String, Color32)
         UpdateStatus::Idle => t.update_not_checked_yet.to_owned(),
         UpdateStatus::Checking => t.checking_for_updates.to_owned(),
         UpdateStatus::UpToDate => t.you_are_up_to_date.to_owned(),
-        UpdateStatus::Available(version) => format!("{} {version}", t.update_available),
+        UpdateStatus::Available(version) => format!(
+            "{} {}",
+            t.update_available,
+            a.update
+                .available_label()
+                .unwrap_or_else(|| version.to_string())
+        ),
         UpdateStatus::Failed(error) => format!(
             "{}: {}",
             t.could_not_check_for_updates,
@@ -193,6 +199,7 @@ fn update_block(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
                 .color(pp.muted),
         );
         if ui.button(t.update_title).clicked() {
+            a.pending_update_panel = false;
             a.panel = Panel::Update;
             a.update_from_about = true;
         }

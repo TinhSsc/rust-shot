@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::update::Distribution;
 use crate::ui::toolbar::{self, Panel};
 use eframe::egui;
 use shell::Action;
@@ -312,7 +313,7 @@ impl App {
         }
     }
 
-    fn update_busy(&self) -> bool {
+    pub(super) fn update_busy(&self) -> bool {
         self.jobs.video.is_some()
             || !self.jobs.photos.is_empty()
             || self.jobs.pending.is_some()
@@ -330,17 +331,39 @@ impl App {
         ) {
             return;
         }
-        let (Some(pkg), Some(channel)) =
-            (self.bar.update.installed.clone(), self.bar.update.channel)
-        else {
+        let Some(channel) = self.bar.update.channel else {
             return;
         };
+        if self.bar.update.distribution == Distribution::Msix && self.bar.update.installed.is_none()
+        {
+            return;
+        }
         self.bar.update.begin_check();
         let bus = self.shell.bus.clone();
-        std::thread::spawn(move || {
-            let result = crate::features::update::check(&pkg, channel);
-            bus.send(shell::Action::UpdateChecked(result));
-        });
+        match self.bar.update.distribution {
+            Distribution::Msix => {
+                let Some(pkg) = self.bar.update.installed.clone() else {
+                    return;
+                };
+                std::thread::spawn(move || {
+                    let result = crate::features::update::check(&pkg, channel);
+                    bus.send(shell::Action::UpdateChecked(result));
+                });
+            }
+            Distribution::Setup => {
+                std::thread::spawn(move || {
+                    let result = crate::features::update::check_setup(channel);
+                    bus.send(shell::Action::SetupUpdateChecked(result));
+                });
+            }
+            Distribution::Portable => {
+                let label = self.bar.update.version_label();
+                std::thread::spawn(move || {
+                    let result = crate::features::update::check_portable(channel, &label);
+                    bus.send(shell::Action::PortableUpdateChecked(result));
+                });
+            }
+        }
     }
 
     pub(super) fn install_update(&mut self) {
@@ -348,7 +371,72 @@ impl App {
         if !self.bar.update.install_ready() {
             return;
         }
-        self.open_update_feed();
+        self.bar.update.install_failed = false;
+        match self.bar.update.distribution {
+            Distribution::Msix => self.open_update_feed(),
+            Distribution::Portable => {
+                let url = self
+                    .bar
+                    .update
+                    .download_url
+                    .clone()
+                    .or_else(|| self.bar.update.release_url.clone())
+                    .unwrap_or_else(|| "https://github.com/TinhSsc/rust-shot/releases".to_owned());
+                let ok = crate::platform::open::uri(&url);
+                self.bar.update.note_install_failed(!ok);
+            }
+            Distribution::Setup => {
+                if self
+                    .setup_update
+                    .as_ref()
+                    .is_some_and(|pending| pending.downloaded)
+                {
+                    self.apply_setup_update();
+                    return;
+                }
+                let Some(channel) = self.bar.update.channel else {
+                    return;
+                };
+                let Some(info) = self
+                    .setup_update
+                    .as_ref()
+                    .map(|pending| pending.info.clone())
+                else {
+                    return;
+                };
+                self.bar.update.installing = true;
+                let bus = self.shell.bus.clone();
+                std::thread::spawn(move || {
+                    let result = crate::features::update::download_setup(channel, &info);
+                    bus.send(shell::Action::SetupUpdateDownloaded(result));
+                });
+            }
+        }
+    }
+
+    pub(super) fn apply_setup_update(&mut self) {
+        let Some(channel) = self.bar.update.channel else {
+            return;
+        };
+        let Some(info) = self
+            .setup_update
+            .as_ref()
+            .map(|pending| pending.info.clone())
+        else {
+            return;
+        };
+        self.bar.update.installing = true;
+        match crate::features::update::apply_setup(channel, &info) {
+            Ok(()) => {
+                crate::logging::event("UPDATE", "setup-apply");
+                self.request_quit();
+            }
+            Err(error) => {
+                self.bar.update.installing = false;
+                self.bar.update.install_failed = true;
+                crate::logging::event("UPDATE", error.code());
+            }
+        }
     }
 
     fn open_update_feed(&mut self) {

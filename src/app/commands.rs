@@ -1,6 +1,6 @@
-﻿use super::*;
+use super::*;
 use crate::platform::overlay::Drag;
-use crate::ui::toolbar::{Command, Panel};
+use crate::ui::toolbar::{Command, NoticeKind, Panel};
 use shell::Action;
 impl App {
     pub(super) fn stop_video(&mut self) {
@@ -112,6 +112,12 @@ impl App {
             Command::RetrySave => self.retry_save(),
             Command::InstallUpdate => self.install_update(),
             Command::CheckUpdate => self.check_update(),
+            Command::OpenUpdatePanel => {
+                self.bar.pending_update_panel = false;
+                self.bar.panel = Panel::Update;
+                self.bar.update_from_about = false;
+                self.bar.notices.retain(|n| n.kind != NoticeKind::Update);
+            }
             Command::OpenUrl(url) => {
                 let _ = crate::platform::open::uri(&url);
             }

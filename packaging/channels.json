@@ -8,7 +8,9 @@
     "feed_url": "https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller",
     "feed_file": "docs/RustShot-beta.appinstaller",
     "startup_task": "RustShotStartup",
-    "release_tag": "beta"
+    "release_tag": "beta",
+    "velopack_base_url": "https://tinhssc.github.io/rust-shot/velopack/beta",
+    "velopack_feed_file": "docs/velopack/beta/releases.win.json"
   },
   "tag": {
     "package_name": "TinhSsc.RustShot",
@@ -19,6 +21,8 @@
     "feed_url": "https://tinhssc.github.io/rust-shot/RustShot.appinstaller",
     "feed_file": "docs/RustShot.appinstaller",
     "startup_task": "RustShotStartup",
-    "release_tag": null
+    "release_tag": null,
+    "velopack_base_url": "https://tinhssc.github.io/rust-shot/velopack/stable",
+    "velopack_feed_file": "docs/velopack/stable/releases.win.json"
   }
 }
