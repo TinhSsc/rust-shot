@@ -4,16 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rust Shot — Screenshots and screen recording for Windows</title>
-  <meta name="description" content="Rust Shot captures a region, a window or the full screen and records video on Windows. Installed and updated through Windows App Installer.">
+  <meta name="description" content="Rust Shot captures a region, a window or the full screen and records video with microphone and system audio on Windows. Install via MSIX, Setup.exe or portable ZIP.">
+  <link rel="canonical" href="https://tinhssc.github.io/rust-shot/">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <meta name="theme-color" content="#F0531F">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rust Shot">
+  <meta property="og:locale" content="en_US">
   <meta property="og:title" content="Rust Shot — capture and record on Windows">
-  <meta property="og:description" content="One small bar for screenshots and screen recording. Installed and updated through Windows App Installer.">
-  <meta property="og:image" content="media/tutorial-poster.png">
+  <meta property="og:description" content="One small bar for screenshots and screen recording with optional mic and system audio. MSIX, Setup.exe and portable builds share one update panel.">
+  <meta property="og:image" content="https://tinhssc.github.io/rust-shot/media/tutorial-poster.png">
+  <meta property="og:image:alt" content="Rust Shot in Photo mode above a sample document">
   <meta property="og:url" content="https://tinhssc.github.io/rust-shot/">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Rust Shot — capture and record on Windows">
+  <meta name="twitter:description" content="Screenshots and screen recording in one small bar, with mic and system audio, multi-format exports and automatic FFmpeg setup.">
+  <meta name="twitter:image" content="https://tinhssc.github.io/rust-shot/media/tutorial-poster.png">
   <script>document.documentElement.classList.replace('no-js', 'js');</script>
   <script type="application/ld+json">
   {
@@ -22,11 +29,24 @@
     "name": "Rust Shot",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "0.3.0",
+    "softwareVersion": "0.3.0.42",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://tinhssc.github.io/rust-shot/",
     "downloadUrl": "https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller",
-    "description": "Capture a screenshot or record a selected area on Windows, installed and updated through Windows App Installer."
+    "releaseNotes": "https://github.com/TinhSsc/rust-shot/releases",
+    "screenshot": "https://tinhssc.github.io/rust-shot/media/tutorial-poster.png",
+    "inLanguage": ["en", "vi"],
+    "description": "Capture a screenshot or record a selected area on Windows with optional microphone and system audio. Install through Windows App Installer, Setup.exe or a portable ZIP.",
+    "featureList": [
+      "Area, window, monitor and full-screen capture",
+      "PNG, JPEG and WebP output",
+      "Video recording with pause, resume and countdown",
+      "Microphone and system audio capture with optional split tracks",
+      "Up to three video outputs with platform templates",
+      "Automatic FFmpeg setup",
+      "Clipboard copy and recent files",
+      "Vietnamese and English UI with eleven themes"
+    ]
   }
   </script>
 </head>
@@ -53,6 +73,10 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
     <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 12h3"/><path d="M14 12h3"/><path d="M7 15h6"/><path d="M16 15h1"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -67,6 +91,7 @@
       <nav class="nav-links" id="nav" aria-label="Primary">
         <a href="#screens">Screenshots</a>
         <a href="#features">Features</a>
+        <a href="#start">Get started</a>
         <a href="#guide">Guide</a>
         <a href="#changelog">Changelog</a>
         <a href="#faq">FAQ</a>
@@ -82,9 +107,9 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow"><span class="dot"></span>Windows · Beta 0.3.0</span>
+          <span class="eyebrow"><span class="dot"></span>Windows · Beta <span data-release-version>0.3.0.42</span></span>
           <h1>Screenshots and recording, <span class="accent">minus the clutter.</span></h1>
-          <p class="lead">Rust Shot lives in one small bar: grab a region, a window or the whole screen, copy it, or record video. Installed and updated through Windows App Installer.</p>
+          <p class="lead">Rust Shot lives in one small bar: grab a region, a window or the whole screen, copy it, or record video with optional microphone and system audio. Recording components prepare themselves, and updates work the same across MSIX, Setup and portable builds.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="RustShot-beta.appinstaller">
               <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
@@ -101,7 +126,8 @@
           </div>
           <div class="hero-meta">
             <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>Windows 10 1809+ / 11</span>
-            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg>MSIX auto-update</span>
+            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg>Updates on every build</span>
+            <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>FFmpeg prepared automatically</span>
             <span class="chip"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>GPL-3.0</span>
           </div>
         </div>
@@ -146,15 +172,22 @@
               <div class="panel-copy">
                 <p class="panel-kicker">Video</p>
                 <h3>Press record, keep moving.</h3>
-                <p>Record a selected area, pause and resume whenever you need, then save the clip. Bring your own FFmpeg with the encoder you want to use.</p>
+                <p>Record a selected area, pause and resume whenever you need, then save the clip. Add microphone and system audio, or keep them as separate tracks. FFmpeg is prepared for you in the background.</p>
               </div>
               <figure class="panel-media"><img src="media/video-area-demo.webp" alt="Selecting a video recording area in Rust Shot" loading="lazy"></figure>
             </div>
             <div class="panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" tabindex="0">
               <div class="panel-copy">
                 <p class="panel-kicker">Formats</p>
-                <h3>Choose the right format.</h3>
-                <p>PNG keeps transparency, JPEG trades a little quality for a smaller file, and WebP is ready for the web.</p>
+                <h3>One take, several outputs.</h3>
+                <p>PNG keeps transparency, JPEG trades a little quality for a smaller file, and WebP is ready for the web. For video, export up to three files at different ratios and formats from a single recording.</p>
+              </div>
+              <div class="format-mock" aria-hidden="true">
+                <div class="fm-head"><span>One take · Three ratios</span><span class="fm-pill">3 files</span></div>
+                <div class="fm-row"><strong>YouTube</strong><span>1920 × 1080 · MP4</span></div>
+                <div class="fm-row"><strong>TikTok</strong><span>1080 × 1920 · MP4</span></div>
+                <div class="fm-row"><strong>Square</strong><span>1080 × 1080 · MP4</span></div>
+                <p class="fm-note">MP4 · MKV · WebM · PNG · JPEG · WebP</p>
               </div>
             </div>
             <div class="panel" id="panel-save" role="tabpanel" aria-labelledby="tab-save" tabindex="0">
@@ -175,18 +208,38 @@
         <div class="section-head">
           <p class="kicker">What is inside</p>
           <h2>Small bar. Full toolkit.</h2>
-          <p>Built for quick captures: choose the scope, take the shot, and get out of the way.</p>
+          <p>Built for quick captures, with the recording and export controls you need when a screenshot is not enough.</p>
         </div>
         <div class="features">
           <article class="feature feature--wide">
             <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg></span>
             <h3>Every capture scope</h3>
-            <p>Area, active window, a single monitor or the whole screen. Keyboard selection works too: arrows to move, Space for the corner, Enter to confirm.</p>
+            <p>Area, active window, a single monitor or the whole screen. Keyboard selection works too: arrows to move, Space for the corner, Tab to switch adjustments and Enter to confirm.</p>
             <div class="bar-mock" aria-hidden="true">
               <span class="bm-seg active">Photo</span>
               <span class="bm-seg">Video</span>
-              <span class="bm-scope">Area ▾</span>
+              <span class="bm-scope">Area <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></span>
             </div>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></span>
+            <h3>Audio that stays in sync</h3>
+            <p>Microphone and system audio are independent and off by default. Pick devices, set levels, split them into separate tracks, and record a 10-second test clip before going live.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg></span>
+            <h3>Three outputs from one take</h3>
+            <p>Record once and export up to three files at different ratios and formats — MP4, MKV or WebM — with templates such as YouTube, TikTok and square, plus shared quality presets.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg></span>
+            <h3>Pause, resume, countdown</h3>
+            <p>Pause and resume without breaking the clip, add a countdown before recording, and keep the cursor in frame when you want it.</p>
+          </article>
+          <article class="feature">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <h3>FFmpeg prepared for you</h3>
+            <p>Rust Shot downloads and verifies its own FFmpeg in the background, so there is no PATH setup. Prefer your own build? Point to it under Settings → About → FFmpeg.</p>
           </article>
           <article class="feature">
             <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg></span>
@@ -196,17 +249,22 @@
           <article class="feature">
             <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg></span>
             <h3>Shortcuts and save folders</h3>
-            <p>Set global keyboard shortcuts and choose where each kind of file goes.</p>
+            <p>Pick shortcuts on first run, replace conflicting Windows shortcuts, and choose separate folders for screenshots and videos.</p>
           </article>
           <article class="feature">
             <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg></span>
             <h3>Themes and two languages</h3>
-            <p>Vietnamese and English, with light, dark and colour themes that update instantly.</p>
+            <p>Eleven themes — including Ember, Ocean, Mono and Blush — plus six fonts, Vietnamese and English, updating instantly.</p>
           </article>
           <article class="feature">
-            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg></span>
-            <h3>Recording with pause</h3>
-            <p>Record a region, pause and resume, and save the result with the encoder you configured.</p>
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></span>
+            <h3>Show app in captures</h3>
+            <p>Turn on <strong>Show app in captures</strong> to keep the Rust Shot bar and selection area visible in screenshots and videos. Off by default.</p>
+          </article>
+          <article class="feature feature--wide">
+            <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+            <h3>One update panel, three builds</h3>
+            <p>MSIX, Setup.exe and portable builds all share the same <strong>Update</strong> panel. It opens once after an upgrade, checks for new versions, and lets installed builds launch Windows uninstall from one place.</p>
           </article>
         </div>
       </div>
@@ -222,22 +280,40 @@
           <div class="step">
             <span class="num" aria-hidden="true"></span>
             <h3>Install the beta</h3>
-            <p>Open the installer, review the publisher and choose <strong>Install</strong> in Windows App Installer.</p>
+            <p>Open the App Installer link, review the publisher and choose <strong>Install</strong>. Prefer a classic installer or no install? Grab Setup.exe or the portable ZIP from Releases.</p>
           </div>
           <div class="step">
             <span class="num" aria-hidden="true"></span>
             <h3>Capture something</h3>
-            <p>Launch Rust Shot, choose <strong>Photo</strong>, drag an area and release the mouse.</p>
+            <p>Launch Rust Shot, choose <strong>Photo</strong>, drag an area and release the mouse. The first launch offers a shortcut setup step.</p>
           </div>
           <div class="step">
             <span class="num" aria-hidden="true"></span>
-            <h3>Find the file</h3>
-            <p>Open <strong>Save locations</strong>. Windows keeps the app updated in the background.</p>
+            <h3>Record or share</h3>
+            <p>Switch to <strong>Video</strong> and choose your area. FFmpeg prepares itself the first time; pick microphone or system audio if you need it. Files land in <strong>Save locations</strong>.</p>
           </div>
+        </div>
+        <div class="install-options">
+          <article class="install-card">
+            <span class="tag">Recommended</span>
+            <h3>MSIX · App Installer</h3>
+            <p>Installs per Windows and updates automatically in the background. Best for most people.</p>
+            <a class="btn btn-secondary btn-sm" href="RustShot-beta.appinstaller">Install Beta <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </article>
+          <article class="install-card">
+            <h3>Setup.exe · Velopack</h3>
+            <p>Classic installer with a built-in updater. The <strong>Update</strong> panel handles checks, installs and uninstall.</p>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/TinhSsc/rust-shot/releases">Browse releases <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </article>
+          <article class="install-card">
+            <h3>Portable ZIP</h3>
+            <p>Unzip and run without installing. Portable builds check for updates and open the download link.</p>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/TinhSsc/rust-shot/releases">Browse releases <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </article>
         </div>
         <div class="callout">
           <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg></span>
-          <p><strong>Requirements:</strong> 64-bit Windows 10 version 1809 or later, or Windows 11. Recording needs an external FFmpeg executable with the selected encoder on <code>PATH</code> — the MSIX program folder is not writable.</p>
+          <p><strong>Requirements:</strong> 64-bit Windows 10 version 1809 or later, or Windows 11. FFmpeg is prepared automatically on first video use — no PATH setup needed. You can still choose your own <code>ffmpeg.exe</code> under Settings → About → FFmpeg.</p>
         </div>
       </div>
     </section>
@@ -247,7 +323,7 @@
         <div class="section-head">
           <p class="kicker">Documentation</p>
           <h2>Watch it, then read it.</h2>
-          <p>The tutorial and the full user guide cover the bar, saving, recording and troubleshooting.</p>
+          <p>The tutorial and the full user guide cover the bar, saving, recording, audio, outputs and troubleshooting.</p>
         </div>
         <div class="guide-grid">
           <a class="tutorial" href="media/tutorial.mp4">
@@ -256,10 +332,13 @@
             <span class="label">Watch the tutorial</span>
           </a>
           <div class="guide-links">
-            <a class="guide-link" href="user-guide.html#install-and-start"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Install &amp; start<small>First launch and language</small></span></a>
+            <a class="guide-link" href="user-guide.html#install-and-start"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Install &amp; start<small>Builds, first launch, uninstall</small></span></a>
             <a class="guide-link" href="user-guide.html#take-your-first-screenshot"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg><span>Capture<small>Area, window, screen</small></span></a>
             <a class="guide-link" href="user-guide.html#save-and-copy"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg><span>Save &amp; copy<small>Formats and clipboard</small></span></a>
-            <a class="guide-link" href="user-guide.html#record-your-screen"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg><span>Record<small>FFmpeg and pause</small></span></a>
+            <a class="guide-link" href="user-guide.html#record-your-screen"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg><span>Record<small>Pause, resume, save</small></span></a>
+            <a class="guide-link" href="user-guide.html#audio"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span>Audio<small>Mic, system audio, split tracks</small></span></a>
+            <a class="guide-link" href="user-guide.html#configure-video-outputs"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><span>Video outputs<small>Templates and up to 3 files</small></span></a>
+            <a class="guide-link" href="user-guide.html#keyboard-shortcuts"><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg><span>Shortcuts<small>Defaults and conflicts</small></span></a>
             <a class="guide-link" href="user-guide.html#troubleshooting"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg><span>Troubleshooting<small>Common fixes</small></span></a>
             <a class="guide-link" href="media/tutorial.en.vtt"><svg class="ico" aria-hidden="true"><use href="#i-captions"/></svg><span>Captions<small>English subtitles</small></span></a>
           </div>
@@ -272,57 +351,59 @@
         <div class="section-head">
           <p class="kicker">Changelog</p>
           <h2>What changed, build by build.</h2>
-          <p>Beta builds are published automatically from <code>master</code>. The full history lives on GitHub Releases.</p>
+          <p>Beta builds are published automatically from <code>master</code>. The latest builds are refreshed from GitHub Releases when the page loads.</p>
         </div>
         <div class="changelog">
           <div class="highlights">
-            <span class="ver">Current beta · 0.3.0</span>
+            <span class="ver">Current beta · <span data-release-version>0.3.0.42</span></span>
             <h3>Highlights</h3>
             <ul>
               <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Area, window, monitor and full-screen capture</li>
               <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>PNG, JPEG and WebP output</li>
               <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Clipboard copy and recent files</li>
-              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Recording with pause and resume</li>
-              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Custom save folders and keyboard shortcuts</li>
-              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Vietnamese and English UI, light and dark themes</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Recording with pause, resume and countdown</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Microphone and system audio, optional split tracks</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Up to three video outputs with platform templates</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Automatic FFmpeg setup and unified updates</li>
+              <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Vietnamese and English UI, eleven themes</li>
             </ul>
             <p class="note">Highlights describe the current beta feature set, not a per-build diff.</p>
           </div>
           <div>
-            <ol class="timeline">
+            <ol class="timeline" data-release-list>
               <li class="latest">
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.26</span><span class="badge">Latest</span><span class="date"><time datetime="2026-12-20T18:26:33Z">20 Dec 2026</time></span></div>
-                <p>Automated beta build · MSIX + portable EXE · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.26">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.42</span><span class="badge">Latest</span><span class="date"><time datetime="2026-12-21T12:27:29Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · MSIX + Setup.exe + portable ZIP · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.42">Release notes</a></p>
               </li>
               <li>
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.25</span><span class="date"><time datetime="2026-12-20T18:03:38Z">20 Dec 2026</time></span></div>
-                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.25">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.41</span><span class="date"><time datetime="2026-12-21T12:17:18Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.41">Release notes</a></p>
               </li>
               <li>
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.24</span><span class="date"><time datetime="2026-12-20T17:49:28Z">20 Dec 2026</time></span></div>
-                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.24">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.40</span><span class="date"><time datetime="2026-12-21T12:11:37Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.40">Release notes</a></p>
               </li>
               <li>
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.23</span><span class="date"><time datetime="2026-12-20T17:31:07Z">20 Dec 2026</time></span></div>
-                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.23">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.39</span><span class="date"><time datetime="2026-12-21T12:01:40Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.39">Release notes</a></p>
               </li>
               <li>
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.22</span><span class="date"><time datetime="2026-12-20T16:42:18Z">20 Dec 2026</time></span></div>
-                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.22">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.38</span><span class="date"><time datetime="2026-12-21T11:56:08Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.38">Release notes</a></p>
               </li>
               <li>
                 <span class="dot" aria-hidden="true"></span>
-                <div class="row"><span class="v">0.3.0.21</span><span class="date"><time datetime="2026-12-19T19:53:25Z">19 Dec 2026</time></span></div>
-                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.21">Release notes</a></p>
+                <div class="row"><span class="v">0.3.0.37</span><span class="date"><time datetime="2026-12-21T11:07:29Z">21 Dec 2026</time></span></div>
+                <p>Automated beta build · <a href="https://github.com/TinhSsc/rust-shot/releases/tag/beta-0.3.0.37">Release notes</a></p>
               </li>
             </ol>
             <div class="changelog-actions">
-              <a class="btn btn-secondary btn-sm" href="https://github.com/TinhSsc/rust-shot/releases">View all 21 releases <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/TinhSsc/rust-shot/releases">View all releases <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             </div>
           </div>
         </div>
@@ -338,23 +419,31 @@
         <div class="faq">
           <details>
             <summary>Which Windows versions are supported?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer">64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer.</div>
+            <div class="answer">64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer, or use Setup.exe / the portable ZIP from Releases.</div>
           </details>
           <details>
-            <summary>Do I need FFmpeg to record?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer">Yes, for recording. Rust Shot uses an external FFmpeg executable with your chosen encoder available on <code>PATH</code>, because the MSIX program folder is read-only.</div>
+            <summary>Do I need to install FFmpeg to record?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">No. Rust Shot prepares FFmpeg automatically in the background the first time you need video, and verifies the download. If you already have your own build, choose it under Settings → About → FFmpeg; Rust Shot will leave your existing copies alone.</div>
+          </details>
+          <details>
+            <summary>Can I record microphone and system audio?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">Yes. Microphone and system audio are independent toggles, both off by default. Choose the input and output devices, set each level, optionally save them as separate tracks, and use the short test recording to check the result before a real take.</div>
           </details>
           <details>
             <summary>How do updates work?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer">Windows App Installer keeps the beta updated in the background. The app's About page links to the same update feed.</div>
+            <div class="answer">Every build has the same <strong>Update</strong> panel. MSIX builds update through Windows App Installer, Setup.exe builds update in place, and portable builds check for updates and open the download link. After an upgrade the panel opens once on the next visible launch.</div>
           </details>
           <details>
-            <summary>Where are screenshots saved?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer">In the folder shown under Save locations. You can change save locations in settings; automatic saving and clipboard copying are separate options.</div>
+            <summary>Where are screenshots and videos saved?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">In the folders shown under Save locations. You can set separate destinations for photos and videos; automatic saving and clipboard copying are separate options.</div>
           </details>
           <details>
             <summary>Is there a portable version?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
-            <div class="answer">Yes. Release assets include an installer and a portable ZIP alongside the MSIX update feed.</div>
+            <div class="answer">Yes. Each release includes the MSIX package, a Velopack Setup.exe and a portable ZIP. The portable build is not registered for uninstall — delete its folder to remove it.</div>
+          </details>
+          <details>
+            <summary>How do I uninstall Rust Shot?<svg class="plus" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <div class="answer">Open the <strong>Update</strong> panel and choose <strong>Uninstall</strong>. For MSIX and Setup builds this opens Windows uninstall settings. Portable builds are not registered, so delete the app folder instead.</div>
           </details>
         </div>
       </div>
@@ -375,6 +464,7 @@
           <h4>Product</h4>
           <a href="#screens">Screenshots</a>
           <a href="#features">Features</a>
+          <a href="#start">Get started</a>
           <a href="#changelog">Changelog</a>
           <a href="#faq">FAQ</a>
           <a href="RustShot-beta.appinstaller">Install Beta</a>
@@ -382,6 +472,8 @@
         <div class="footer-col">
           <h4>Resources</h4>
           <a href="user-guide.html">User guide</a>
+          <a href="user-guide.html#audio">Audio setup</a>
+          <a href="user-guide.html#configure-video-outputs">Video outputs</a>
           <a href="media/tutorial.mp4">Tutorial video</a>
           <a href="media/tutorial.en.vtt">English captions</a>
           <a href="https://github.com/TinhSsc/rust-shot/releases">Releases</a>
@@ -454,6 +546,65 @@
           select(tabs[next], true);
         });
       });
+    }
+
+    // Keep the changelog and version badge fresh when GitHub's API is reachable.
+    const releaseList = document.querySelector('[data-release-list]');
+    if (releaseList && window.fetch) {
+      const formatDate = (iso) => {
+        const date = new Date(iso);
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      };
+      fetch('https://api.github.com/repos/TinhSsc/rust-shot/releases?per_page=6', { headers: { Accept: 'application/vnd.github+json' } })
+        .then((response) => (response.ok ? response.json() : Promise.reject(new Error('release feed unavailable'))))
+        .then((releases) => {
+          if (!Array.isArray(releases)) return;
+          const visible = releases.filter((release) => !release.draft).slice(0, 6);
+          if (!visible.length) return;
+          const items = visible.map((release, index) => {
+            const li = document.createElement('li');
+            if (index === 0) li.className = 'latest';
+            const dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.setAttribute('aria-hidden', 'true');
+            const row = document.createElement('div');
+            row.className = 'row';
+            const version = document.createElement('span');
+            version.className = 'v';
+            version.textContent = String(release.tag_name || '').replace(/^beta-/, '');
+            row.appendChild(version);
+            if (index === 0) {
+              const badge = document.createElement('span');
+              badge.className = 'badge';
+              badge.textContent = 'Latest';
+              row.appendChild(badge);
+            }
+            const date = document.createElement('span');
+            date.className = 'date';
+            const time = document.createElement('time');
+            time.dateTime = release.published_at || '';
+            time.textContent = formatDate(release.published_at);
+            date.appendChild(time);
+            row.appendChild(date);
+            const note = document.createElement('p');
+            note.textContent = 'Automated beta build · MSIX + Setup.exe + portable ZIP · ';
+            const link = document.createElement('a');
+            link.href = release.html_url;
+            link.textContent = 'Release notes';
+            note.appendChild(link);
+            li.append(dot, row, note);
+            return li;
+          });
+          releaseList.replaceChildren(...items);
+          const latest = visible[0];
+          const latestVersion = String(latest.tag_name || '').replace(/^beta-/, '');
+          if (latestVersion) {
+            document.querySelectorAll('[data-release-version]').forEach((node) => {
+              node.textContent = latestVersion;
+            });
+          }
+        })
+        .catch(() => {});
     }
   </script>
 </body>
