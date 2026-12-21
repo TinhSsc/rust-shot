@@ -91,9 +91,6 @@ impl App {
                     {
                         let now = Instant::now();
                         self.feedback.shot = Some((area, now));
-                        if self.bar.prefs.flash {
-                            self.bar.flash = Some(now);
-                        }
                     }
                     self.cue(Cue::Shutter);
                 }

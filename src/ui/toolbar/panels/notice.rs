@@ -12,16 +12,6 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if !quit && a.visible_notice().is_some_and(|n| n.ffmpeg) {
         return ffmpeg_card(ui, a, card, &p);
     }
-    let t = if !quit && a.prefs.effects.toast && !a.prefs.reduced_motion() {
-        a.notice_at.map_or(1., |at| {
-            (at.elapsed().as_secs_f32() / super::super::paint::CARD_OPEN_SEC).min(1.)
-        })
-    } else {
-        1.
-    };
-    if t < 1. {
-        crate::ui::repaint::now(ui.ctx());
-    }
     let mut prompt = prompt_notice(a.prefs.lang, to_tray);
     let n = if quit {
         &mut prompt
@@ -80,18 +70,10 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     } else {
         (Icon::Check, p.blue)
     };
-    let shake = if n.error && t < 0.64 {
-        (t * std::f32::consts::TAU / 0.64).sin() * 3.
-    } else {
-        0.
-    };
     let preview = n.image.as_ref().filter(|_| a.prefs.preview);
     if let Some(img) = preview {
         let tex = preview_texture(ui, img);
-        let target = Rect::from_center_size(
-            pos2(card.left() + 36., y),
-            tex.size_vec2() * 0.5 * (0.9 + t * 0.1),
-        );
+        let target = Rect::from_center_size(pos2(card.left() + 36., y), tex.size_vec2() * 0.5);
         ui.painter().image(
             tex.id(),
             target,
@@ -104,12 +86,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     } else {
         pos2(card.left() + 25., y)
     };
-    icon.paint(
-        ui,
-        center + vec2(shake, 0.),
-        color,
-        if n.error { 20. } else { 14. + 6. * t },
-    );
+    icon.paint(ui, center, color, 20.);
 
     let mut right = card.right() - 45.;
     let mut command = None;

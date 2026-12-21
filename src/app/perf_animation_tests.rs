@@ -199,17 +199,6 @@ fn bench_panel_flash_cases(samples: usize, runs: usize) {
             }
         },
     );
-    bench_transition(
-        "flash_stroke",
-        samples,
-        runs,
-        |_| {},
-        |s, i| {
-            if i % 24 == 0 {
-                s.flash = Some(Instant::now());
-            }
-        },
-    );
 }
 fn bench_combined_stress(samples: usize, runs: usize) {
     bench_transition(

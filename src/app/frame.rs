@@ -272,7 +272,6 @@ impl App {
     fn stop_hidden_motion(&mut self, ctx: &egui::Context) {
         toolbar::reset_animation(ctx);
         self.feedback.stop_motion();
-        self.bar.flash = None;
         crate::ui::repaint::clear(ctx);
     }
     fn tick_focus(&mut self, ctx: &egui::Context) {
@@ -307,7 +306,12 @@ impl App {
                 }
             }
         }
-        if !self.bar.notices.is_empty() {
+        if self
+            .bar
+            .notices
+            .iter()
+            .any(|n| !n.collapsed && (n.kind.is_success() || n.ffmpeg || n.kind.collapses()))
+        {
             add(Duration::from_millis(90));
         }
         if let Some(delay) = wait {
