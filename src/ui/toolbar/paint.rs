@@ -1,5 +1,6 @@
 use super::kinds::*;
-use super::motion::{self, NavTween};
+use super::motion;
+pub(crate) use super::motion::NavTween;
 use super::state::*;
 #[cfg(debug_assertions)]
 use super::trace;

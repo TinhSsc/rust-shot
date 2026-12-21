@@ -13,7 +13,7 @@ fn sample_run(tween: &NavTween, start: f64, frames: usize) -> Vec<f32> {
 
 #[test]
 fn nav_tween_rises_and_falls_monotonically_within_duration() {
-    for (from, to, duration) in [(538., 124., 0.22), (124., 538., 0.25)] {
+    for (from, to, duration) in [(538_f32, 124_f32, 0.22_f32), (124., 538., 0.25)] {
         let t = NavTween::retarget(from, to, 0., 0.);
         let frames = (duration / DT).ceil() as usize + 2;
         let xs = sample_run(&t, 0., frames);
@@ -65,7 +65,7 @@ fn nav_tween_is_frame_rate_independent() {
 
 #[test]
 fn nav_tween_small_delta_settles_without_overshoot() {
-    for (from, to) in [(200., 200.5), (200.5, 200.)] {
+    for (from, to) in [(200_f32, 200.5_f32), (200.5, 200.)] {
         let t = NavTween::retarget(from, to, 0., 0.);
         let xs: Vec<f32> = (0..=20).map(|i| t.sample(i as f64 * DT)).collect();
         let min = xs.iter().copied().fold(from, f32::min);

@@ -254,7 +254,10 @@ fn run_dimensions(ctx: &Context, time: f64, state: &mut State) -> (f32, f32) {
     let _ = ctx.run(
         RawInput {
             time: Some(time),
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(850., 480.))),
+            screen_rect: Some(Rect::from_min_size(
+                Pos2::ZERO,
+                eframe::egui::vec2(850., 480.),
+            )),
             ..Default::default()
         },
         |ctx| dimensions = state.dimensions(ctx, 850.),
