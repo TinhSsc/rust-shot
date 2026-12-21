@@ -110,11 +110,9 @@ fn library_sets(
             if sel { p.blue } else { p.text },
         );
         for (k, o) in set.outputs.iter().enumerate() {
-            let out = if o.follow_source {
-                src
-            } else {
-                (o.width, o.height)
-            };
+            let out = crate::core::export::frame::output_size(o, Some(src))
+                .known()
+                .unwrap_or(src);
             let cell = Rect::from_center_size(
                 pos2(r.right() - 104. + 40. * k as f32, r.center().y),
                 vec2(36., 32.),

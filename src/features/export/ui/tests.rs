@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::export::{FileDraft, OutputDraft};
 use crate::ui::toolbar::State;
 
 fn ctx(s: &mut State) -> Ctx<'_> {
@@ -93,4 +94,47 @@ fn switching_tab_clears_the_editor_copy() {
         a.export.editor = None;
     }
     assert!(a.export.editor.is_none());
+}
+
+#[test]
+fn quick_quality_uses_shared_draft_and_reports_custom() {
+    let mut a = ui_with_vertical();
+    a.prefs.export.draft.outputs.push(OutputDraft {
+        id: "second".into(),
+        name: "Second".into(),
+        file: FileDraft {
+            suffix: "second".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let source = (1080, 1920);
+    a.prefs
+        .export
+        .draft
+        .set_quality(None, Quality::High, Some(source), 60);
+    assert_eq!(a.prefs.export.draft.common_quality(), Quality::High);
+    assert_eq!(
+        a.prefs.export.draft.outputs[0].encode.video_kbps,
+        a.prefs.export.draft.outputs[1].encode.video_kbps
+    );
+    apply_quality(&mut ctx(&mut a), 0, Quality::Saving);
+    assert_eq!(a.prefs.export.draft.outputs[0].quality, Quality::Saving);
+    assert_eq!(a.prefs.export.draft.outputs[1].quality, Quality::High);
+    assert_eq!(a.prefs.export.draft.common_quality(), Quality::Custom);
+    a.prefs.export.draft.outputs[1].mark_custom();
+    assert_eq!(a.prefs.export.draft.common_quality(), Quality::Custom);
+}
+
+#[test]
+fn unknown_source_shows_pending_frame_instead_of_assumed_size() {
+    let mut a = ui_with_vertical();
+    {
+        let c = ctx(&mut a);
+        assert_eq!(output_frame(&c, 0).known(), Some((1080, 1920)));
+    }
+    a.prefs.export.draft.outputs[0].follow_source = true;
+    a.prefs.export.draft.outputs[0].ratio = "9:16".into();
+    let c = ctx(&mut a);
+    assert_eq!(output_frame(&c, 0).known(), None);
 }

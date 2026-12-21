@@ -77,8 +77,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "kebab-case")]
 pub enum Quality {
     Saving,
-    Standard,
     #[default]
+    Standard,
     High,
     VeryHigh,
     Custom,
@@ -149,6 +149,19 @@ impl Quality {
         };
         let raw = w.max(2) as f64 * h.max(2) as f64 * fps.max(1) as f64 * bpp / 1000.;
         ((raw / 100.).round() * 100.).clamp(100., 100_000.) as u32
+    }
+    pub fn crf(self, codec: Codec) -> Option<u8> {
+        Some(match (self, codec) {
+            (Self::Saving, Codec::H264) => 28,
+            (Self::Standard, Codec::H264) => 23,
+            (Self::High, Codec::H264) => 20,
+            (Self::VeryHigh, Codec::H264) => 18,
+            (Self::Saving, Codec::Vp9) => 36,
+            (Self::Standard, Codec::Vp9) => 32,
+            (Self::High, Codec::Vp9) => 28,
+            (Self::VeryHigh, Codec::Vp9) => 24,
+            (Self::Custom, _) => return None,
+        })
     }
     pub fn from_level(level: &str) -> Self {
         match level {

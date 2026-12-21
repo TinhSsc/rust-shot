@@ -88,3 +88,25 @@ fn drafts_from_presets_use_catalog_numbers() {
     assert_eq!(draft.level, "high");
     assert_eq!(ratio_label(1080, 1920), "9:16");
 }
+
+#[test]
+fn platform_presets_follow_source_ratio_and_quality() {
+    let yt = draft_from_preset("youtube.high", "a", "youtube", true).unwrap();
+    assert!(yt.follow_source);
+    assert!(yt.fps_source);
+    assert_eq!(yt.ratio, "16:9");
+    assert_eq!(yt.quality, Quality::High);
+    let ig = draft_from_preset("instagram.medium", "b", "instagram", true).unwrap();
+    assert_eq!(ig.ratio, "4:5");
+    assert_eq!(ig.quality, Quality::Standard);
+    let all = builtin_templates();
+    for set in all {
+        for out in &set.outputs {
+            assert!(out.follow_source, "{} fixed frame", set.template);
+            assert!(out.fps_source, "{} fixed fps", set.template);
+        }
+    }
+    assert_eq!(all[0].outputs[0].ratio, "16:9");
+    assert_eq!(all[0].outputs[1].ratio, "9:16");
+    assert_eq!(all[0].outputs[2].ratio, "1:1");
+}

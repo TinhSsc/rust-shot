@@ -194,3 +194,69 @@ fn quick_quality_uses_verified_table_and_reports_missing_combinations() {
         None
     );
 }
+
+#[test]
+fn default_output_is_standard_source_mp4() {
+    let set = ExportSet::default();
+    assert_eq!(set.outputs.len(), 1);
+    let out = &set.outputs[0];
+    assert_eq!(out.quality, Quality::Standard);
+    assert!(out.follow_source);
+    assert_eq!(out.ratio, "source");
+    assert!(out.fps_source);
+    assert_eq!(out.encode.container, Container::Mp4);
+    assert_eq!(out.encode.codec, Codec::H264);
+    assert_eq!(Quality::default(), Quality::Standard);
+}
+
+#[test]
+fn quick_quality_applies_to_all_enabled_and_reports_custom_on_mismatch() {
+    let mut set = ExportSet::default();
+    set.outputs.push(OutputDraft {
+        id: "b".into(),
+        name: "TikTok".into(),
+        file: FileDraft {
+            suffix: "tiktok".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    set.outputs[1].enabled = false;
+    set.set_quality(None, Quality::High, Some((1920, 1080)), 30);
+    assert_eq!(set.outputs[0].quality, Quality::High);
+    assert_eq!(set.outputs[1].quality, Quality::Standard);
+    assert_eq!(set.common_quality(), Quality::High);
+
+    set.outputs[1].enabled = true;
+    assert_eq!(set.common_quality(), Quality::Custom);
+    set.set_quality(None, Quality::Saving, Some((1920, 1080)), 30);
+    assert_eq!(set.common_quality(), Quality::Saving);
+    set.outputs[0].encode.video_kbps += 500;
+    assert_eq!(set.common_quality(), Quality::Saving);
+    set.outputs[0].mark_custom();
+    assert_eq!(set.common_quality(), Quality::Custom);
+}
+
+#[test]
+fn quality_presets_map_crf_and_keep_other_fields() {
+    let mut out = OutputDraft {
+        follow_source: false,
+        width: 1080,
+        height: 1920,
+        fps: 60,
+        fps_source: false,
+        encode: EncodeDraft {
+            rate: RateControl::Crf(23),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    out.apply_quality(Quality::High, Some((1080, 1920)), 60);
+    assert_eq!(out.quality, Quality::High);
+    assert_eq!(out.encode.rate, RateControl::Crf(20));
+    assert_eq!((out.width, out.height, out.fps), (1080, 1920, 60));
+    assert_eq!(out.encode.container, Container::Mp4);
+    out.apply_quality(Quality::VeryHigh, Some((1080, 1920)), 60);
+    assert_eq!(out.encode.rate, RateControl::Crf(18));
+    assert_eq!(Quality::High.crf(Codec::Vp9), Some(28));
+}

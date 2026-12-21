@@ -334,10 +334,10 @@ pub fn preview_bg(kind: &str, lang: Language) -> &'static str {
 }
 
 pub fn ratio_text(draft: &OutputDraft, lang: Language) -> String {
-    if draft.follow_source {
+    if draft.follow_source && crate::core::export::frame::ratio_parts(&draft.ratio).is_none() {
         match lang {
-            Language::Vi => "Theo nguồn".into(),
-            Language::En => "Source".into(),
+            Language::Vi => "Theo vùng quay".into(),
+            Language::En => "Follows capture area".into(),
         }
     } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
         draft.ratio.clone()

@@ -5,33 +5,16 @@ pub(crate) fn uv() -> Rect {
 }
 
 pub(crate) fn out_size(draft: &OutputDraft, a: &Ctx) -> (u32, u32) {
-    if draft.follow_source {
-        a.bar_source()
-            .map_or((1920, 1080), |r| (r.w.max(2) as u32, r.h.max(2) as u32))
-    } else {
-        (draft.width.max(2), draft.height.max(2))
-    }
-}
-
-pub(crate) fn ratio_size(key: &str) -> (u32, u32) {
-    match key {
-        "16:9" => (1920, 1080),
-        "9:16" => (1080, 1920),
-        "1:1" => (1080, 1080),
-        "4:5" => (1080, 1350),
-        "21:9" => (2560, 1080),
-        _ => (1920, 1080),
-    }
+    let source = a
+        .bar_source()
+        .map(|r| (r.w.max(1) as u32, r.h.max(1) as u32));
+    crate::core::export::frame::output_size(draft, source)
+        .known()
+        .unwrap_or((1920, 1080))
 }
 
 pub(crate) fn ratio_key(draft: &OutputDraft) -> String {
-    if draft.follow_source {
-        "source".into()
-    } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
-        draft.ratio.clone()
-    } else {
-        catalog::ratio_label(draft.width, draft.height)
-    }
+    crate::core::export::frame::output_ratio(draft)
 }
 
 pub(crate) fn ratio_text(draft: &OutputDraft, vi: bool) -> String {

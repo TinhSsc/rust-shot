@@ -26,14 +26,16 @@ pub(crate) fn apply_ratio(ed: &mut EditorState, key: &str, a: &Ctx) {
     if key == "source" {
         ed.draft.follow_source = true;
         ed.draft.ratio = "source".into();
-    } else {
-        ed.draft.follow_source = false;
-        ed.draft.ratio = key.into();
-        if key != "custom" {
-            let (w, h) = ratio_size(key);
-            ed.draft.width = w;
-            ed.draft.height = h;
+    } else if key == "custom" {
+        if ed.draft.follow_source {
+            ed.draft.width = out_now.0;
+            ed.draft.height = out_now.1;
         }
+        ed.draft.follow_source = false;
+        ed.draft.ratio = "custom".into();
+    } else {
+        ed.draft.follow_source = true;
+        ed.draft.ratio = key.into();
     }
     let new_out = out_size(&ed.draft, a);
     if c.layout != FrameLayout::Free {

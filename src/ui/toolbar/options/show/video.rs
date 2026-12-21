@@ -48,10 +48,36 @@ pub(super) fn group_2(
         ui.label(RichText::new(t.export_section).strong().size(13.));
         quality_row(ui, p, vi);
     });
-    let count = p.export.applied_outputs().max(1);
+    let count = p.export.draft.enabled_count().max(1);
+    let mut formats: Vec<&'static str> = Vec::new();
+    let mut ratios: Vec<String> = Vec::new();
+    for out in p.export.draft.enabled() {
+        let format = out.encode.container.label();
+        if !formats.contains(&format) {
+            formats.push(format);
+        }
+        let ratio = crate::core::export::frame::output_ratio(out);
+        let ratio = if ratio == "source" {
+            t.source_frame.to_owned()
+        } else if ratio == "custom" {
+            crate::core::export::catalog::ratio_label(out.width, out.height)
+        } else {
+            ratio
+        };
+        if !ratios.contains(&ratio) {
+            ratios.push(ratio);
+        }
+    }
+    let summary = format!(
+        "{} · {count} {} · {} · {}",
+        t.per_recording,
+        t.file_s,
+        formats.join("/"),
+        ratios.join(", ")
+    );
     anchor(ui, "video.export", |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(format!("{} · {count} {}", t.per_recording, t.file_s));
+            ui.label(summary);
             if ui.button(t.configure_export).clicked() {
                 cmd = Some(Command::OpenExport);
             }
@@ -235,16 +261,19 @@ fn device_name(
     }
 }
 fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    use crate::core::export::Quality;
+    let fps = p.video.fps.max(30);
+    let current = p.export.draft.common_quality();
     ui.horizontal(|ui| {
         ui.label(crate::i18n::text(vi).quick_quality);
-        for q in ["saving", "standard", "high", "very-high"] {
-            let label = match q {
-                "saving" => crate::i18n::text(vi).saving_2,
-                "standard" => crate::i18n::text(vi).standard,
-                "high" => crate::i18n::text(vi).high,
-                _ => crate::i18n::text(vi).very_high,
-            };
-            ui.selectable_value(&mut p.video.quality, q.into(), label);
+        for q in Quality::all() {
+            let selected = current == q;
+            if ui.selectable_label(selected, q.label(vi)).clicked() && !selected {
+                p.export.draft.set_quality(None, q, None, fps);
+            }
+        }
+        if current == Quality::Custom {
+            ui.label(Quality::Custom.label(vi));
         }
     });
 }

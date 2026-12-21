@@ -120,7 +120,7 @@ impl App {
         self.bar.export.previews = None;
         self.bar.export.previewing = true;
         let bus = self.shell.bus.clone();
-        let area = self.export_source();
+        let area = plan.source;
         let t = *self.bar.prefs.lang.text();
         let vi = self.bar.prefs.lang == crate::i18n::Language::Vi;
         std::thread::spawn(move || match capture::screenshot(area, &t) {
