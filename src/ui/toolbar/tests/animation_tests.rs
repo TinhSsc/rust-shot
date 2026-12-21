@@ -13,7 +13,7 @@ fn sample_run(tween: &NavTween, start: f64, frames: usize) -> Vec<f32> {
 
 #[test]
 fn nav_tween_rises_and_falls_monotonically_within_duration() {
-    for (from, to, duration) in [(538_f32, 124_f32, 0.22_f32), (124., 538., 0.25)] {
+    for (from, to, duration) in [(538_f32, 124_f32, 0.22_f64), (124., 538., 0.25)] {
         let t = NavTween::retarget(from, to, 0., 0.);
         let frames = (duration / DT).ceil() as usize + 2;
         let xs = sample_run(&t, 0., frames);
