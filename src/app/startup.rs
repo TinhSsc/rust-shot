@@ -17,9 +17,10 @@ impl App {
         crate::instance::attach_hwnd(hwnd);
         toolbar::setup(&cc.egui_ctx);
         let t = prefs.lang.text();
-        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, t);
+        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, prefs.lang);
         shell.bind(&prefs);
         let tray_ok = shell.tray_ok;
+        let shell_qa_disabled = shell.tray_qa_disabled;
         let hotkey_show_ok = shell.hotkey_show_ok;
         let can_restore_ui = crate::app::lifecycle::can_hide(tray_ok, hotkey_show_ok);
         let hidden = autostart && can_restore_ui;
@@ -100,7 +101,7 @@ impl App {
         if !hidden {
             app.show_startup_notices(&prefs);
         }
-        if !tray_ok {
+        if !tray_ok && !shell_qa_disabled {
             app.notice_kind(
                 crate::ui::toolbar::NoticeKind::Warning,
                 prefs.lang.text().notice_error.into(),

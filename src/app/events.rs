@@ -20,7 +20,6 @@ impl App {
                     self.bar.update_from_about = false;
                 }
             }
-            Action::Hide => self.window_action(lifecycle::WindowAction::HideWindow),
             Action::Update => {
                 self.window_action(lifecycle::WindowAction::ShowWindow);
                 self.bar.pending_update_panel = false;

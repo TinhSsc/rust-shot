@@ -25,7 +25,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub enum Action {
     Show,
-    Hide,
     ToggleShow,
     Collapse,
     Expand,
@@ -156,9 +155,20 @@ pub struct Shell {
     registry: Registry,
     pub errors: [Option<Failure>; crate::core::shortcuts::COUNT],
     pub tray_ok: bool,
+    pub tray_qa_disabled: bool,
     pub hotkey_ok: bool,
     pub hotkey_show_ok: bool,
+    tray_items: Option<TrayItems>,
     tray_key: Option<TrayKey>,
+}
+
+/// Handles to the fixed tray menu items. The menu is built once at startup;
+/// state changes only update text/enabled on these items.
+struct TrayItems {
+    header: MenuItem,
+    window: MenuItem,
+    video: MenuItem,
+    pause: MenuItem,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -238,63 +248,61 @@ fn tooltip_for(t: &Text, status: TrayStatus) -> &'static str {
     }
 }
 
-fn build_menu(
-    t: &Text,
-    status: TrayStatus,
-    can_hide: bool,
-    hidden: bool,
-    recording: bool,
-    paused: bool,
-    saving: bool,
-) -> Option<Menu> {
-    let header = MenuItem::with_id("header", tooltip_for(t, status), false, None);
+fn build_menu(t: &Text) -> Result<(Menu, TrayItems), String> {
+    let header = MenuItem::with_id("header", t.tray_ready, false, None);
     let sep = PredefinedMenuItem::separator();
-    let window_item = can_hide.then(|| {
-        if hidden {
-            MenuItem::with_id("show", t.show_window, true, None)
-        } else {
-            MenuItem::with_id("hide", t.hide_window, true, None)
-        }
-    });
+    let window = MenuItem::with_id("window", t.hide_window, true, None);
     let photo = MenuItem::with_id("photo", t.shot, true, None);
-    let video_text = if saving {
-        t.saving
-    } else if recording || paused {
-        t.stop
-    } else {
-        t.record
-    };
-    let video = MenuItem::with_id("video", video_text, !saving, None);
-    let pause = (recording || paused).then(|| {
-        MenuItem::with_id(
-            "pause",
-            if paused { t.resume } else { t.pause },
-            !saving,
-            None,
-        )
-    });
+    let video = MenuItem::with_id("video", t.record, true, None);
+    let pause = MenuItem::with_id("pause", t.pause, false, None);
     let pictures = MenuItem::with_id("pictures", t.pictures, true, None);
     let videos = MenuItem::with_id("videos", t.videos, true, None);
     let settings = MenuItem::with_id("settings", t.options, true, None);
     let update = MenuItem::with_id("update", t.update, true, None);
     let exit = MenuItem::with_id("exit", t.quit_rust_shot, true, None);
-    let mut refs: Vec<&dyn tray_icon::menu::IsMenuItem> = vec![&header, &sep];
-    if let Some(item) = &window_item {
-        refs.push(item);
-    }
-    refs.push(&photo);
-    refs.push(&video);
-    if let Some(item) = &pause {
-        refs.push(item);
-    }
-    refs.extend([
-        &pictures as &dyn tray_icon::menu::IsMenuItem,
-        &videos,
-        &settings,
-        &update,
+    let refs: [&dyn tray_icon::menu::IsMenuItem; 11] = [
+        &header, &sep, &window, &photo, &video, &pause, &pictures, &videos, &settings, &update,
         &exit,
-    ]);
-    Menu::with_items(&refs).ok()
+    ];
+    let menu = Menu::with_items(&refs).map_err(|e| e.to_string())?;
+    Ok((
+        menu,
+        TrayItems {
+            header,
+            window,
+            video,
+            pause,
+        },
+    ))
+}
+
+fn apply_items(items: &TrayItems, t: &Text, key: &TrayKey) {
+    items.header.set_text(tooltip_for(t, key.status));
+    if key.can_hide {
+        items.window.set_text(if key.hidden {
+            t.show_window
+        } else {
+            t.hide_window
+        });
+        items.window.set_enabled(true);
+    } else {
+        items.window.set_enabled(false);
+    }
+    let video_text = if key.saving {
+        t.saving
+    } else if key.recording || key.paused {
+        t.stop
+    } else {
+        t.record
+    };
+    items.video.set_text(video_text);
+    items.video.set_enabled(!key.saving);
+    items
+        .pause
+        .set_text(if key.paused { t.resume } else { t.pause });
+    items
+        .pause
+        .set_enabled((key.recording || key.paused) && !key.saving);
 }
 
 unsafe extern "system" fn wake(
@@ -356,7 +364,8 @@ impl Drop for Shell {
     }
 }
 impl Shell {
-    pub fn new(ctx: egui::Context, hwnd: isize, t: &'static Text) -> Self {
+    pub fn new(ctx: egui::Context, hwnd: isize, lang: crate::i18n::Language) -> Self {
+        let t = lang.text();
         let (tx, rx) = mpsc::channel();
         let bus = Bus {
             tx,
@@ -367,51 +376,67 @@ impl Shell {
         let qa = crate::core::qa::active();
         let simulate_no_tray = crate::core::qa::simulated_failure("NO_TRAY");
         let simulate_no_hotkey = crate::core::qa::simulated_failure("NO_HOTKEY");
+        let mut tray_items = None;
         let tray = if qa || simulate_no_tray {
+            if simulate_no_tray {
+                crate::logging::event("TRAY", "init skipped: simulated NO_TRAY");
+            } else {
+                crate::logging::event("TRAY", "init skipped: qa mode");
+            }
             None
         } else {
-            let menu = build_menu(t, TrayStatus::Ready, true, false, false, false, false);
-            let built = menu.and_then(|menu| {
-                TrayIconBuilder::new()
+            match build_menu(t) {
+                Ok((menu, items)) => match TrayIconBuilder::new()
                     .with_menu(Box::new(menu))
                     .with_menu_on_left_click(false)
                     .with_icon(icon_for(TrayStatus::Ready))
                     .with_tooltip(t.tray_ready)
                     .build()
-                    .ok()
-            });
-            if built.is_some() {
-                let b = bus.clone();
-                MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-                    b.send(match e.id.0.as_str() {
-                        "hide" => Action::Hide,
-                        "show" => Action::Show,
-                        "pause" => Action::Toggle,
-                        "exit" => Action::Quit,
-                        "settings" => Action::Settings,
-                        "update" => Action::Update,
-                        "pictures" => Action::Folder(Mode::Photo),
-                        "videos" => Action::Folder(Mode::Video),
-                        "video" => Action::VideoKey,
-                        _ => Action::Open(Mode::Photo),
-                    })
-                }));
-                let b = bus.clone();
-                TrayIconEvent::set_event_handler(Some(move |e| {
-                    if matches!(
-                        e,
-                        TrayIconEvent::Click {
-                            button: MouseButton::Left,
-                            button_state: MouseButtonState::Up,
-                            ..
-                        }
-                    ) {
-                        b.send(Action::Show)
+                {
+                    Ok(tray) => {
+                        tray_items = Some(items);
+                        crate::logging::event("TRAY", "init ok");
+                        let b = bus.clone();
+                        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+                            b.send(match e.id.0.as_str() {
+                                "window" => Action::ToggleShow,
+                                "pause" => Action::Toggle,
+                                "exit" => Action::Quit,
+                                "settings" => Action::Settings,
+                                "update" => Action::Update,
+                                "pictures" => Action::Folder(Mode::Photo),
+                                "videos" => Action::Folder(Mode::Video),
+                                "video" => Action::VideoKey,
+                                _ => Action::Open(Mode::Photo),
+                            })
+                        }));
+                        let b = bus.clone();
+                        TrayIconEvent::set_event_handler(Some(move |e| {
+                            if matches!(
+                                e,
+                                TrayIconEvent::Click {
+                                    button: MouseButton::Left,
+                                    button_state: MouseButtonState::Up,
+                                    ..
+                                }
+                            ) {
+                                b.send(Action::Show)
+                            }
+                        }));
+                        Some(tray)
                     }
-                }));
+                    Err(e) => {
+                        crate::logging::event("TRAY", &format!("init failed: {e}"));
+                        None
+                    }
+                },
+                Err(e) => {
+                    crate::logging::event("TRAY", &format!("menu failed: {e}"));
+                    None
+                }
             }
-            built
         };
+        let tray_qa_disabled = qa && !simulate_no_tray;
         let tray_ok = if simulate_no_tray {
             false
         } else if qa {
@@ -465,9 +490,19 @@ impl Shell {
             registry,
             errors: Default::default(),
             tray_ok,
+            tray_qa_disabled,
             hotkey_ok,
             hotkey_show_ok: hotkey_ok,
-            tray_key: None,
+            tray_items,
+            tray_key: Some(TrayKey {
+                status: TrayStatus::Ready,
+                can_hide: tray_ok,
+                hidden: false,
+                recording: false,
+                paused: false,
+                saving: false,
+                lang,
+            }),
         }
     }
     pub(crate) fn take_drag_ended(&self) -> bool {
@@ -540,15 +575,20 @@ impl Shell {
         if self.tray_key == Some(key) {
             return;
         }
+        let prev = self.tray_key;
         self.tray_key = Some(key);
         if let Some(tray) = &self.tray {
-            let _ = tray.set_icon(Some(icon_for(tray_status)));
-            let _ = tray.set_tooltip(Some(tooltip_for(t, tray_status)));
-            if let Some(menu) =
-                build_menu(t, tray_status, can_hide, hidden, recording, paused, saving)
-            {
-                tray.set_menu(Some(Box::new(menu)));
+            if prev.map(|p| p.status) != Some(tray_status) {
+                if let Err(e) = tray.set_icon(Some(icon_for(tray_status))) {
+                    crate::logging::event("TRAY", &format!("set_icon failed: {e}"));
+                }
+                if let Err(e) = tray.set_tooltip(Some(tooltip_for(t, tray_status))) {
+                    crate::logging::event("TRAY", &format!("set_tooltip failed: {e}"));
+                }
             }
+        }
+        if let Some(items) = &self.tray_items {
+            apply_items(items, t, &key);
         }
     }
 }
@@ -638,28 +678,52 @@ mod tests {
     }
 
     #[test]
-    fn tray_menu_hides_or_shows_only_one_window_item() {
+    fn tray_menu_has_fixed_items_and_no_dynamic_hide_show() {
         let t = crate::i18n::Language::Vi.text();
-        let visible = build_menu(t, TrayStatus::Ready, true, false, false, false, false).unwrap();
-        let ids: Vec<String> = visible.items().iter().map(|i| i.id().0.clone()).collect();
-        assert!(ids.contains(&"hide".to_string()));
-        assert!(!ids.contains(&"show".to_string()));
-        assert!(!ids.contains(&"pause".to_string()));
-        let hidden = build_menu(t, TrayStatus::Recording, true, true, true, false, false).unwrap();
-        let ids: Vec<String> = hidden.items().iter().map(|i| i.id().0.clone()).collect();
-        assert!(ids.contains(&"show".to_string()));
-        assert!(!ids.contains(&"hide".to_string()));
-        assert!(ids.contains(&"pause".to_string()));
+        let (menu, _items) = build_menu(t).unwrap();
+        let ids: Vec<String> = menu.items().iter().map(|i| i.id().0.clone()).collect();
+        assert!(ids.contains(&"window".to_string()));
         assert!(ids.contains(&"video".to_string()));
+        assert!(ids.contains(&"pause".to_string()));
+        assert!(!ids.contains(&"hide".to_string()));
+        assert!(!ids.contains(&"show".to_string()));
     }
 
     #[test]
-    fn tray_menu_omits_hide_when_no_way_back() {
+    fn tray_items_update_text_and_enabled_in_place() {
         let t = crate::i18n::Language::Vi.text();
-        let menu = build_menu(t, TrayStatus::Ready, false, false, false, false, false).unwrap();
-        let ids: Vec<String> = menu.items().iter().map(|i| i.id().0.clone()).collect();
-        assert!(!ids.contains(&"hide".to_string()));
-        assert!(!ids.contains(&"show".to_string()));
+        let (_menu, items) = build_menu(t).unwrap();
+        let key = TrayKey {
+            status: TrayStatus::Recording,
+            can_hide: true,
+            hidden: true,
+            recording: true,
+            paused: false,
+            saving: false,
+            lang: crate::i18n::Language::Vi,
+        };
+        apply_items(&items, t, &key);
+        assert_eq!(items.header.text(), t.tray_recording);
+        assert_eq!(items.window.text(), t.show_window);
+        assert_eq!(items.video.text(), t.stop);
+        assert!(items.video.is_enabled());
+        assert_eq!(items.pause.text(), t.pause);
+        assert!(items.pause.is_enabled());
+        let key = TrayKey {
+            status: TrayStatus::Saving,
+            can_hide: true,
+            hidden: false,
+            recording: false,
+            paused: false,
+            saving: true,
+            lang: crate::i18n::Language::Vi,
+        };
+        apply_items(&items, t, &key);
+        assert_eq!(items.window.text(), t.hide_window);
+        assert_eq!(items.video.text(), t.saving);
+        assert!(!items.video.is_enabled());
+        assert_eq!(items.pause.text(), t.pause);
+        assert!(!items.pause.is_enabled());
     }
 
     #[test]
