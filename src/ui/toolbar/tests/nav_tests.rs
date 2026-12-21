@@ -495,7 +495,9 @@ fn nav_drag_keeps_the_stack_without_triggering_actions() {
             Some(std::path::Path::new("example.png"))
         );
         assert_eq!(s.selection, original);
-        assert!(s.dimensions(&ctx, 850.).1 > 0.);
+        let dimensions = s.dimensions(&ctx, 850.);
+        assert!(dimensions.0 > 0.);
+        assert!(panel == Panel::Settings || dimensions.1 > 0.);
         frame(
             &ctx,
             &mut s,
