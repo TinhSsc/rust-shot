@@ -46,6 +46,47 @@ fn update_panel_shows_new_version_details_and_install_action() {
 }
 
 #[test]
+fn update_panel_offers_native_uninstall_for_installed_builds() {
+    use crate::core::update::Distribution;
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Update;
+    s.update.distribution = Distribution::Setup;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Uninstall"), "{all:?}");
+    assert!(
+        all.iter().any(|t| t == "Open Windows uninstall settings."),
+        "{all:?}"
+    );
+    let cmd = click_at(&ctx, &mut s, text_rect(&out, "Uninstall").center());
+    assert!(matches!(cmd, Some(Command::UninstallApp)));
+}
+
+#[test]
+fn update_panel_explains_portable_has_no_native_uninstall() {
+    use crate::core::update::Distribution;
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Update;
+    s.update.distribution = Distribution::Portable;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Portable builds are not registered for uninstall")),
+        "{all:?}"
+    );
+    assert!(!all.iter().any(|t| t == "Uninstall"), "{all:?}");
+}
+
+#[test]
 fn update_panel_blocks_install_while_busy_and_shows_reason() {
     use crate::core::update::{UpdateStatus, UpdateUi, Version4};
     let ctx = Context::default();

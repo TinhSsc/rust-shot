@@ -67,6 +67,7 @@ pub enum Command {
     InstallUpdate,
     CheckUpdate,
     OpenUpdatePanel,
+    UninstallApp,
     OpenUrl(String),
 }
 pub enum ExportPayload {

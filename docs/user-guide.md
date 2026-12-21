@@ -14,6 +14,7 @@ The tutorial uses sample content and simulated capture states rendered from the 
 2. Launch **Rust Shot** from Start. If the capture bar is hidden, click the Rust Shot icon in the notification area or its overflow menu. After a version upgrade, the **Update** panel opens once on the next visible launch; notification cards also have a **View** action.
 3. Open the gear menu, choose Settings and find the language selector to switch between Vietnamese and English.
 4. Enable startup in general settings if you want Windows to start the app at sign-in. Hiding the bar leaves the app in the tray. Use **Quit** to exit.
+5. To remove an installed build, open the **Update** panel and choose **Uninstall**; Windows uninstall settings open for MSIX and Setup. Portable builds are not registered for uninstall, so delete the app folder instead.
 
 ## Take Your First Screenshot
 
