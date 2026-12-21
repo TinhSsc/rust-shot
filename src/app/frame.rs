@@ -175,7 +175,7 @@ impl eframe::App for App {
         }
         if self.bar.moving_nav && !was_moving {
             self.tips.dismiss();
-            self.layout(ctx, scale, false);
+            crate::ui::repaint::now(ctx);
         }
         self.tips.sync(
             ctx,

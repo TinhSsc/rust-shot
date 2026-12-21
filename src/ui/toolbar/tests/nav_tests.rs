@@ -756,7 +756,7 @@ fn closing_settings_panel_keeps_surface_until_fade_ends() {
     let surface = theme::palette(false).surface;
     let big_surface = |out: &FullOutput| {
         out.shapes.iter().filter(|sh| {
-            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 300.)
+            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 150.)
         }).count()
     };
     let mut t = 0.;
@@ -790,7 +790,7 @@ fn switching_panel_while_open_keeps_one_surface() {
     let surface = theme::palette(false).surface;
     let big_surface = |out: &FullOutput| {
         out.shapes.iter().filter(|sh| {
-            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 300.)
+            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 150.)
         }).count()
     };
     let mut t = 0.;

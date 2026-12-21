@@ -25,6 +25,12 @@ impl Nav<'_> {
 
     pub(crate) fn idle(&mut self, a: &mut State) -> Option<Command> {
         self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row());
+        let _ = motion::enter(
+            self.ui.ctx(),
+            Id::new("nav.status"),
+            4,
+            self.reduce || self.moving,
+        );
         let (video, ready) = self.idle_tabs(a);
         let narrow = a.narrow;
         let x = if narrow { 88. } else { 192. };
@@ -152,9 +158,17 @@ impl Nav<'_> {
                     && self.interactive(self.slot(x, size), 1., true),
             );
             icon.paint(self.ui, self.at(x - 23. * expand), c, 20.);
-            let label_t = ((expand - 0.55) / 0.25).clamp(0., 1.);
+            let label_t = ((expand - 0.86) / 0.14).clamp(0., 1.);
             if label_t > 0.01 {
-                self.text_a(x + 11. * expand, tip, 14., c, label_t);
+                let slot = self.slot(x, size);
+                let painter = self.ui.painter().with_clip_rect(slot);
+                painter.text(
+                    self.at(x + 11. * expand),
+                    Align2::CENTER_CENTER,
+                    tip,
+                    theme::strong(14.),
+                    c.gamma_multiply(label_t),
+                );
             }
         }
         (video, ready)
@@ -318,6 +332,7 @@ impl Nav<'_> {
         let moving = self.moving;
         let layout = self.layout;
         let mut child = self.ui.new_child(UiBuilder::new().max_rect(r));
+        child.set_clip_rect(rect);
         child.set_opacity(content_alpha.max(0.001));
         let nav = Nav {
             ui: &mut child,
