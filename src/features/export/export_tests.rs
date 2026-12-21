@@ -56,6 +56,7 @@ fn multi_result_card_lists_every_file_and_grows() {
         save_failed: false,
         progress: None,
         ffmpeg: false,
+        shortcuts: false,
         copy_failed: false,
         title: "Đã lưu 1/2".into(),
         message: "00:12".into(),

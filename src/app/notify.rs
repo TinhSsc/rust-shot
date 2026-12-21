@@ -13,6 +13,7 @@ impl App {
         let keep_source = self.jobs.video.is_some() || self.bar.failed_video.is_some();
         self.bar.clear_selection(keep_source);
         self.hidden = true;
+        self.minimized = false;
         self.anchor = None;
         self.tips.dismiss();
         self.overlay.hide();
@@ -112,6 +113,7 @@ impl App {
             save_failed: false,
             progress: None,
             ffmpeg: false,
+            shortcuts: false,
             title,
             message,
             error,
@@ -130,6 +132,21 @@ impl App {
 }
 
 impl App {
+    /// Warns once at startup that saved shortcuts could not be registered.
+    pub(super) fn shortcut_notice(&mut self) {
+        let t = self.bar.prefs.lang.text();
+        self.notice_kind(
+            NoticeKind::Warning,
+            t.shortcuts_need_attention.to_owned(),
+            t.shortcuts_cannot_register.to_owned(),
+            None,
+            None,
+        );
+        // notice_kind always pushes a warning, so this is the notice just created.
+        if let Some(n) = self.bar.notices.last_mut() {
+            n.shortcuts = true;
+        }
+    }
     /// Shows or updates the single progress notice while FFmpeg is being prepared.
     pub(super) fn ffmpeg_notice(&mut self) {
         use crate::core::ffmpeg::{self, State};
@@ -171,6 +188,7 @@ impl App {
                         save_failed: false,
                         progress,
                         ffmpeg: true,
+                        shortcuts: false,
                         title,
                         message,
                         error: false,
@@ -210,6 +228,7 @@ impl App {
                         save_failed: false,
                         progress: None,
                         ffmpeg: true,
+                        shortcuts: false,
                         title,
                         message,
                         error: true,

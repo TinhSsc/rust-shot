@@ -43,6 +43,14 @@ pub(crate) enum TrayStatus {
     Ready,
 }
 
+/// Colour state of the tray icon: only three states are shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IconState {
+    Open,
+    Hidden,
+    Recording,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ExitPlan {
     ExitNow,
@@ -58,10 +66,12 @@ pub(super) struct ExitSignals {
 }
 
 /// Maps the `Khi đóng cửa sổ` preference to the concrete window action.
-pub(super) fn close_action(on_close: CloseAction) -> WindowAction {
+/// With no tray and no Show hotkey, hiding would strand the app, so it exits
+/// (like closing and reopening the app) instead.
+pub(super) fn close_action(on_close: CloseAction, can_restore_ui: bool) -> WindowAction {
     match on_close {
-        CloseAction::Hide => WindowAction::HideWindow,
-        CloseAction::Quit => WindowAction::RequestExit,
+        CloseAction::Hide if can_restore_ui => WindowAction::HideWindow,
+        CloseAction::Hide | CloseAction::Quit => WindowAction::RequestExit,
     }
 }
 
@@ -80,8 +90,22 @@ pub(super) fn resolve_visibility(hidden: bool, tray_hidden: bool, temp_open: boo
 }
 
 /// The window may only be hidden when the tray or a show hotkey can bring it back.
-pub(super) fn can_hide(tray_ok: bool, hotkey_show_ok: bool) -> bool {
-    tray_ok || hotkey_show_ok
+pub(super) fn can_hide(tray_available: bool, hotkey_show_ok: bool) -> bool {
+    tray_available || hotkey_show_ok
+}
+
+/// Tray icon colour priority: recording (including paused) > hidden > open.
+/// A temporary auto-open keeps the NAV visible, so it counts as open.
+pub(super) fn icon_state(visibility: Visibility, minimized: bool, activity: Activity) -> IconState {
+    if matches!(activity, Activity::Recording | Activity::Paused) {
+        return IconState::Recording;
+    }
+    let user_hidden = matches!(visibility, Visibility::Hidden(VisibilityIntent::UserHidden));
+    if minimized || user_hidden {
+        IconState::Hidden
+    } else {
+        IconState::Open
+    }
 }
 
 /// Derives the single active Activity from the app signals.
@@ -156,9 +180,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn close_action_follows_on_close_preference() {
-        assert_eq!(close_action(CloseAction::Hide), WindowAction::HideWindow);
-        assert_eq!(close_action(CloseAction::Quit), WindowAction::RequestExit);
+    fn close_action_follows_on_close_preference_and_restore_path() {
+        assert_eq!(
+            close_action(CloseAction::Hide, true),
+            WindowAction::HideWindow
+        );
+        assert_eq!(
+            close_action(CloseAction::Hide, false),
+            WindowAction::RequestExit
+        );
+        assert_eq!(
+            close_action(CloseAction::Quit, true),
+            WindowAction::RequestExit
+        );
+        assert_eq!(
+            close_action(CloseAction::Quit, false),
+            WindowAction::RequestExit
+        );
     }
 
     #[test]
@@ -177,6 +215,36 @@ mod tests {
             resolve_visibility(true, false, false),
             Visibility::Hidden(VisibilityIntent::UserHidden)
         );
+    }
+
+    #[test]
+    fn icon_state_priority_recording_hidden_open() {
+        let visible = Visibility::Visible;
+        let user_hidden = Visibility::Hidden(VisibilityIntent::UserHidden);
+        let temp = Visibility::Hidden(VisibilityIntent::TempAutoHide);
+        assert_eq!(
+            icon_state(user_hidden, true, Activity::Recording),
+            IconState::Recording
+        );
+        assert_eq!(
+            icon_state(user_hidden, false, Activity::Paused),
+            IconState::Recording
+        );
+        assert_eq!(
+            icon_state(visible, false, Activity::Recording),
+            IconState::Recording
+        );
+        assert_eq!(
+            icon_state(visible, false, Activity::Saving),
+            IconState::Open
+        );
+        assert_eq!(icon_state(visible, true, Activity::Idle), IconState::Hidden);
+        assert_eq!(
+            icon_state(user_hidden, false, Activity::Idle),
+            IconState::Hidden
+        );
+        assert_eq!(icon_state(visible, false, Activity::Idle), IconState::Open);
+        assert_eq!(icon_state(temp, false, Activity::Idle), IconState::Open);
     }
 
     #[test]

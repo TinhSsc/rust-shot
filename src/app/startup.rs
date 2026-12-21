@@ -17,13 +17,15 @@ impl App {
         crate::instance::attach_hwnd(hwnd);
         toolbar::setup(&cc.egui_ctx);
         let t = prefs.lang.text();
-        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, prefs.lang);
+        let tray_enabled = prefs.icon_visibility.shows_tray();
+        let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, prefs.lang, tray_enabled);
         shell.bind(&prefs);
         let tray_ok = shell.tray_ok;
         let shell_qa_disabled = shell.tray_qa_disabled;
         let hotkey_show_ok = shell.hotkey_show_ok;
         let can_restore_ui = crate::app::lifecycle::can_hide(tray_ok, hotkey_show_ok);
         let hidden = autostart && can_restore_ui;
+        crate::app::shell::set_taskbar_visible(hwnd, prefs.icon_visibility.shows_taskbar());
         let mut overlay = Overlay::new(hwnd as _, cc.egui_ctx.clone()).map_err(|e| {
             crate::logging::event("OVERLAY_ERROR", &e.to_string());
             format!("{} · {e}", t.overlay_error)
@@ -77,6 +79,7 @@ impl App {
             tips: crate::platform::tooltips::Tooltips::new(hwnd as _),
             bar,
             hidden,
+            minimized: false,
             tray_hidden: hidden,
             jobs: Default::default(),
             setup_update: None,
@@ -101,7 +104,7 @@ impl App {
         if !hidden {
             app.show_startup_notices(&prefs);
         }
-        if !tray_ok && !shell_qa_disabled {
+        if !tray_ok && !shell_qa_disabled && tray_enabled {
             app.notice_kind(
                 crate::ui::toolbar::NoticeKind::Warning,
                 prefs.lang.text().notice_error.into(),
@@ -109,6 +112,9 @@ impl App {
                 None,
                 None,
             );
+        }
+        if app.shell.errors.iter().any(Option::is_some) {
+            app.shortcut_notice();
         }
         if !autostart {
             crate::features::recording::warm_encoder_probe();

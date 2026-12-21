@@ -246,6 +246,7 @@ fn sample_notice() -> Notice {
         save_failed: false,
         progress: None,
         ffmpeg: false,
+        shortcuts: false,
     }
 }
 

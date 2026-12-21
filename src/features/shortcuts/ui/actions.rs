@@ -28,11 +28,9 @@ pub fn assign_now(a: &mut Ctx, id: Id, binding: Binding) {
     );
 }
 
-pub fn override_windows_now(a: &mut Ctx, id: Id, binding: Binding) {
+pub fn override_now(a: &mut Ctx, id: Id, binding: Binding) {
     a.sc.pending_all = false;
-    let mut change = ops::assign(&a.prefs.shortcuts, id, binding);
-    change.after.set_override(id, binding, sc::Origin::Custom);
-    change.after.get_mut(id).enabled = true;
+    let change = ops::prioritize(&a.prefs.shortcuts, id, binding);
     a.prefs.shortcuts = change.after;
     a.sc.popover = None;
     toast(

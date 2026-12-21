@@ -103,7 +103,7 @@ fn main() -> eframe::Result {
         .with_decorations(false)
         .with_always_on_top()
         .with_transparent(true)
-        .with_taskbar(false)
+        .with_taskbar(prefs.icon_visibility.shows_taskbar())
         .with_visible(!autostart);
     let result = eframe::run_native(
         "Rust Shot",

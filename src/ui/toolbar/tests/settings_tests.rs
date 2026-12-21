@@ -1,4 +1,4 @@
-﻿use super::*;
+use super::*;
 
 #[test]
 fn settings_menu_drills_in_and_back() {
@@ -561,4 +561,31 @@ fn auto_fold_requires_three_uninterrupted_idle_seconds() {
         s.update_fold(15., false);
         assert!(!s.folded);
     }
+}
+
+#[test]
+fn icon_visibility_setting_is_searchable_and_translated() {
+    let vi = Language::Vi.text();
+    let en = Language::En.text();
+    assert_eq!(vi.icon_visibility, "Hiển thị biểu tượng");
+    assert_eq!(en.icon_visibility, "Show icon");
+    for t in [vi, en] {
+        assert!(!t.icons_both.is_empty());
+        assert!(!t.icons_taskbar.is_empty());
+        assert!(!t.icons_tray.is_empty());
+        assert!(!t.icons_none.is_empty());
+        assert!(!t.icons_both_desc.is_empty());
+        assert!(!t.search_icon_visibility.is_empty());
+        assert_ne!(t.icon_visibility, t.icons_taskbar);
+    }
+    for query in ["bieu tuong", "taskbar", "khay"] {
+        assert!(options::search_hits(query, true)
+            .iter()
+            .any(|h| h.anchor == "general.icons" && h.page == 0));
+    }
+    assert!(options::search_hits("show icon", false)
+        .iter()
+        .any(|h| h.anchor == "general.icons" && h.page == 0));
+    assert_eq!(vi.hide_to_tray, "Chạy ẩn");
+    assert_eq!(en.hide_to_tray, "Run hidden");
 }

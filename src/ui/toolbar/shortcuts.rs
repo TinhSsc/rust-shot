@@ -40,6 +40,7 @@ pub enum Popover {
         staged: Binding,
         retry: bool,
         all: bool,
+        taken: bool,
     },
     Warn {
         id: Id,

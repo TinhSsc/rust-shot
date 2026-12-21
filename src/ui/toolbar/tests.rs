@@ -116,6 +116,7 @@ pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
         save_failed: false,
         progress: None,
         ffmpeg: false,
+        shortcuts: false,
     }
 }
 

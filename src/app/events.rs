@@ -8,6 +8,7 @@ impl App {
     pub(super) fn event(&mut self, a: Action) {
         match a {
             Action::Key(id) => {
+                crate::logging::event("HOTKEY", &format!("pressed id={id}"));
                 if let Some(action) = self.shell.resolve(id) {
                     self.event(action)
                 }
@@ -43,29 +44,20 @@ impl App {
                 self.bar.panel = Panel::Settings;
                 self.bar.section = false;
             }
-            Action::Open(mode) => {
-                if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
-                    return;
-                }
-                let was_hidden = self.hidden || self.tray_hidden;
-                self.window_action(lifecycle::WindowAction::ShowWindow);
-                self.bar.pending_update_panel = false;
-                if was_hidden {
-                    self.temp_open = true;
-                }
-                self.bar.switch_mode(mode);
-                if self.jobs.video.is_some() && mode == Mode::Photo {
-                    self.bar.selection = None;
-                }
-                self.bar.folded = false;
-                self.bar.panel = Panel::None;
-                self.bar.selecting = true;
-            }
+            Action::Open(mode) => self.open_mode(mode, false),
+            Action::HotkeyOpen(mode) => self.open_mode(mode, true),
             Action::VideoKey => {
                 if self.jobs.video.is_some() {
                     self.stop_video()
                 } else {
-                    self.event(Action::Open(Mode::Video))
+                    self.open_mode(Mode::Video, false)
+                }
+            }
+            Action::HotkeyVideoKey => {
+                if self.jobs.video.is_some() {
+                    self.stop_video()
+                } else {
+                    self.open_mode(Mode::Video, true)
                 }
             }
             Action::Folder(m) => self.execute(Command::Open(

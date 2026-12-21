@@ -119,6 +119,8 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
         action(txt.cancel, Command::Dismiss);
     } else if n.kind == NoticeKind::Update {
         action(txt.update_view, Command::OpenUpdatePanel);
+    } else if n.shortcuts {
+        action(txt.open_shortcuts, Command::OpenShortcuts);
     } else if a.save_pending && (n.error || n.kind == NoticeKind::Warning) {
         action(txt.retry, Command::RetrySave);
     } else if let Some((mode, _)) = n.retry {
@@ -444,6 +446,7 @@ fn prompt_notice(lang: Language, to_tray: bool) -> Notice {
         save_failed: false,
         progress: None,
         ffmpeg: false,
+        shortcuts: false,
         copy_failed: false,
     }
 }

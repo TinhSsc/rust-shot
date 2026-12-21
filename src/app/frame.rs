@@ -33,7 +33,15 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        self.minimized = self.shell.bus.is_minimized();
         self.sync_window();
+        self.sync_tray();
+        if self.minimized {
+            self.bar
+                .tick_notices(Instant::now(), self.bar.prefs.seconds, true);
+            self.stop_hidden_motion(ctx);
+            return;
+        }
         self.tick_ffmpeg(ctx);
         self.tick_update(ctx);
         self.take_launch();
@@ -67,28 +75,7 @@ impl eframe::App for App {
         }
         self.feedback_tick();
         self.sync_audio();
-        let tray_status = lifecycle::tray_status(
-            lifecycle::resolve_visibility(self.hidden, self.tray_hidden, self.temp_open),
-            self.activity(),
-            self.needs_attention(),
-        );
-        let tray_key = (
-            status.map(|s| (s.paused, s.stopped)),
-            tray_status,
-            self.can_restore_ui(),
-            self.hidden,
-            self.bar.prefs.lang,
-        );
-        if self.last_status != Some(tray_key) {
-            self.last_status = Some(tray_key);
-            self.shell.sync(
-                self.bar.prefs.lang,
-                status,
-                tray_status,
-                self.can_restore_ui(),
-                self.hidden,
-            );
-        }
+        self.sync_tray();
         if !self.overlay.excluded && self.jobs.video.is_some()
             || self.hidden && self.bar.notices.is_empty()
         {
@@ -214,6 +201,33 @@ fn countdown_delay(left: Duration) -> Duration {
 }
 
 impl App {
+    fn sync_tray(&mut self) {
+        let status = self.jobs.status();
+        let visibility =
+            lifecycle::resolve_visibility(self.hidden, self.tray_hidden, self.temp_open);
+        let activity = self.activity();
+        let tray_status = lifecycle::tray_status(visibility, activity, self.needs_attention());
+        let icon = lifecycle::icon_state(visibility, self.minimized, activity);
+        let tray_key = (
+            status.map(|s| (s.paused, s.stopped)),
+            tray_status,
+            icon,
+            self.can_restore_ui(),
+            self.hidden,
+            self.bar.prefs.lang,
+        );
+        if self.last_status != Some(tray_key) {
+            self.last_status = Some(tray_key);
+            self.shell.sync(
+                self.bar.prefs.lang,
+                status,
+                tray_status,
+                icon,
+                self.can_restore_ui(),
+                self.hidden,
+            );
+        }
+    }
     fn sync_window(&mut self) {
         if !self.hidden && !self.window_visible {
             self.shell.bus.show_no_activate();

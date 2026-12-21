@@ -254,6 +254,13 @@ text! {
     pick_another,
     this_shortcut_cannot_be_registered,
     still_unavailable,
+    prioritize_rust_shot,
+    prioritize_note,
+    cannot_identify_shortcut_owner,
+    cannot_register_this_combination,
+    open_shortcuts,
+    shortcuts_need_attention,
+    shortcuts_cannot_register,
     shortcut_already_in_use,
     currently_assigned_to,
     overwrite,
@@ -500,7 +507,6 @@ text! {
     about_report_issue,
     about_license,
     about_license_name,
-    hide_unavailable,
     tray_ready,
     tray_hidden,
     tray_recording,
@@ -515,6 +521,16 @@ text! {
     window_app_group,
     close_hide_desc,
     close_quit_desc,
+    icon_visibility,
+    icons_both,
+    icons_taskbar,
+    icons_tray,
+    icons_none,
+    icons_both_desc,
+    icons_taskbar_desc,
+    icons_tray_desc,
+    icons_none_desc,
+    search_icon_visibility,
     search_always_on_top,
     search_self_capture,
     search_window_app,
@@ -560,7 +576,7 @@ pub enum Language {
     #[default]
     En,
 }
-pub const SEARCH_KEYS_GENERAL: &str = "ngôn ngữ khởi động đóng cửa sổ khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng";
+pub const SEARCH_KEYS_GENERAL: &str = "ngôn ngữ khởi động đóng cửa sổ biểu tượng taskbar khay khi mở nhớ vị trí vùng chế độ giao diện chủ đề loại chữ chuyển động thông báo âm báo hiệu ứng";
 pub fn text(vi: bool) -> &'static Text {
     Language::from_vi(vi).text()
 }
