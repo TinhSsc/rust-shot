@@ -502,9 +502,7 @@ impl Shell {
             }
         };
         let tray_qa_disabled = qa && !simulate_no_tray;
-        let tray_ok = if !tray_enabled {
-            false
-        } else if simulate_no_tray {
+        let tray_ok = if !tray_enabled || simulate_no_tray {
             false
         } else if qa {
             true
