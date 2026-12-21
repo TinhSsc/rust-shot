@@ -500,7 +500,6 @@ text! {
     about_report_issue,
     about_license,
     about_license_name,
-    hide_unavailable,
     tray_ready,
     tray_hidden,
     tray_recording,

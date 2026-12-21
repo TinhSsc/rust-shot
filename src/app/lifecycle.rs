@@ -66,10 +66,12 @@ pub(super) struct ExitSignals {
 }
 
 /// Maps the `Khi đóng cửa sổ` preference to the concrete window action.
-pub(super) fn close_action(on_close: CloseAction) -> WindowAction {
+/// With no tray and no Show hotkey, hiding would strand the app, so it exits
+/// (like closing and reopening the app) instead.
+pub(super) fn close_action(on_close: CloseAction, can_restore_ui: bool) -> WindowAction {
     match on_close {
-        CloseAction::Hide => WindowAction::HideWindow,
-        CloseAction::Quit => WindowAction::RequestExit,
+        CloseAction::Hide if can_restore_ui => WindowAction::HideWindow,
+        CloseAction::Hide | CloseAction::Quit => WindowAction::RequestExit,
     }
 }
 
@@ -178,9 +180,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn close_action_follows_on_close_preference() {
-        assert_eq!(close_action(CloseAction::Hide), WindowAction::HideWindow);
-        assert_eq!(close_action(CloseAction::Quit), WindowAction::RequestExit);
+    fn close_action_follows_on_close_preference_and_restore_path() {
+        assert_eq!(
+            close_action(CloseAction::Hide, true),
+            WindowAction::HideWindow
+        );
+        assert_eq!(
+            close_action(CloseAction::Hide, false),
+            WindowAction::RequestExit
+        );
+        assert_eq!(
+            close_action(CloseAction::Quit, true),
+            WindowAction::RequestExit
+        );
+        assert_eq!(
+            close_action(CloseAction::Quit, false),
+            WindowAction::RequestExit
+        );
     }
 
     #[test]
