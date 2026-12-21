@@ -283,7 +283,7 @@ fn vk_numpad(vk: u16) -> Code {
 }
 
 pub fn to_vk(code: Code) -> Option<u16> {
-    (0u16..=0xFF).find(|vk| from_vk(*vk) == Some(code))
+    (0u16..=u8::MAX as u16).find(|vk| from_vk(*vk) == Some(code))
 }
 
 pub fn is_modifier_vk(vk: u16) -> bool {
