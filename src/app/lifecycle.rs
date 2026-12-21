@@ -75,6 +75,25 @@ pub(super) fn close_action(on_close: CloseAction, can_restore_ui: bool) -> Windo
     }
 }
 
+/// How the frame loop answers a pending window close request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CloseReply {
+    /// Let the window close now: quit was requested and no job is running.
+    Allow,
+    /// Cancel the close and wait for the running job to finish.
+    Wait,
+    /// Cancel the close and route it through the close preference.
+    Handle,
+}
+
+pub(super) fn close_reply(quitting: bool, busy: bool) -> CloseReply {
+    match (quitting, busy) {
+        (true, false) => CloseReply::Allow,
+        (true, true) => CloseReply::Wait,
+        (false, _) => CloseReply::Handle,
+    }
+}
+
 /// Resolves the visibility state and its intent from the raw flags.
 pub(super) fn resolve_visibility(hidden: bool, tray_hidden: bool, temp_open: bool) -> Visibility {
     if !hidden {
@@ -197,6 +216,14 @@ mod tests {
             close_action(CloseAction::Quit, false),
             WindowAction::RequestExit
         );
+    }
+
+    #[test]
+    fn close_reply_allows_ready_quit_without_cancelling_again() {
+        assert_eq!(close_reply(false, false), CloseReply::Handle);
+        assert_eq!(close_reply(false, true), CloseReply::Handle);
+        assert_eq!(close_reply(true, true), CloseReply::Wait);
+        assert_eq!(close_reply(true, false), CloseReply::Allow);
     }
 
     #[test]

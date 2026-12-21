@@ -55,17 +55,21 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $tag = "${{ github.ref_name }}"
             $channel = "tag"
-            $id = "tag-$tag-$sha"
           } else {
             $tag = "beta"
             $channel = "beta"
-            $id = "beta-${{ github.run_number }}-$sha"
           }
           $ErrorActionPreference = 'Stop'
-          $pkgVersion = & ./packaging/next-version.ps1 -Channel $channel -CargoVersion $version -Tag $tag -Root .
+          $pkgVersion = & ./packaging/next-version.ps1 -Channel $channel -CargoVersion $version -Tag $tag -RunNumber "${{ github.run_number }}" -Root .
           $pkgVersion = [string]($pkgVersion | Select-Object -Last 1)
           $pkgVersion = $pkgVersion.Trim()
           if (-not $pkgVersion) { throw "Empty package version" }
+          if ($channel -eq "tag") {
+            $id = "tag-$tag-$sha"
+          } else {
+            $rev = ($pkgVersion -split '\.')[-1]
+            $id = "beta-$rev-$sha"
+          }
           if ($channel -eq "tag") {
             $releaseTag = $tag
             $name = "rust-shot $tag (Beta)"
@@ -135,7 +139,8 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") {
             $packVersion = "${{ github.ref_name }}".TrimStart('v')
           } else {
-            $packVersion = "$cargoVersion-beta.${{ github.run_number }}"
+            $rev = "${{ steps.meta.outputs.package_version }}".Split('.')[-1]
+            $packVersion = "$cargoVersion-beta.$rev"
           }
           $pub = "target/velopack/publish"
           $out = "target/velopack/Releases"

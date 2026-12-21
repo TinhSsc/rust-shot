@@ -16,7 +16,7 @@ The Release workflow runs automatically on pushes to `master`/`main` and tags `v
 
 ## Flow
 
-1. `next-version.ps1` computes a monotonic four-part version for the channel and rejects older or duplicate versions.
+1. `next-version.ps1` computes a monotonic four-part version for the channel and rejects older or duplicate versions. Beta builds use a single revision shared by MSIX, Velopack and the release tag: the revision is the largest of the previous MSIX revision + 1, the previous Velopack beta revision + 1, and the GitHub run number. With `package_version = X.Y.Z.R`, MSIX is `X.Y.Z.R`, Velopack is `X.Y.Z-beta.R`, the release tag is `beta-X.Y.Z.R`, and the app build id is `beta-R-<sha>` so every distribution reports the same version number.
 2. `build-msix.ps1` renders `AppxManifest.xml`, packs the release EXE and assets with MakeAppx, signs and verifies with SignTool, and writes a SHA256 file.
 3. The unique versioned MSIX asset is uploaded to GitHub Releases. Existing feed-targeted packages are never overwritten.
 4. `verify-download.ps1` downloads the public asset anonymously and verifies checksum and signature.
