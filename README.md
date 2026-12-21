@@ -27,7 +27,7 @@ Rust Shot installs as a signed x64 MSIX package managed by Windows App Installer
 
 ## Getting Started
 
-1. Open the Windows App Installer feed [RustShot-beta.appinstaller](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller), review the publisher and choose **Install**. Windows manages updates in the background. [Release downloads](https://github.com/TinhSsc/rust-shot/releases)
+1. Open the Windows App Installer feed [RustShot-beta.appinstaller](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller), review the publisher and choose **Install**. Windows manages updates in the background. The release also provides a Velopack `Setup.exe` and a portable ZIP; all three builds share the same **Update** panel. After an upgrade, the panel opens once on the next visible launch. [Release downloads](https://github.com/TinhSsc/rust-shot/releases)
 2. Launch **Rust Shot** from Start.
 3. Choose **Photo**, drag around an area and release to capture with the default settings.
 4. Open **Save locations** to find the screenshot folder.

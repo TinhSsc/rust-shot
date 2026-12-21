@@ -33,6 +33,7 @@ pub struct State {
     pub export: ExportUi,
     pub update: crate::core::update::UpdateUi,
     pub update_from_about: bool,
+    pub pending_update_panel: bool,
     pub saving_progress: Option<(usize, usize)>,
     pub history: Vec<PathBuf>,
     pub last_saved: Option<PathBuf>,

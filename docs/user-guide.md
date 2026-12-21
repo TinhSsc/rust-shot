@@ -10,8 +10,8 @@ The tutorial uses sample content and simulated capture states rendered from the 
 
 ## Install and Start
 
-1. Open [RustShot-beta.appinstaller](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) on 64-bit Windows 10 version 1809 or later, or Windows 11. Review the publisher and choose **Install** in Windows App Installer. Windows keeps the app updated in the background; the app's **About** page links to the same channel feed.
-2. Launch **Rust Shot** from Start. If the capture bar is hidden, click the Rust Shot icon in the notification area or its overflow menu.
+1. Open [RustShot-beta.appinstaller](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) on 64-bit Windows 10 version 1809 or later, or Windows 11. Review the publisher and choose **Install** in Windows App Installer. Windows keeps the app updated in the background; the app's **About** page links to the same channel feed. A Velopack `Setup.exe` and a portable ZIP are also published; the **Update** panel shows the correct action for each build.
+2. Launch **Rust Shot** from Start. If the capture bar is hidden, click the Rust Shot icon in the notification area or its overflow menu. After a version upgrade, the **Update** panel opens once on the next visible launch; notification cards also have a **View** action.
 3. Open the gear menu, choose Settings and find the language selector to switch between Vietnamese and English.
 4. Enable startup in general settings if you want Windows to start the app at sign-in. Hiding the bar leaves the app in the tray. Use **Quit** to exit.
 

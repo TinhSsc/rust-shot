@@ -58,6 +58,7 @@ pub struct App {
     hidden: bool,
     tray_hidden: bool,
     jobs: session::Jobs,
+    setup_update: Option<crate::features::update::PendingUpdate>,
     anchor: Option<((i32, i32), Option<Region>)>,
     quitting: bool,
     pos: Option<(i32, i32)>,
