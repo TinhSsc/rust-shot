@@ -1,3 +1,4 @@
+use super::problem::Reserved;
 use super::*;
 use serde::{Deserialize, Serialize};
 
