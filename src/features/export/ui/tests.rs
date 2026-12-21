@@ -118,11 +118,12 @@ fn quick_quality_uses_shared_draft_and_reports_custom() {
         a.prefs.export.draft.outputs[0].encode.video_kbps,
         a.prefs.export.draft.outputs[1].encode.video_kbps
     );
-    a.prefs.export.draft.outputs[1].mark_custom();
-    assert_eq!(a.prefs.export.draft.common_quality(), Quality::Custom);
     apply_quality(&mut ctx(&mut a), 0, Quality::Saving);
     assert_eq!(a.prefs.export.draft.outputs[0].quality, Quality::Saving);
     assert_eq!(a.prefs.export.draft.outputs[1].quality, Quality::High);
+    assert_eq!(a.prefs.export.draft.common_quality(), Quality::Custom);
+    a.prefs.export.draft.outputs[1].mark_custom();
+    assert_eq!(a.prefs.export.draft.common_quality(), Quality::Custom);
 }
 
 #[test]

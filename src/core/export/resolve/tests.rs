@@ -306,12 +306,16 @@ fn ratio_outputs_derive_frame_and_never_upscale() {
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let mut portrait = OutputDraft {
+        id: "vertical".into(),
+        name: "Vertical".into(),
         ratio: "9:16".into(),
         follow_source: true,
         ..Default::default()
     };
     portrait.file.suffix = "vertical".into();
     let mut wide = OutputDraft {
+        id: "wide".into(),
+        name: "Wide".into(),
         ratio: "16:9".into(),
         follow_source: true,
         ..Default::default()
