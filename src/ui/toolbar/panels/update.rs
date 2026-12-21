@@ -157,6 +157,33 @@ fn action_block(
     }
 }
 
+fn uninstall_row(
+    ui: &mut Ui,
+    a: &State,
+    p: &theme::Palette,
+    t: &crate::i18n::Text,
+    cmd: &mut Option<Command>,
+) {
+    if a.update.distribution == Distribution::Portable {
+        ui.label(
+            RichText::new(t.portable_no_uninstall)
+                .size(11.)
+                .color(p.muted),
+        );
+        return;
+    }
+    ui.horizontal(|ui| {
+        if ui.button(t.update_uninstall).clicked() {
+            *cmd = Some(Command::UninstallApp);
+        }
+        ui.label(
+            RichText::new(t.update_uninstall_hint)
+                .size(11.)
+                .color(p.muted),
+        );
+    });
+}
+
 pub(crate) fn update_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let p = theme::panels(ui);
     let lang = a.prefs.lang;
@@ -196,6 +223,8 @@ pub(crate) fn update_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     }
     ui.separator();
     action_block(ui, a, &p, t, &mut cmd);
+    ui.separator();
+    uninstall_row(ui, a, &p, t, &mut cmd);
     let footer = match a.update.distribution {
         Distribution::Msix => t.updates_are_managed_by_windows_app_installer,
         Distribution::Setup => t.updates_are_managed_by_velopack,

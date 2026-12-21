@@ -118,6 +118,18 @@ impl App {
                 self.bar.update_from_about = false;
                 self.bar.notices.retain(|n| n.kind != NoticeKind::Update);
             }
+            Command::UninstallApp => {
+                if !crate::platform::open::uri("ms-settings:appsfeatures") {
+                    let t = self.bar.prefs.lang.text();
+                    self.notice_kind(
+                        NoticeKind::Error,
+                        t.update_uninstall_failed.to_owned(),
+                        String::new(),
+                        None,
+                        None,
+                    );
+                }
+            }
             Command::OpenUrl(url) => {
                 let _ = crate::platform::open::uri(&url);
             }
