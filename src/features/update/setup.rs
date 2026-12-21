@@ -6,7 +6,7 @@ use velopack::{UpdateCheck, UpdateInfo, UpdateManager};
 pub struct SetupAvailable {
     pub key: Version4,
     pub label: String,
-    pub info: UpdateInfo,
+    pub info: Box<UpdateInfo>,
 }
 
 pub struct SetupCheck {
@@ -14,7 +14,7 @@ pub struct SetupCheck {
 }
 
 pub struct PendingUpdate {
-    pub info: UpdateInfo,
+    pub info: Box<UpdateInfo>,
     pub downloaded: bool,
 }
 
@@ -49,11 +49,7 @@ pub fn check(channel: ChannelKind) -> Result<SetupCheck, UpdateError> {
             let label = info.TargetFullRelease.Version.clone();
             let key = version_key(&label).ok_or(UpdateError::InvalidFeed)?;
             Ok(SetupCheck {
-                available: Some(SetupAvailable {
-                    key,
-                    label,
-                    info: *info,
-                }),
+                available: Some(SetupAvailable { key, label, info }),
             })
         }
         UpdateCheck::NoUpdateAvailable => Ok(SetupCheck { available: None }),

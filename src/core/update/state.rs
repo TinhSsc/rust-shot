@@ -130,6 +130,7 @@ pub struct UpdateUi {
 }
 
 impl UpdateUi {
+    #[cfg(test)]
     pub fn detect(installed: Option<PackageIdentity>) -> Self {
         let channel = installed
             .as_ref()
