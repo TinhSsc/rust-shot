@@ -131,22 +131,46 @@ pub fn acquire(timeout: Duration) -> Option<Guard> {
     let (m, cv) = inner();
     let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
     loop {
-        match &g.state {
-            State::Ready => {
-                let pair = g.pair.clone()?;
-                g.users += 1;
-                return Some(Guard { pair });
-            }
-            State::Failed(_) => return None,
-            _ => {
-                let left = deadline.saturating_duration_since(Instant::now());
-                if left.is_zero() {
-                    return None;
+        if matches!(g.state, State::Ready) {
+            let pair = g.pair.clone()?;
+            g.users += 1;
+            return Some(Guard { pair });
+        }
+        if matches!(g.state, State::Failed(_)) {
+            return None;
+        }
+        if !g.running && matches!(g.state, State::Checking) {
+            let custom = g.custom.clone();
+            drop(g);
+            if let Some((pair, source)) = resolve::resolve(custom.as_deref()) {
+                let mut g2 = m.lock().unwrap_or_else(|e| e.into_inner());
+                if matches!(g2.state, State::Checking) {
+                    g2.pair = Some(pair);
+                    g2.source = Some(source);
+                    g2.state = State::Ready;
+                    cv.notify_all();
                 }
-                let (ng, _) = cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner());
-                g = ng;
+                g = g2;
+                continue;
+            }
+            let mut g2 = m.lock().unwrap_or_else(|e| e.into_inner());
+            if !g2.running && matches!(g2.state, State::Checking) {
+                g2.running = true;
+                g2.cancel = Arc::new(AtomicBool::new(false));
+                let cancel = g2.cancel.clone();
+                drop(g2);
+                std::thread::spawn(move || run_prepare(cancel));
+                g = m.lock().unwrap_or_else(|e| e.into_inner());
+            } else {
+                g = g2;
             }
         }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        let (ng, _) = cv.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner());
+        g = ng;
     }
 }
 
