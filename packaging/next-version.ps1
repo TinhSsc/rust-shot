@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory=$true)][ValidateSet('beta','tag')][string]$Channel,
     [Parameter(Mandatory=$true)][string]$CargoVersion,
     [string]$Tag = '',
+    [int]$RunNumber = 0,
     [string]$Root = '.'
 )
 $ErrorActionPreference = 'Stop'
@@ -50,6 +51,21 @@ if ($null -ne $explicitRevision) {
         }
         if ($cmp -lt 0) { throw "Refusing to publish older version $CargoVersion than published $($prev -join '.')" }
         if ($cmp -eq 0) { $rev = [int]$prev[3] + 1 } else { $rev = 0 }
+    }
+    if ($Channel -eq 'beta') {
+        $veloFloor = 0
+        $veloFeed = Join-Path $Root ([string]$def.velopack_feed_file)
+        if (Test-Path -LiteralPath $veloFeed) {
+            $rawVelo = Get-Content -LiteralPath $veloFeed -Raw -Encoding UTF8
+            foreach ($vm in [regex]::Matches($rawVelo, '"Version"\s*:\s*"([0-9]+)\.([0-9]+)\.([0-9]+)-beta\.([0-9]+)"')) {
+                if ([int]$vm.Groups[1].Value -eq $base[0] -and [int]$vm.Groups[2].Value -eq $base[1] -and [int]$vm.Groups[3].Value -eq $base[2]) {
+                    $floor = [int]$vm.Groups[4].Value + 1
+                    if ($floor -gt $veloFloor) { $veloFloor = $floor }
+                }
+            }
+        }
+        if ($RunNumber -gt $rev) { $rev = $RunNumber }
+        if ($veloFloor -gt $rev) { $rev = $veloFloor }
     }
     if ($rev -lt 0 -or $rev -gt 65535) { throw "Package revision out of range: $rev" }
     $version = "$($base[0]).$($base[1]).$($base[2]).$rev"

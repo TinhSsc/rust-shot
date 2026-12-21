@@ -16,8 +16,16 @@ impl eframe::App for App {
             .dragging
             .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
         if ctx.input(|i| i.viewport().close_requested()) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.window_action(lifecycle::WindowAction::RequestClose);
+            match lifecycle::close_reply(self.quitting, self.jobs.busy()) {
+                lifecycle::CloseReply::Allow => return,
+                lifecycle::CloseReply::Wait => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                }
+                lifecycle::CloseReply::Handle => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    self.window_action(lifecycle::WindowAction::RequestClose);
+                }
+            }
         }
         let shortcuts_open = self.bar.panel == Panel::ShortcutSetup
             || (self.bar.panel == Panel::Settings
