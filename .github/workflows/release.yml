@@ -252,7 +252,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $msixUrl = "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.release_tag }}/${{ steps.msix.outputs.msix_name }}"
-          & ./packaging/publish-feed.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -MsixUrl $msixUrl -Branch "$env:PAGES_BRANCH" -Root .
+          & ./packaging/publish-feed.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -MsixUrl $msixUrl -Branch "$env:PAGES_BRANCH" -Root . -NoVerify
 
       - name: Publish Velopack feed on GitHub Pages
         shell: pwsh
@@ -261,4 +261,43 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $channel = if ("${{ steps.meta.outputs.channel }}" -eq "tag") { "stable" } else { "beta" }
-          & ./packaging/publish-velopack-feed.ps1 -Channel $channel -ReleaseTag "${{ steps.meta.outputs.release_tag }}" -Branch "$env:PAGES_BRANCH" -Root .
+          & ./packaging/publish-velopack-feed.ps1 -Channel $channel -ReleaseTag "${{ steps.meta.outputs.release_tag }}" -Branch "$env:PAGES_BRANCH" -Root . -NoVerify
+
+  pages:
+    name: Deploy docs to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload docs artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Verify published feeds match docs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/verify-feeds.ps1 -BaseUrl "${{ steps.deployment.outputs.page_url }}"
