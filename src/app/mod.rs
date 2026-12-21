@@ -104,7 +104,8 @@ impl App {
                 }
             }
             lifecycle::WindowAction::RequestClose => {
-                let action = lifecycle::close_action(self.bar.prefs.on_close);
+                let action =
+                    lifecycle::close_action(self.bar.prefs.on_close, self.can_restore_ui());
                 self.window_action(action);
             }
             lifecycle::WindowAction::RequestExit => self.request_quit(),
@@ -160,11 +161,10 @@ impl App {
 
     fn hide_window(&mut self) {
         if !self.can_restore_ui() {
-            self.tray_hidden = false;
-            self.hidden = false;
-            self.temp_open = false;
-            let msg = self.bar.prefs.lang.text().hide_unavailable.into();
-            self.error(msg);
+            // No tray and no Show hotkey: treat "Chạy ẩn" as closing the app so
+            // the next launch starts clean, instead of stranding the window.
+            crate::logging::event("EXIT", "hide-unavailable-exit");
+            self.request_quit();
             return;
         }
         self.jobs.pending = None;

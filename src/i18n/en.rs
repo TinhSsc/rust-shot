@@ -499,7 +499,7 @@ pub static TEXT: Text = Text {
     tray_error: "Could not create the tray icon.",
     always_on_top: "Always on top",
     window_app_group: "Window and app",
-    close_hide_desc: "The window hides from the taskbar and tray; recording continues.",
+    close_hide_desc: "The window hides from the taskbar and tray; recording continues. Without a tray or Show hotkey, the app exits so you can reopen it.",
     close_quit_desc: "Closes the app; asks to stop and save while recording.",
     icon_visibility: "Show icon",
     icons_both: "Taskbar and tray",

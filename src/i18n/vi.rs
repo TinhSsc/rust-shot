@@ -499,7 +499,7 @@ pub static TEXT: Text = Text {
     tray_error: "Không tạo được biểu tượng khay.",
     always_on_top: "Luôn hiển thị trên cùng",
     window_app_group: "Cửa sổ và ứng dụng",
-    close_hide_desc: "Cửa sổ ẩn khỏi Taskbar và khay, phiên quay tiếp tục.",
+    close_hide_desc: "Cửa sổ ẩn khỏi Taskbar và khay, phiên quay tiếp tục. Nếu không còn khay/phím Hiện thì ứng dụng tắt để mở lại.",
     close_quit_desc: "Đóng ứng dụng, hỏi dừng-lưu nếu đang quay.",
     icon_visibility: "Hiển thị biểu tượng",
     icons_both: "Taskbar và khay",
