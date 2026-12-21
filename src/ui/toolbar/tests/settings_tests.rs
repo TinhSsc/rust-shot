@@ -581,6 +581,10 @@ fn icon_visibility_row_offers_four_choices_and_search_anchor() {
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     s.group = 0;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::None,
+        anchor: "general.icons",
+    });
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
     assert!(all.iter().any(|t| t == "Hiển thị biểu tượng"), "{all:?}");
