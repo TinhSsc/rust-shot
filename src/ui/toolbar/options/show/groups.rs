@@ -74,7 +74,7 @@ pub(super) fn window_app_group(
     None
 }
 
-fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+fn launch_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
     collapsing(
         "settings-general-launch",
         crate::i18n::text(vi).advanced,
@@ -115,6 +115,22 @@ fn launch_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
                         );
                     });
             });
+        });
+        anchor(ui, "general.self_capture", |ui| {
+            if crate::ui::toolbar::panels::toggle_row(
+                ui,
+                pp,
+                None,
+                crate::i18n::text(vi).self_capture,
+                p.allow_self_capture,
+            ) {
+                p.allow_self_capture = !p.allow_self_capture;
+            }
+            ui.label(
+                RichText::new(crate::i18n::text(vi).self_capture_hint)
+                    .size(11.)
+                    .color(pp.muted),
+            );
         });
     });
 }
@@ -175,7 +191,7 @@ pub(super) fn group_0(
             });
         });
     });
-    launch_row(ui, p, vi);
+    launch_row(ui, p, pp, vi);
     ui.separator();
     if crate::ui::toolbar::panels::toggle_row(
         ui,

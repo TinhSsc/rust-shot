@@ -2,6 +2,7 @@
 pub const START_WITH_WINDOWS: &str = "startup khoi dong";
 pub const WHEN_CLOSING: &str = "dong cua so khay an";
 pub const ALWAYS_ON_TOP: &str = "luon hien thi tren cung always on top";
+pub const SELF_CAPTURE: &str = "tu quay tu cap chinh app xuat hien anh video self capture";
 pub const WINDOW_APP: &str = "cua so va ung dung window app";
 pub const APPEARANCE: &str = "giao dien chu de theme loai chu font chuyen dong thong bao am bao";
 pub const THEME: &str = "chu de theme mau sac sang toi dem xanh giay am rung tuong phan cao ember cam lua dai duong don sac hong phan ocean mono blush";

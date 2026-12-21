@@ -329,6 +329,8 @@ pub static TEXT: Text = Text {
     when_closing: "When closing",
     hide_to_tray: "Hide to tray",
     on_launch: "On launch",
+    self_capture: "Show app in captures",
+    self_capture_hint: "When on, the whole Rust Shot UI (including NAV and the selection area) appears in screenshots and videos.",
     do_nothing: "Do nothing",
     capture_photo: "Capture photo",
     record_video_2: "Record video",
@@ -484,6 +486,7 @@ pub static TEXT: Text = Text {
     close_hide_desc: "The window hides to the tray; recording continues.",
     close_quit_desc: "Closes the app; asks to stop and save while recording.",
     search_always_on_top: "Always on top",
+    search_self_capture: "self capture show app in screenshots video",
     search_window_app: "Window and app",
     instance_not_found: "Could not find the running Rust Shot window.",
 };

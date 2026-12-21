@@ -2,13 +2,21 @@ use crate::Region;
 use std::ptr::null_mut;
 use std::sync::{OnceLock, RwLock};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
-pub fn exclude(hwnd: HWND) -> bool {
+pub fn set_excluded(hwnd: HWND, excluded: bool) -> bool {
+    let wanted = if excluded {
+        WDA_EXCLUDEFROMCAPTURE
+    } else {
+        WDA_NONE
+    };
     unsafe {
         let mut value = 0;
-        SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0
+        SetWindowDisplayAffinity(hwnd, wanted) != 0
             && GetWindowDisplayAffinity(hwnd, &mut value) != 0
-            && value == WDA_EXCLUDEFROMCAPTURE
+            && value == wanted
     }
+}
+pub fn exclude(hwnd: HWND) -> bool {
+    set_excluded(hwnd, true)
 }
 #[derive(Clone)]
 struct Displays {

@@ -28,6 +28,9 @@ pub struct Tooltips {
     strings: Vec<Vec<u16>>,
 }
 impl Tooltips {
+    pub fn set_capture_excluded(&self, excluded: bool) {
+        super::overlay::set_excluded(self.hwnd, excluded);
+    }
     pub fn new(owner: HWND) -> Self {
         let hwnd = unsafe {
             CreateWindowExW(

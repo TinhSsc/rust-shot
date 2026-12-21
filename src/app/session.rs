@@ -52,6 +52,10 @@ impl Jobs {
         self.video.is_some() || !self.photos.is_empty() || self.file_ops > 0
     }
 }
+fn hide_when_exclusion_unavailable(excluded: bool, allow_self_capture: bool) -> bool {
+    !excluded && !allow_self_capture
+}
+
 impl App {
     /// Lock or sleep: cancel pending work, hide the UI, stop-and-save active
     /// sessions, and remember whether the window was visible.
@@ -160,7 +164,9 @@ impl App {
         self.anchor = None;
         self.tips.dismiss();
         if seconds == 0 {
-            self.overlay.hide();
+            if !p.allow_self_capture {
+                self.overlay.hide();
+            }
             self.start(mode, r, p.clone())
         } else {
             self.overlay.selection(Some(r));
@@ -291,7 +297,8 @@ impl App {
             }
             self.jobs.photos.insert(id, r);
         }
-        if !self.overlay.excluded {
+        if hide_when_exclusion_unavailable(self.overlay.excluded, self.bar.prefs.allow_self_capture)
+        {
             self.hide();
         }
         std::thread::spawn(move || {
@@ -440,4 +447,11 @@ fn independent_jobs() {
     assert!(jobs.photos.remove(&2).is_some());
     assert!(jobs.busy());
     assert_eq!(jobs.video.as_ref().unwrap().area, area);
+}
+
+#[test]
+fn self_capture_keeps_app_visible_when_exclusion_unavailable() {
+    assert!(!hide_when_exclusion_unavailable(false, true));
+    assert!(hide_when_exclusion_unavailable(false, false));
+    assert!(!hide_when_exclusion_unavailable(true, false));
 }
