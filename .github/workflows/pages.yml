@@ -1,3 +1,4 @@
+# Deploys docs/ (website + App Installer/Velopack feeds) when it changes.
 name: Pages
 
 on:
