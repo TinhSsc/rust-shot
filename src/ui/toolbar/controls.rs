@@ -15,6 +15,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         .drag_started_by(PointerButton::Primary)
     {
         a.moving_nav = true;
+        a.close_settings();
         a.idle_since = None;
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
         crate::ui::repaint::now(ui.ctx());
