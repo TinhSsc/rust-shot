@@ -34,7 +34,7 @@ Rust Shot installs as a signed x64 MSIX package managed by Windows App Installer
 
 ## Requirements
 
-Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer. Screen recording uses FFmpeg. Check its setup and encoder options in the [user guide](docs/user-guide.md#record-a-video). The beta and current source can differ.
+Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer. Screen recording uses FFmpeg. Check its setup and encoder options in the [user guide](docs/user-guide.md#set-up-recording). The beta and current source can differ.
 
 ## Development
 

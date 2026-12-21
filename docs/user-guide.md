@@ -89,11 +89,6 @@ Include the app version, Windows version and reproduction steps when reporting a
 
 ## Tutorial Transcript
 
-1. Open the capture bar and choose Photo.
-2. Drag over a sample area. Release to capture.
-3. Check the result. Open Save locations to find the screenshot.
-4. For recording, place FFmpeg beside the app or add it to PATH.
-5. Switch to Video, select an area and choose Record.
-6. Use Pause and Resume when needed.
-7. Choose Stop and save. Wait for the file to finish saving.
-8. See this guide for shortcuts, export options and troubleshooting.
+1. Rust Shot opens in Photo mode.
+2. Drag around the sample notes and release to save the screenshot.
+3. Switch to Video and select a recording area.
