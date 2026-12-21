@@ -19,6 +19,9 @@ impl App {
         if self.bar.prefs.allow_self_capture != self.last_prefs.allow_self_capture {
             self.apply_self_capture();
         }
+        if self.bar.prefs.icon_visibility != self.last_prefs.icon_visibility {
+            self.apply_icon_visibility();
+        }
         let p = &mut self.bar.prefs;
         if p.always_on_top != self.last_prefs.always_on_top {
             self.overlay.set_topmost(p.always_on_top);

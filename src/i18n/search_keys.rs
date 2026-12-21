@@ -1,6 +1,7 @@
 // Token tìm kiếm cho thanh cài đặt; không chứa logic UI.
 pub const START_WITH_WINDOWS: &str = "startup khoi dong";
 pub const WHEN_CLOSING: &str = "dong cua so khay an";
+pub const ICON_VISIBILITY: &str = "hien thi bieu tuong taskbar khay system tray icon";
 pub const ALWAYS_ON_TOP: &str = "luon hien thi tren cung always on top";
 pub const SELF_CAPTURE: &str = "tu quay tu cap chinh app xuat hien anh video self capture";
 pub const WINDOW_APP: &str = "cua so va ung dung window app";

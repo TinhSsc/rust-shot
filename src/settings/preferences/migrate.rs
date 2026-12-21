@@ -46,6 +46,9 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
             v.on_close = CloseAction::Hide;
         }
     }
+    if raw_json.get("icon_visibility").is_none() {
+        v.icon_visibility = IconVisibility::Tray;
+    }
     v.effects.volume = v.effects.volume.min(100);
     v.effects.brightness = v.effects.brightness.min(100);
     if let Some(b) = raw_json.get("remember").and_then(|x| x.as_bool()) {

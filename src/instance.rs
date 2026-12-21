@@ -10,8 +10,8 @@ use windows_sys::Win32::{
         PROCESS_QUERY_LIMITED_INFORMATION,
     },
     UI::WindowsAndMessaging::{
-        EnumWindows, GetPropW, GetWindowThreadProcessId, IsWindow, PostMessageW, SetPropW,
-        ShowWindowAsync, SW_SHOW, WM_APP,
+        EnumWindows, GetPropW, GetWindowThreadProcessId, IsIconic, IsWindow, PostMessageW,
+        SetPropW, ShowWindowAsync, SW_RESTORE, SW_SHOW, WM_APP,
     },
 };
 
@@ -296,7 +296,12 @@ fn same_executable(pid: u32, expected: &str) -> bool {
 
 pub fn activate(hwnd: HWND) {
     unsafe {
-        ShowWindowAsync(hwnd, SW_SHOW);
+        let cmd = if IsIconic(hwnd) != 0 {
+            SW_RESTORE
+        } else {
+            SW_SHOW
+        };
+        ShowWindowAsync(hwnd, cmd);
         PostMessageW(hwnd, ACTIVATE, 0, 0);
     }
 }

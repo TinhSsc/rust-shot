@@ -73,6 +73,7 @@ impl App {
         self.tray_hidden = true;
         self.temp_open = false;
         self.hidden = true;
+        self.minimized = false;
         self.overlay.hide();
         self.shell.bus.hide();
         self.window_visible = false;

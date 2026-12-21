@@ -13,6 +13,7 @@ impl App {
         let keep_source = self.jobs.video.is_some() || self.bar.failed_video.is_some();
         self.bar.clear_selection(keep_source);
         self.hidden = true;
+        self.minimized = false;
         self.anchor = None;
         self.tips.dismiss();
         self.overlay.hide();

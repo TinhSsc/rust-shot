@@ -36,7 +36,48 @@ fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     ui.label(RichText::new(desc).size(11.).color(theme::panels(ui).muted));
 }
 
-/// Group "Cửa sổ và ứng dụng": close behaviour, always on top and Windows startup.
+fn icons_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    use crate::settings::preferences::IconVisibility;
+    let label = |v: IconVisibility| {
+        let t = crate::i18n::text(vi);
+        match v {
+            IconVisibility::Both => t.icons_both,
+            IconVisibility::Taskbar => t.icons_taskbar,
+            IconVisibility::Tray => t.icons_tray,
+            IconVisibility::None => t.icons_none,
+        }
+    };
+    ui.horizontal(|ui| {
+        ui.label(crate::i18n::text(vi).icon_visibility);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            combo("icon-visibility")
+                .selected_text(label(p.icon_visibility))
+                .width(150.)
+                .show_ui(ui, |ui| {
+                    for option in [
+                        IconVisibility::Both,
+                        IconVisibility::Taskbar,
+                        IconVisibility::Tray,
+                        IconVisibility::None,
+                    ] {
+                        ui.selectable_value(&mut p.icon_visibility, option, label(option));
+                    }
+                });
+        });
+    });
+    let desc = {
+        let t = crate::i18n::text(vi);
+        match p.icon_visibility {
+            IconVisibility::Both => t.icons_both_desc,
+            IconVisibility::Taskbar => t.icons_taskbar_desc,
+            IconVisibility::Tray => t.icons_tray_desc,
+            IconVisibility::None => t.icons_none_desc,
+        }
+    };
+    ui.label(RichText::new(desc).size(11.).color(theme::panels(ui).muted));
+}
+
+/// Group "Cửa sổ và ứng dụng": icon visibility, close behaviour, always on top and Windows startup.
 pub(super) fn window_app_group(
     ui: &mut Ui,
     p: &mut Preferences,
@@ -48,6 +89,7 @@ pub(super) fn window_app_group(
             .strong()
             .size(13.),
     );
+    anchor(ui, "general.icons", |ui| icons_row(ui, p, vi));
     anchor(ui, "general.close", |ui| close_row(ui, p, vi));
     anchor(ui, "general.topmost", |ui| {
         if crate::ui::toolbar::panels::toggle_row(

@@ -6,6 +6,82 @@ fn default_close_action_is_quit_for_new_install() {
 }
 
 #[test]
+fn icon_visibility_helpers_map_each_option_to_taskbar_and_tray() {
+    assert_eq!(
+        (
+            IconVisibility::Both.shows_taskbar(),
+            IconVisibility::Both.shows_tray()
+        ),
+        (true, true)
+    );
+    assert_eq!(
+        (
+            IconVisibility::Taskbar.shows_taskbar(),
+            IconVisibility::Taskbar.shows_tray()
+        ),
+        (true, false)
+    );
+    assert_eq!(
+        (
+            IconVisibility::Tray.shows_taskbar(),
+            IconVisibility::Tray.shows_tray()
+        ),
+        (false, true)
+    );
+    assert_eq!(
+        (
+            IconVisibility::None.shows_taskbar(),
+            IconVisibility::None.shows_tray()
+        ),
+        (false, false)
+    );
+}
+
+#[test]
+fn default_icon_visibility_is_both_for_new_install() {
+    let p = Preferences::default();
+    assert_eq!(p.icon_visibility, IconVisibility::Both);
+    assert_eq!(p.on_close, CloseAction::Quit);
+    assert!(p.always_on_top);
+    assert!(!p.startup);
+}
+
+#[test]
+fn legacy_profile_without_icon_visibility_migrates_to_tray_and_keeps_saved_choice() {
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-icon-migrate-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"schema_version":2,"on_close":"quit","always_on_top":false,"startup":true}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    let p = Preferences::load();
+    assert_eq!(p.icon_visibility, IconVisibility::Tray);
+    assert_eq!(p.on_close, CloseAction::Quit);
+    assert!(!p.always_on_top);
+    assert!(p.startup);
+    for (raw, expected) in [
+        ("both", IconVisibility::Both),
+        ("taskbar", IconVisibility::Taskbar),
+        ("tray", IconVisibility::Tray),
+        ("none", IconVisibility::None),
+    ] {
+        std::fs::write(
+            dir.join("preferences.json"),
+            format!(r#"{{"schema_version":2,"icon_visibility":"{raw}"}}"#),
+        )
+        .unwrap();
+        assert_eq!(Preferences::load().icon_visibility, expected);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn legacy_profile_without_on_close_migrates_to_hide_and_keeps_saved_choice() {
     let _env = crate::core::export::env_lock();
     let dir = std::env::temp_dir().join(format!(
