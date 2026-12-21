@@ -21,7 +21,7 @@ pub enum Error {
 }
 
 impl Error {
-    pub fn code(self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Self::Network => "network",
             Self::Timeout => "timeout",
@@ -152,14 +152,9 @@ pub fn acquire(timeout: Duration) -> Option<Guard> {
     loop {
         match &g.state {
             State::Ready => {
-                let pair = g.pair.as_ref()?;
+                let pair = g.pair.clone()?;
                 g.users += 1;
-                return Some(Guard {
-                    pair: Pair {
-                        ffmpeg: pair.ffmpeg.clone(),
-                        ffprobe: pair.ffprobe.clone(),
-                    },
-                });
+                return Some(Guard { pair });
             }
             State::Failed(_) => return None,
             _ => {

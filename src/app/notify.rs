@@ -112,8 +112,6 @@ impl App {
             save_failed: false,
             progress: None,
             ffmpeg: false,
-            progress: None,
-            ffmpeg: false,
             title,
             message,
             error,

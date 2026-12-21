@@ -33,8 +33,9 @@ pub(super) fn install(cancel: &AtomicBool) -> Result<Pair, Error> {
                 }
             }
             Err(e) => {
+                let stop = matches!(e, Error::Cancelled | Error::Checksum);
                 last = e;
-                if matches!(e, Error::Cancelled | Error::Checksum) {
+                if stop {
                     break;
                 }
             }

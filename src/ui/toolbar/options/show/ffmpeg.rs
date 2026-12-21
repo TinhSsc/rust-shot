@@ -1,4 +1,5 @@
-use crate::core::ffmpeg::{self, Source, State};
+use crate::core::ffmpeg::State as FfmpegState;
+use crate::core::ffmpeg::{self, Source};
 use crate::ui::toolbar::*;
 
 fn source_label(source: Source, vi: bool) -> &'static str {
@@ -28,12 +29,12 @@ pub(super) fn block(
     let state = ffmpeg::state();
     let info = ffmpeg::info();
     let status = match (&state, &info) {
-        (State::Ready, Some(info)) => {
+        (FfmpegState::Ready, Some(info)) => {
             format!("{} · {}", source_label(info.source, vi), info.dir.display())
         }
-        (State::Ready, None) => t.ffmpeg_source_packaged.to_owned(),
-        (State::Checking, _) => t.ffmpeg_state_checking.to_owned(),
-        (State::Installing { done, total }, _) => {
+        (FfmpegState::Ready, None) => t.ffmpeg_source_packaged.to_owned(),
+        (FfmpegState::Checking, _) => t.ffmpeg_state_checking.to_owned(),
+        (FfmpegState::Installing { done, total }, _) => {
             let pct = total
                 .as_ref()
                 .copied()
@@ -44,7 +45,7 @@ pub(super) fn block(
                 None => t.ffmpeg_state_installing.to_owned(),
             }
         }
-        (State::Failed(_), _) => t.ffmpeg_state_failed.to_owned(),
+        (FfmpegState::Failed(_), _) => t.ffmpeg_state_failed.to_owned(),
     };
     ui.label(RichText::new(status).size(12.).color(pp.muted));
 
