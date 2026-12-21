@@ -33,7 +33,7 @@ pub fn set_overrides(list: Vec<(Id, Binding)>) {
     if let Ok(mut guard) = overrides_slot().lock() {
         *guard = list;
     }
-    if overrides_slot().lock().map_or(false, |g| !g.is_empty()) {
+    if overrides_slot().lock().is_ok_and(|g| !g.is_empty()) {
         start();
     }
 }
