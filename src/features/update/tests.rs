@@ -138,6 +138,21 @@ fn pages_feed_rejects_invalid_payloads_and_foreign_links() {
 }
 
 #[test]
+fn setup_download_source_resolves_url_from_another_manager_instance() {
+    let url = "https://github.com/TinhSsc/rust-shot/releases/download/beta/rust-shot-0.3.0-beta.45-full.nupkg";
+    let bytes = pages_feed("0.3.0-beta.45", url);
+    let feed = pages::parse(&bytes).unwrap();
+    let _check_source = pages::PagesSource::new("https://example.invalid/beta");
+    pages::remember_feed_urls(&feed);
+    let _download_source = pages::PagesSource::new("https://example.invalid/beta");
+    assert_eq!(
+        pages::source_url_for("rust-shot-0.3.0-beta.45-full.nupkg").as_deref(),
+        Some(url)
+    );
+    assert!(pages::source_url_for("missing-full.nupkg").is_none());
+}
+
+#[test]
 fn build_id_fallback_recognizes_each_beta_and_stable() {
     assert_eq!(
         identity::fallback_version("beta-42-16c0fa5"),
