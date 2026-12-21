@@ -2,8 +2,13 @@ use super::*;
 
 pub(crate) fn output_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) -> bool {
     let name = a.prefs.export.draft.outputs[index].name.clone();
-    let dims = output_size(a, index);
-    let spec = format!("{} × {}", dims.0, dims.1);
+    let out = &a.prefs.export.draft.outputs[index];
+    let format = out.encode.container.label();
+    let ratio = crate::i18n::labels::ratio_text(out, crate::i18n::Language::from_vi(vi(a)));
+    let spec = match output_frame(a, index).known() {
+        Some((w, h)) => format!("{w} × {h} · {ratio} · {format}"),
+        None => format!("{} · {ratio} · {format}", a.prefs.lang.text().source_frame),
+    };
     let mut remove = false;
     ui.horizontal(|ui| {
         output_row_leading(ui, a, p, index, &name, &spec);
@@ -130,33 +135,66 @@ pub(crate) fn quality_combo(ui: &mut Ui, a: &mut Ctx, index: usize) {
 }
 
 pub(crate) fn apply_quality(a: &mut Ctx, index: usize, q: Quality) {
-    let (w, h, fps) = output_size(a, index);
-    let out = &mut a.prefs.export.draft.outputs[index];
-    out.quality = q;
-    out.level = q.level().into();
-    if q != Quality::Custom {
-        out.encode.video_kbps = q.kbps(w, h, fps);
-        out.encode.rate = RateControl::Vbr;
-    }
+    let source = source_dims(a);
+    let fps = a.source_fps();
+    a.prefs
+        .export
+        .draft
+        .set_quality(Some(index), q, source, fps);
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
 pub(crate) fn estimate_text(a: &Ctx) -> String {
-    let total: u32 = a
-        .prefs
-        .export
-        .draft
-        .enabled()
-        .map(|o| {
-            o.encode.video_kbps
-                + if o.audio.mode == AudioMode::Off {
+    let source = source_dims(a);
+    let mut total: u32 = 0;
+    let mut pending = false;
+    for o in a.prefs.export.draft.enabled() {
+        let size = output_frame(
+            a,
+            a.prefs
+                .export
+                .draft
+                .outputs
+                .iter()
+                .position(|x| x.id == o.id)
+                .unwrap_or(0),
+        )
+        .known();
+        let fps = if o.fps_source {
+            a.source_fps()
+        } else {
+            o.fps.max(1)
+        };
+        let video = if o.quality != Quality::Custom {
+            match size {
+                Some((w, h)) => o.quality.kbps(w, h, fps),
+                None => {
+                    pending = true;
                     0
-                } else {
-                    o.audio.kbps
                 }
-        })
-        .sum();
+            }
+        } else {
+            if o.follow_source && size.is_none() {
+                pending = true;
+            }
+            o.encode.video_kbps
+        };
+        let audio = if o.audio.mode == AudioMode::Off {
+            0
+        } else {
+            o.audio.kbps
+        };
+        total = total.saturating_add(video + audio);
+    }
     let files = a.prefs.export.draft.enabled_count();
+    if pending || (source.is_none() && a.prefs.export.draft.enabled().any(|o| o.follow_source)) {
+        return format!(
+            "{} {} · {}",
+            files,
+            a.prefs.lang.text().files,
+            a.prefs.lang.text().source_frame
+        );
+    }
     format!(
         "{} {} · ≈ {:.0} MB/{}",
         files,

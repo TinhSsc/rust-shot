@@ -56,6 +56,7 @@ pub fn sync_legacy(set: &ExportSet, video: &mut Settings) {
     }
     let kbps = first.encode.video_kbps.clamp(1000, 50_000);
     video.bitrate_kbps = kbps;
+    video.quality = first.quality.level().to_owned();
 }
 
 #[cfg(test)]

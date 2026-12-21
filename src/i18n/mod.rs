@@ -160,6 +160,7 @@ text! {
     files_per_recording,
     change_2,
     where_it_goes_and_size,
+    source_frame,
     add_file,
     pick_a_platform,
     shrink,

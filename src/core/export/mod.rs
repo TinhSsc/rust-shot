@@ -1,5 +1,6 @@
 pub mod catalog;
 pub mod compose;
+pub mod frame;
 pub mod probe;
 pub mod validate;
 

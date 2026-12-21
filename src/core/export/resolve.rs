@@ -25,11 +25,7 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
     if validate::errors(&issues) > 0 {
         return Err(issues);
     }
-    let source = Region {
-        w: input.source.w & !1,
-        h: input.source.h & !1,
-        ..input.source
-    };
+    let source = super::frame::expand_region(input.source);
     let mut outputs = Vec::new();
     let mut used = std::collections::BTreeSet::new();
     let specs = build_specs(set, &sources, input);
@@ -73,7 +69,7 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
 }
 
 pub fn source_dimensions(sources: &[Region], layout: MergeLayout) -> (u32, u32) {
-    let even = |v: i32| (v.max(2) as u32) & !1;
+    let even = |v: i32| super::frame::even_up(v.max(1) as u32);
     if sources.len() <= 1 {
         return sources
             .first()
@@ -110,30 +106,70 @@ struct OutputShape {
     fps: u32,
     encoder: String,
     rate: RateControl,
+    video_kbps: u32,
     gop: u32,
 }
 
+fn effective_rate(
+    draft: &OutputDraft,
+    width: u32,
+    height: u32,
+    fps: u32,
+    encoder: &str,
+) -> (RateControl, u32) {
+    let gpu = matches!(encoder, "h264_nvenc" | "h264_qsv" | "h264_mf");
+    let quality = draft.quality;
+    let preset = quality != Quality::Custom;
+    let preset_kbps = || {
+        quality
+            .verified_kbps(width, height, fps, draft.encode.codec, encoder)
+            .unwrap_or_else(|| quality.kbps(width, height, fps))
+    };
+    match draft.encode.rate {
+        RateControl::Crf(q) => {
+            if gpu {
+                let kbps = if preset {
+                    preset_kbps()
+                } else {
+                    draft.encode.video_kbps
+                };
+                (RateControl::Vbr, kbps)
+            } else {
+                let crf = if preset {
+                    quality.crf(draft.encode.codec).unwrap_or(q)
+                } else {
+                    q
+                };
+                let kbps = if preset {
+                    quality.kbps(width, height, fps)
+                } else {
+                    draft.encode.video_kbps
+                };
+                (RateControl::Crf(crf), kbps)
+            }
+        }
+        rate => {
+            let kbps = if preset {
+                preset_kbps()
+            } else {
+                draft.encode.video_kbps
+            };
+            (rate, kbps)
+        }
+    }
+}
+
 fn output_shape(draft: &OutputDraft, sw: u32, sh: u32, input: &PlanInput) -> OutputShape {
-    let width = if draft.follow_source {
-        sw.max(2)
-    } else {
-        validate::round_even(draft.width)
-    };
-    let height = if draft.follow_source {
-        sh.max(2)
-    } else {
-        validate::round_even(draft.height)
-    };
+    let (width, height) = super::frame::output_size(draft, Some((sw, sh)))
+        .known()
+        .unwrap_or((sw.max(2), sh.max(2)));
     let fps = if draft.fps_source {
         input.source_fps.clamp(1, 120)
     } else {
         draft.fps.clamp(1, 120)
     };
     let encoder = pick_encoder(draft.encode.codec, draft.encode.encoder, &input.probe).to_owned();
-    let rate = match (draft.encode.rate, encoder.as_str()) {
-        (RateControl::Crf(_), "h264_nvenc" | "h264_qsv" | "h264_mf") => RateControl::Vbr,
-        (rate, _) => rate,
-    };
+    let (rate, video_kbps) = effective_rate(draft, width, height, fps, &encoder);
     let gop = if draft.encode.gop == 0 {
         fps * 2
     } else {
@@ -145,6 +181,7 @@ fn output_shape(draft: &OutputDraft, sw: u32, sh: u32, input: &PlanInput) -> Out
         fps,
         encoder,
         rate,
+        video_kbps,
         gop,
     }
 }
@@ -213,7 +250,7 @@ fn build_plan(
         width: shape.width,
         height: shape.height,
         fps: shape.fps,
-        video_kbps: draft.encode.video_kbps,
+        video_kbps: shape.video_kbps,
         audio_kbps: draft.audio.kbps,
         audio: draft.audio.mode != AudioMode::Off && crate::settings::Settings::audio_available(),
         audio_mono: draft.audio.mono,

@@ -65,7 +65,7 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
         Align2::LEFT_CENTER,
         format!(
             "{} {}",
-            a.prefs.export.draft.outputs.len(),
+            a.prefs.export.draft.enabled_count(),
             a.prefs.lang.text().files_per_recording
         ),
         FontId::proportional(12.),

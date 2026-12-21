@@ -28,6 +28,46 @@ impl ExportSet {
     pub fn enabled_count(&self) -> usize {
         self.enabled().count()
     }
+    pub fn common_quality(&self) -> Quality {
+        let mut level: Option<Quality> = None;
+        for output in self.enabled() {
+            if output.quality == Quality::Custom {
+                return Quality::Custom;
+            }
+            if let Some(existing) = level {
+                if existing != output.quality {
+                    return Quality::Custom;
+                }
+            } else {
+                level = Some(output.quality);
+            }
+        }
+        level.unwrap_or(Quality::Custom)
+    }
+    pub fn set_quality(
+        &mut self,
+        index: Option<usize>,
+        quality: Quality,
+        source: Option<(u32, u32)>,
+        source_fps: u32,
+    ) {
+        for (i, output) in self.outputs.iter_mut().enumerate() {
+            if let Some(wanted) = index {
+                if wanted != i {
+                    continue;
+                }
+            } else if !output.enabled {
+                continue;
+            }
+            let size = super::frame::output_size(output, source).known();
+            let fps = if output.fps_source {
+                source_fps.max(1)
+            } else {
+                output.fps.max(1)
+            };
+            output.apply_quality(quality, size, fps);
+        }
+    }
     pub fn migrate(&mut self) {
         for output in &mut self.outputs {
             output.migrate();

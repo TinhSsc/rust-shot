@@ -113,7 +113,16 @@ fn draw_stage_labels(
             labels.left() + left_w + 6.,
             right_w,
             a.prefs.lang.text().result,
-            format!("{}×{}", out.0, out.1),
+            match crate::core::export::frame::output_size(
+                &ed.draft,
+                a.bar_source()
+                    .map(|r| (r.w.max(1) as u32, r.h.max(1) as u32)),
+            )
+            .known()
+            {
+                Some((w, h)) => format!("{w}×{h}"),
+                None => a.prefs.lang.text().source_frame.to_owned(),
+            },
         ),
     ] {
         ui.painter().text(

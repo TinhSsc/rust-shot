@@ -241,23 +241,27 @@ fn has_parent(path: &Path) -> bool {
 
 pub fn validate_source(set: &ExportSet, source: (u32, u32), source_fps: u32) -> Vec<Issue> {
     let mut issues = validate(set);
+    let source_w = super::frame::even_up(source.0);
+    let source_h = super::frame::even_up(source.1);
     for output in set.enabled() {
-        let (w, h) = if output.follow_source {
-            ((source.0 & !1).max(2), (source.1 & !1).max(2))
+        let fps = if output.fps_source {
+            source_fps
         } else {
-            (round_even(output.width), round_even(output.height))
+            output.fps
         };
-        if output.fps > source_fps {
+        if fps > source_fps {
             issues.push(Issue {
                 output: output.id.clone(),
                 code: IssueCode::FpsAboveSource(source_fps),
             });
         }
-        if w > source.0 || h > source.1 {
-            issues.push(Issue {
-                output: output.id.clone(),
-                code: IssueCode::Upscale,
-            });
+        if let Some((w, h)) = super::frame::output_size(output, Some(source)).known() {
+            if w > source_w || h > source_h {
+                issues.push(Issue {
+                    output: output.id.clone(),
+                    code: IssueCode::Upscale,
+                });
+            }
         }
     }
     issues

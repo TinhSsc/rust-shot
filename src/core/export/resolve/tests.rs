@@ -74,7 +74,7 @@ fn resolve_three_outputs_with_names_and_args() {
     assert_eq!((a.width, a.height, a.fps, a.gop), (1920, 1080, 30, 60));
     assert_eq!(a.encoder, "libx264");
     let b = &plan.outputs[1];
-    assert_eq!((b.width, b.height), (1080, 1920));
+    assert_eq!((b.width, b.height), (606, 1080));
     assert!(b.graph.contains("boxblur"));
     let c = &plan.outputs[2];
     assert_eq!((c.width, c.height), (1080, 1080));
@@ -110,6 +110,7 @@ fn resolve_blocks_bad_fps_and_keeps_unique_names() {
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let mut set = set3();
+    set.outputs[0].fps_source = false;
     set.outputs[0].fps = 60;
     let err = resolve(&set, &input(&dir)).unwrap_err();
     assert!(err
@@ -270,4 +271,64 @@ fn auto_mode_prefers_simultaneous_only_with_verified_gpu() {
     inp.probe.checked = true;
     inp.probe.nvenc = true;
     assert_eq!(decide_auto_mode(&inp, 1), RunMode::Simultaneous);
+}
+
+#[test]
+fn default_set_resolves_to_source_frame_with_standard_quality() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-default-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut inp = input(&dir);
+    inp.source = source(1280, 720);
+    inp.source_fps = 60;
+    let plan = resolve(&ExportSet::default(), &inp).unwrap();
+    assert_eq!(plan.outputs.len(), 1);
+    let out = &plan.outputs[0];
+    assert_eq!((out.width, out.height, out.fps), (1280, 720, 60));
+    assert_eq!(out.codec, Codec::H264);
+    assert_eq!(out.container, Container::Mp4);
+    assert_eq!(
+        out.video_kbps,
+        Quality::Standard
+            .verified_kbps(1280, 720, 60, Codec::H264, "libx264")
+            .unwrap()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ratio_outputs_derive_frame_and_never_upscale() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-resolve-ratio-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut portrait = OutputDraft {
+        ratio: "9:16".into(),
+        follow_source: true,
+        ..Default::default()
+    };
+    portrait.file.suffix = "vertical".into();
+    let mut wide = OutputDraft {
+        ratio: "16:9".into(),
+        follow_source: true,
+        ..Default::default()
+    };
+    wide.file.suffix = "wide".into();
+    let set = ExportSet {
+        template: String::new(),
+        mode: RunMode::Simultaneous,
+        outputs: vec![portrait, wide],
+    };
+    let mut inp = input(&dir);
+    inp.source = source(1000, 800);
+    let plan = resolve(&set, &inp).unwrap();
+    assert_eq!((plan.outputs[0].width, plan.outputs[0].height), (450, 800));
+    assert_eq!((plan.outputs[1].width, plan.outputs[1].height), (1000, 562));
+    for out in &plan.outputs {
+        assert!(out.width <= 1000 && out.height <= 800);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

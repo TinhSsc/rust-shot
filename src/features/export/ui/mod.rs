@@ -54,14 +54,19 @@ pub(crate) fn clamp_editing(a: &mut Ctx) {
     a.export.editing = a.export.editing.min(len - 1);
 }
 
+pub(crate) fn source_dims(a: &Ctx) -> Option<(u32, u32)> {
+    a.bar_source()
+        .map(|r| (r.w.max(1) as u32, r.h.max(1) as u32))
+}
+
+pub(crate) fn output_frame(a: &Ctx, index: usize) -> crate::core::export::frame::FrameSize {
+    let out = &a.prefs.export.draft.outputs[index];
+    crate::core::export::frame::output_size(out, source_dims(a))
+}
+
 pub(crate) fn output_size(a: &Ctx, index: usize) -> (u32, u32, u32) {
     let out = &a.prefs.export.draft.outputs[index];
-    let (w, h) = if out.follow_source {
-        a.bar_source()
-            .map_or((1920, 1080), |r| (r.w.max(2) as u32, r.h.max(2) as u32))
-    } else {
-        (out.width.max(2), out.height.max(2))
-    };
+    let (w, h) = output_frame(a, index).known().unwrap_or((1920, 1080));
     let fps = if out.fps_source {
         a.source_fps()
     } else {

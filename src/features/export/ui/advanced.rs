@@ -86,7 +86,11 @@ fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) 
                 };
             }
         }
-        a.prefs.export.draft.outputs[index].encode.rate = rate;
+        let out = &mut a.prefs.export.draft.outputs[index];
+        if out.encode.rate != rate {
+            out.encode.rate = rate;
+            out.mark_custom();
+        }
     });
 }
 
@@ -106,8 +110,9 @@ fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize)
             ui.horizontal(|ui| {
                 row_label(ui, p, "CRF");
                 if ui.add(Slider::new(&mut q, 0..=max)).changed() {
-                    a.prefs.export.draft.outputs[index].encode.rate = RateControl::Crf(q);
-                    a.prefs.export.draft.outputs[index].quality = Quality::Custom;
+                    let out = &mut a.prefs.export.draft.outputs[index];
+                    out.encode.rate = RateControl::Crf(q);
+                    out.mark_custom();
                 }
             });
         }
@@ -119,8 +124,9 @@ fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize)
                     .add(DragValue::new(&mut kbps).range(100..=100_000).speed(100.))
                     .changed()
                 {
-                    a.prefs.export.draft.outputs[index].encode.video_kbps = kbps;
-                    a.prefs.export.draft.outputs[index].quality = Quality::Custom;
+                    let out = &mut a.prefs.export.draft.outputs[index];
+                    out.encode.video_kbps = kbps;
+                    out.mark_custom();
                 }
                 ui.label("kb/s");
             });
@@ -133,7 +139,9 @@ fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
         row_label(ui, p, a.prefs.lang.text().keyframes);
         let mut gop = a.prefs.export.draft.outputs[index].encode.gop;
         if ui.add(DragValue::new(&mut gop).range(0..=1200)).changed() {
-            a.prefs.export.draft.outputs[index].encode.gop = gop;
+            let out = &mut a.prefs.export.draft.outputs[index];
+            out.encode.gop = gop;
+            out.mark_custom();
         }
         ui.label(
             RichText::new(if gop == 0 {
@@ -159,7 +167,11 @@ fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize
                     ui.selectable_value(&mut encoder, e, e.label(vi(a)));
                 }
             });
-        a.prefs.export.draft.outputs[index].encode.encoder = encoder;
+        let out = &mut a.prefs.export.draft.outputs[index];
+        if out.encode.encoder != encoder {
+            out.encode.encoder = encoder;
+            out.mark_custom();
+        }
     });
 }
 
@@ -183,7 +195,7 @@ fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
             if out.comp().background.is_transparent()
                 && !compose::alpha_supported(container, out.encode.codec)
             {
-                out.quality = Quality::Custom;
+                out.mark_custom();
             }
             a.export.issues = validate::validate(&a.prefs.export.draft);
         }
@@ -217,7 +229,6 @@ fn encode_fps_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
             && fps != a.prefs.export.draft.outputs[index].fps
         {
             a.prefs.export.draft.outputs[index].fps = fps;
-            a.prefs.export.draft.outputs[index].quality = Quality::Custom;
         }
     });
 }

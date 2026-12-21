@@ -91,10 +91,10 @@ impl Default for OutputDraft {
             enabled: true,
             name: String::new(),
             preset: "custom".into(),
-            level: "custom".into(),
+            level: "medium".into(),
             fit: Fit::Contain,
             anchor: [0.5, 0.5],
-            quality: Quality::Custom,
+            quality: Quality::Standard,
             composition: None,
             follow_source: true,
             width: 1920,
@@ -151,6 +151,30 @@ impl OutputDraft {
     pub fn sanitize(&mut self) {
         if let Some(c) = &mut self.composition {
             c.sanitize();
+        }
+    }
+    pub fn mark_custom(&mut self) {
+        self.quality = Quality::Custom;
+        self.level = "custom".into();
+    }
+    pub fn apply_quality(&mut self, q: Quality, size: Option<(u32, u32)>, fps: u32) {
+        self.quality = q;
+        self.level = q.level().into();
+        if q == Quality::Custom {
+            return;
+        }
+        let (w, h) = size.unwrap_or((self.width.max(2), self.height.max(2)));
+        let fps = fps.max(1);
+        match self.encode.rate {
+            RateControl::Crf(_) => {
+                if let Some(crf) = q.crf(self.encode.codec) {
+                    self.encode.rate = RateControl::Crf(crf);
+                }
+            }
+            rate => {
+                self.encode.rate = rate;
+                self.encode.video_kbps = q.kbps(w, h, fps);
+            }
         }
     }
     pub fn sample_suffix(&self, index: usize) -> String {

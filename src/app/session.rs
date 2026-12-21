@@ -259,16 +259,19 @@ impl App {
         let audio_live: Arc<Mutex<Option<recording::audio::Live>>> = Arc::new(Mutex::new(None));
         if video {
             self.feedback.saved = None;
-            if let Some(set) = p.export.applied.clone() {
-                match self.resolve_plan(&set, &p, r, id, t) {
-                    Ok((pl, st)) => {
-                        plan = Some(pl);
-                        statuses = Some(st);
-                    }
-                    Err(msg) => {
-                        self.error(msg);
-                        return;
-                    }
+            let set = p
+                .export
+                .applied
+                .clone()
+                .unwrap_or_else(|| p.export.draft.clone());
+            match self.resolve_plan(&set, &p, r, id, t) {
+                Ok((pl, st)) => {
+                    plan = Some(pl);
+                    statuses = Some(st);
+                }
+                Err(msg) => {
+                    self.error(msg);
+                    return;
                 }
             }
             let primary = plan
@@ -320,6 +323,7 @@ impl App {
                         let deferred = pl.mode == crate::features::export::RunMode::Deferred;
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
+                        let grab_region = pl.source;
                         let grabber = recording::Grabber::new();
                         let audio_meta: Vec<(
                             String,
@@ -346,12 +350,12 @@ impl App {
                                 control,
                                 statuses,
                                 *t,
-                                |bmp| grabber.grab(bmp, r, show_cursor),
+                                |bmp| grabber.grab(bmp, grab_region, show_cursor),
                                 p.keep_source,
                             )
                         } else {
                             recording::multi::run(pl, control, statuses, *t, |bmp| {
-                                grabber.grab(bmp, r, show_cursor)
+                                grabber.grab(bmp, grab_region, show_cursor)
                             })
                         };
                         let mut out = out;

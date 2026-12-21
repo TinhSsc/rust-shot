@@ -149,6 +149,7 @@ fn alpha_requires_webm_vp9_and_missing_image_is_a_warning() {
 #[test]
 fn source_checks_are_warnings_or_fps_errors() {
     let mut a = draft("a", "a");
+    a.fps_source = false;
     a.fps = 60;
     let mut b = draft("b", "b");
     b.follow_source = false;
