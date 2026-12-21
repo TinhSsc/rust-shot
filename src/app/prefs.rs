@@ -105,11 +105,13 @@ impl App {
                 self.bar.sc.toast = None;
                 self.bar.sc.undo = None;
                 if let Some(staged) = staged {
+                    let taken = matches!(failure, crate::platform::hotkeys::Failure::Taken(_));
                     self.bar.sc.popover = Some(crate::features::shortcuts::ui::Popover::External {
                         id,
                         staged,
                         retry,
                         all,
+                        taken,
                     });
                 }
                 false

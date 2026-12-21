@@ -91,13 +91,9 @@ impl Shortcuts {
                             && rules::reserved(*binding).is_some_and(Reserved::overridable))
                 })
                 .map(Binding::canonical);
-            item.override_windows = keep_override
-                && item
-                    .key
-                    .as_deref()
-                    .and_then(Binding::parse)
-                    .and_then(rules::reserved)
-                    .is_some_and(Reserved::overridable);
+            // Override = Rust Shot ưu tiên bằng keyboard hook, dùng được cho cả
+            // tổ hợp Windows giữ riêng lẫn tổ hợp đang bị chương trình khác giữ.
+            item.override_windows = keep_override && item.key.is_some();
             if item.key.as_deref() != default_text(id) {
                 item.origin = Origin::Custom;
             }

@@ -68,6 +68,7 @@ fn external_conflict_offers_go_to_turn_off_and_change() {
         staged: Binding::parse("ctrl+shift+s").unwrap(),
         retry: false,
         all: true,
+        taken: true,
     });
     let _ = frame(&ctx, &mut s, vec![]);
     let (out, _) = frame(&ctx, &mut s, vec![]);
@@ -101,6 +102,7 @@ fn external_go_to_reveals_row_and_pick_another_keeps_restore_all() {
         staged: Binding::parse("ctrl+shift+p").unwrap(),
         retry: false,
         all: false,
+        taken: false,
     });
     let _ = frame(&ctx, &mut s, vec![]);
     frame(&ctx, &mut s, vec![]);
@@ -115,6 +117,7 @@ fn external_go_to_reveals_row_and_pick_another_keeps_restore_all() {
         staged: Binding::parse("ctrl+shift+s").unwrap(),
         retry: false,
         all: true,
+        taken: false,
     });
     let _ = frame(&ctx, &mut s, vec![]);
     frame(&ctx, &mut s, vec![]);
@@ -123,6 +126,28 @@ fn external_go_to_reveals_row_and_pick_another_keeps_restore_all() {
     assert!(s.sc.pending_all);
     sc_ui::cancel_capture(&mut ui_ctx(&mut s));
     assert!(!s.sc.pending_all);
+}
+
+#[test]
+fn external_conflict_can_prioritize_rust_shot() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    open_shortcuts(&ctx, &mut s);
+    let b = Binding::parse("ctrl+shift+d").unwrap();
+    s.sc.popover = Some(Popover::External {
+        id: Id::Shot,
+        staged: b,
+        retry: false,
+        all: false,
+        taken: true,
+    });
+    let _ = frame(&ctx, &mut s, vec![]);
+    frame(&ctx, &mut s, vec![]);
+    click_text(&ctx, &mut s, "Ưu tiên Rust Shot", 0);
+    assert!(s.prefs.shortcuts.get(Id::Shot).override_windows);
+    assert_eq!(s.prefs.shortcuts.binding(Id::Shot), Some(b));
+    assert!(s.sc.popover.is_none());
 }
 
 #[test]

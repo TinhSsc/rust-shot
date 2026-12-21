@@ -19,6 +19,13 @@ pub fn assign(cur: &Shortcuts, id: Id, b: Binding) -> Change {
     change(cur, after)
 }
 
+pub fn prioritize(cur: &Shortcuts, id: Id, b: Binding) -> Change {
+    let mut after = cur.clone();
+    after.set_override(id, b, Origin::Custom);
+    after.get_mut(id).enabled = true;
+    change(cur, after)
+}
+
 pub fn clear(cur: &Shortcuts, id: Id) -> Change {
     let mut after = cur.clone();
     after.set(id, None, Origin::Custom);

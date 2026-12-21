@@ -113,6 +113,9 @@ impl App {
                 None,
             );
         }
+        if app.shell.errors.iter().any(Option::is_some) {
+            app.shortcut_notice();
+        }
         if !autostart {
             crate::features::recording::warm_encoder_probe();
         }

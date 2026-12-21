@@ -74,6 +74,7 @@ pub enum Command {
     InstallUpdate,
     CheckUpdate,
     OpenUpdatePanel,
+    OpenShortcuts,
     UninstallApp,
     OpenUrl(String),
 }
@@ -233,4 +234,5 @@ pub struct Notice {
     pub save_failed: bool,
     pub progress: Option<(u64, Option<u64>)>,
     pub ffmpeg: bool,
+    pub shortcuts: bool,
 }

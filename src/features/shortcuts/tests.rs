@@ -331,6 +331,21 @@ fn default_table_matches_the_shipped_shortcuts() {
 }
 
 #[test]
+fn prioritized_regular_shortcut_survives_normalize_but_locked_windows_key_does_not() {
+    let mut s = Shortcuts::default();
+    let taken = b("ctrl+shift+d");
+    s.set_override(Id::Shot, taken, Origin::Custom);
+    s.normalize();
+    assert_eq!(s.binding(Id::Shot), Some(taken));
+    assert!(s.get(Id::Shot).override_windows);
+    assert_eq!(s.overrides(), vec![(Id::Shot, taken)]);
+    s.set_override(Id::Shot, b("win+l"), Origin::Custom);
+    s.normalize();
+    assert_eq!(s.binding(Id::Shot), None);
+    assert!(!s.get(Id::Shot).override_windows);
+}
+
+#[test]
 fn virtual_keys_cover_numpad_and_print_screen() {
     assert_eq!(from_vk(0x2C), Some(Code::PrintScreen));
     assert_eq!(from_vk(0x61), Some(Code::Numpad1));

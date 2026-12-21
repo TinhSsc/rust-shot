@@ -142,6 +142,9 @@ impl App {
     /// the window open.
     fn open_mode(&mut self, mode: Mode, from_hotkey: bool) {
         if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
+            if from_hotkey {
+                crate::logging::event("HOTKEY", "ignored: busy");
+            }
             return;
         }
         let was_hidden = self.hidden || self.tray_hidden || self.minimized;

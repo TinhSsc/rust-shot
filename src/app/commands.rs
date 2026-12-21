@@ -127,6 +127,13 @@ impl App {
                 self.bar.update_from_about = false;
                 self.bar.notices.retain(|n| n.kind != NoticeKind::Update);
             }
+            Command::OpenShortcuts => {
+                self.window_action(lifecycle::WindowAction::ShowWindow);
+                self.bar.panel = Panel::Settings;
+                self.bar.group = crate::ui::toolbar::SHORTCUTS_GROUP;
+                self.bar.section = false;
+                self.bar.notices.retain(|n| !n.shortcuts);
+            }
             Command::UninstallApp => {
                 if !crate::platform::open::uri("ms-settings:appsfeatures") {
                     let t = self.bar.prefs.lang.text();

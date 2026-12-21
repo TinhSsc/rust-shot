@@ -16,7 +16,8 @@ pub(crate) fn popover_body(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, pop: Po
             staged,
             retry,
             all,
-        } => external_popover(ui, a, p, id, staged, retry, all),
+            taken,
+        } => external_popover(ui, a, p, id, staged, retry, all, taken),
         Popover::Warn {
             id,
             staged,
@@ -224,7 +225,7 @@ fn windows_conflict_popover(
             )
             .clicked()
         {
-            override_windows_now(a, id, staged);
+            override_now(a, id, staged);
             close = true;
         }
         if ui

@@ -1,5 +1,5 @@
 use crate::core::shortcuts::{Binding, Id};
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -15,11 +15,19 @@ static OVERRIDES: OnceLock<Mutex<Vec<(Id, Binding)>>> = OnceLock::new();
 static HANDLER: OnceLock<Mutex<Option<Handler>>> = OnceLock::new();
 static TX: OnceLock<Sender<Id>> = OnceLock::new();
 static STARTED: AtomicBool = AtomicBool::new(false);
-static LAST_VK: AtomicU16 = AtomicU16::new(0);
+static HELD: OnceLock<Mutex<[bool; 256]>> = OnceLock::new();
 static SUPPRESS_WIN_UP: AtomicBool = AtomicBool::new(false);
 
 fn overrides_slot() -> &'static Mutex<Vec<(Id, Binding)>> {
     OVERRIDES.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn held_slot() -> &'static Mutex<[bool; 256]> {
+    HELD.get_or_init(|| Mutex::new([false; 256]))
+}
+
+fn matches(binding: Binding, vk: u16, mods: crate::core::shortcuts::Mods) -> bool {
+    crate::core::shortcuts::to_vk(binding.key) == Some(vk) && binding.mods == mods
 }
 
 pub fn set_handler(handler: impl Fn(Id) + Send + Sync + 'static) {
@@ -73,12 +81,10 @@ fn start() {
 fn matched(vk: u16) -> Option<Id> {
     let mods = crate::platform::keys::mods();
     let guard = overrides_slot().lock().ok()?;
-    for (id, binding) in guard.iter() {
-        if crate::core::shortcuts::to_vk(binding.key) == Some(vk) && binding.mods == mods {
-            return Some(*id);
-        }
-    }
-    None
+    guard
+        .iter()
+        .find(|(_, binding)| matches(*binding, vk, mods))
+        .map(|(id, _)| *id)
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -87,9 +93,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         let vk = info.vkCode as u16;
         let msg = wparam as u32;
         let is_win = vk == 0x5B || vk == 0x5C;
+        let idx = usize::from(vk as u8);
         if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
             if let Some(id) = matched(vk) {
-                if LAST_VK.swap(vk, Ordering::SeqCst) != vk {
+                let mut held = held_slot().lock().unwrap_or_else(|e| e.into_inner());
+                if !held[idx] {
+                    held[idx] = true;
                     if let Some(tx) = TX.get() {
                         let _ = tx.send(id);
                     }
@@ -100,11 +109,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                 return 1;
             }
         } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
-            if LAST_VK.load(Ordering::SeqCst) == vk {
-                LAST_VK.store(0, Ordering::SeqCst);
-                if matched(vk).is_some() {
-                    return 1;
-                }
+            let was_held = {
+                let mut held = held_slot().lock().unwrap_or_else(|e| e.into_inner());
+                std::mem::take(&mut held[idx])
+            };
+            if was_held {
+                return 1;
             }
             if is_win && SUPPRESS_WIN_UP.swap(false, Ordering::SeqCst) {
                 return 1;
@@ -112,4 +122,34 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         }
     }
     CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::shortcuts::{Mods, ALT, CTRL, SHIFT};
+
+    fn binding(text: &str) -> Binding {
+        Binding::parse(text).unwrap()
+    }
+
+    fn mods(bits: &[u8]) -> Mods {
+        let mut m = Mods::default();
+        for bit in bits {
+            m.insert(*bit);
+        }
+        m
+    }
+
+    #[test]
+    fn matches_requires_exact_key_and_modifiers() {
+        let b = binding("ctrl+shift+d");
+        assert!(matches(b, 0x44, mods(&[CTRL, SHIFT])));
+        assert!(!matches(b, 0x44, mods(&[CTRL])), "missing modifier");
+        assert!(
+            !matches(b, 0x44, mods(&[CTRL, SHIFT, ALT])),
+            "extra modifier must not match"
+        );
+        assert!(!matches(b, 0x5A, mods(&[CTRL, SHIFT])), "wrong key");
+    }
 }
