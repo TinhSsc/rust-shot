@@ -218,15 +218,7 @@ fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Co
             .color(pp.text),
     );
     link_row(ui, t.about_user_guide, USER_GUIDE_URL, cmd);
-    ui.horizontal(|ui| {
-        if ui.link(t.about_source_code).clicked() {
-            *cmd = Some(Command::OpenUrl(SOURCE_URL.to_owned()));
-        }
-        if ui.link(t.about_support_kofi).clicked() {
-            *cmd = Some(Command::OpenUrl(KOFI_URL.to_owned()));
-        }
-    });
-    link_row(ui, t.about_support_kofi, KOFI_URL, cmd);
+    link_row(ui, t.about_source_code, SOURCE_URL, cmd);
     link_row(ui, t.about_release_history, RELEASES_URL, cmd);
     link_row(ui, t.about_report_issue, ISSUES_URL, cmd);
     link_row(ui, t.about_license, LICENSE_URL, cmd);
@@ -315,6 +307,7 @@ pub(super) fn group_other(
     let resp =
         collapsing("settings-about-advanced", t.technical_info, open_advanced).show(ui, |ui| {
             technical_block(ui, a, pp, vi, &mut cmd);
+            link_row(ui, t.about_support_kofi, KOFI_URL, &mut cmd);
         });
     scroll_target(ui, "about.advanced", resp.header_response.rect);
     cmd
