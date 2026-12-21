@@ -242,31 +242,3 @@ impl App {
         }
     }
 }
-
-impl App {
-    pub(super) fn schedule_repaint(&self, ctx: &eframe::egui::Context) {
-        let mut wait: Option<Duration> = None;
-        let mut add = |delay: Duration| {
-            wait = Some(wait.map_or(delay, |current| current.min(delay)));
-        };
-        if let Some(v) = &self.jobs.video {
-            let s = v.control.snapshot();
-            if !v.control.ready() || s.stopped {
-                add(Duration::from_millis(90));
-            } else if !s.paused {
-                let elapsed_ms = s.elapsed.as_millis() as u64;
-                add(Duration::from_millis(1000 - elapsed_ms % 1000));
-                let ui_now = ctx.input(|i| i.time);
-                if let Some(fold) = self.bar.fold_delay(ui_now) {
-                    add(fold);
-                }
-            }
-        }
-        if !self.bar.notices.is_empty() {
-            add(Duration::from_millis(90));
-        }
-        if let Some(delay) = wait {
-            crate::ui::repaint::after(ctx, delay);
-        }
-    }
-}
