@@ -1,6 +1,6 @@
 use super::*;
 mod nav;
-use nav::Nav;
+use nav::{Nav, NavLayout};
 
 fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {
     crate::platform::tooltips::describe(ui, r, tip);
@@ -23,39 +23,30 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
     if !a.moving_nav && ui.rect_contains_pointer(r) && ui.input(|i| i.pointer.secondary_clicked()) {
         a.panel(Panel::More);
     }
-    if a.flash.is_some_and(|f| f.elapsed().as_millis() < 120) {
-        ui.painter().rect_stroke(
-            r.shrink(1.5),
-            24,
-            Stroke::new(2.5_f32, p.blue),
-            StrokeKind::Inside,
-        );
-        crate::ui::repaint::now(ui.ctx());
-    }
-    let opacity = ui.opacity();
     let mut nav = Nav {
         ui,
         r,
         p,
         reduce,
+        motion_reduced,
         static_buttons: motion_reduced || !a.prefs.effects.buttons,
         static_icons: motion_reduced || !a.prefs.effects.icons,
-        opacity,
         moving: a.moving_nav,
+        layout: NavLayout::new(r.width(), a.narrow),
     };
     let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
         a.prefs.lang.text().quit
     } else {
         a.prefs.lang.text().hide
     };
-    let close = nav.tool(r.width() - 23., Icon::Close, tip, false, true);
+    let close = nav.tool("close", r.width() - 23., Icon::Close, tip, false, true, 1.);
     nav.r.max.x -= CLOSE_SLOT;
+    nav.layout = NavLayout::new(nav.r.width(), a.narrow);
     let result = if a.recording_row() {
         nav.recording(a)
     } else {
         nav.idle(a)
     };
-    nav.ui.set_opacity(opacity);
     if close {
         return Some(Command::Close);
     }

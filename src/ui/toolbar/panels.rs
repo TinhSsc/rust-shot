@@ -1,4 +1,5 @@
-﻿use super::*;
+﻿use super::motion;
+use super::*;
 mod menus;
 mod notice;
 mod scope;
@@ -25,10 +26,11 @@ pub(crate) fn interactive_row(
     selected: bool,
 ) -> Response {
     let b = hit(ui, r, text, p);
-    let t = ui.ctx().animate_bool_with_time(
-        b.id.with(("hover", text)),
+    let t = motion::slide(
+        ui,
+        b.id.with("hover"),
         b.hovered() || b.has_focus(),
-        ui.style().animation_time,
+        ui.style().animation_time <= 0.,
     );
     if !b.is_pointer_button_down_on() && (selected || t > 0.) {
         ui.painter().rect_filled(

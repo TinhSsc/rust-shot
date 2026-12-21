@@ -3,6 +3,7 @@ use eframe::egui::{Rect, Ui};
 mod controls;
 mod history;
 mod kinds;
+mod motion;
 mod options;
 mod paint;
 pub(crate) mod panels;
@@ -22,7 +23,7 @@ pub(crate) use eframe::egui::*;
 pub(crate) use kinds::*;
 #[cfg(test)]
 pub(crate) use paint::Tween;
-pub(crate) use paint::{hit, label, rect, slide};
+pub(crate) use paint::{hit, label, rect};
 pub(crate) use paint::{render, reset_animation, setup};
 pub(crate) use state::*;
 pub(crate) use std::{sync::Arc, time::Instant};

@@ -204,8 +204,7 @@ pub(crate) fn toggle_row(
     );
     let track = Rect::from_center_size(pos2(r.right() - 22., cy), vec2(34., 19.));
     let t =
-        ui.ctx()
-            .animate_bool_with_time(b.id.with(("switch", text)), on, ui.style().animation_time);
+        super::super::motion::slide(ui, b.id.with("switch"), on, ui.style().animation_time <= 0.);
     ui.painter()
         .rect_filled(track, 10, if on { p.blue } else { p.muted });
     ui.painter()

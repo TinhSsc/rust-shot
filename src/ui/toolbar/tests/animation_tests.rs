@@ -13,7 +13,7 @@ fn sample_run(tween: &NavTween, start: f64, frames: usize) -> Vec<f32> {
 
 #[test]
 fn nav_tween_rises_and_falls_monotonically_within_duration() {
-    for (from, to, duration) in [(538., 124., 0.22), (124., 538., 0.25)] {
+    for (from, to, duration) in [(538_f32, 124_f32, 0.22_f64), (124., 538., 0.25)] {
         let t = NavTween::retarget(from, to, 0., 0.);
         let frames = (duration / DT).ceil() as usize + 2;
         let xs = sample_run(&t, 0., frames);
@@ -37,7 +37,7 @@ fn nav_tween_rises_and_falls_monotonically_within_duration() {
             .map_or(0, |i| i + 1);
         let expected = (duration / DT).ceil() as usize;
         assert!(
-            (settle as i64 - expected as i64).abs() <= 1,
+            settle <= expected && settle + 4 >= expected,
             "settle {settle} expected {expected}"
         );
     }
@@ -53,14 +53,26 @@ fn nav_tween_is_frame_rate_independent() {
         assert!((a - b).abs() <= 1e-4);
         let expected = 538.
             + (124. - 538.) * {
-                let u = (at / 0.22).clamp(0., 1.);
-                let u2 = u * u;
-                u2 * (3. - 2. * u)
+                let u = (at / crate::ui::toolbar::motion::BASE as f64).clamp(0., 1.);
+                1. - (1. - u).powi(3)
             };
         assert!(
             (a as f64 - expected).abs() < 0.05,
             "ms={ms} {a} vs {expected}"
         );
+    }
+}
+
+#[test]
+fn nav_tween_small_delta_settles_without_overshoot() {
+    for (from, to) in [(200_f32, 200.5_f32), (200.5, 200.)] {
+        let t = NavTween::retarget(from, to, 0., 0.);
+        let xs: Vec<f32> = (0..=20).map(|i| t.sample(i as f64 * DT)).collect();
+        let min = xs.iter().copied().fold(from, f32::min);
+        let max = xs.iter().copied().fold(from, f32::max);
+        assert!(min >= to.min(from) - 1e-3, "undershoot {min}");
+        assert!(max <= to.max(from) + 1e-3, "overshoot {max}");
+        assert!((xs.last().unwrap() - to).abs() <= 1e-3);
     }
 }
 
@@ -112,7 +124,7 @@ fn nav_tween_reversal_is_continuous_without_target_overshoot_or_wobble() {
         .iter()
         .rposition(|&p| (p - 538.).abs() > 0.005 * (538. - x))
         .map_or(0, |i| i + 1);
-    assert!(settle <= (0.25 / DT).ceil() as usize + 1);
+    assert!(settle <= (crate::ui::toolbar::motion::BASE as f64 / DT).ceil() as usize + 1);
     assert!((xs.last().unwrap() - 538.).abs() <= 1e-3);
 }
 

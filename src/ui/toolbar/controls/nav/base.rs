@@ -1,12 +1,13 @@
+use super::super::super::motion;
 use super::super::super::*;
 use super::Nav;
 
+pub(super) struct ButtonHit {
+    pub(super) clicked: bool,
+    pub(super) fg: Color32,
+}
+
 impl Nav<'_> {
-    pub(crate) fn reveal(&mut self, right: f32) -> bool {
-        let alpha = ((self.r.width() - 39. - right) / 16.).clamp(0., 1.);
-        self.ui.set_opacity(self.opacity * alpha);
-        alpha > 0.
-    }
     pub(crate) fn at(&self, x: f32) -> Pos2 {
         pos2(self.r.left() + x, self.r.center().y)
     }
@@ -21,125 +22,156 @@ impl Nav<'_> {
             .painter()
             .text(self.at(x), Align2::CENTER_CENTER, s, theme::strong(size), c);
     }
-    pub(crate) fn line(&self, x: f32) {
+    pub(super) fn text_a(&self, x: f32, s: &str, size: f32, c: Color32, alpha: f32) {
+        self.text(x, s, size, c.gamma_multiply(alpha));
+    }
+    pub(crate) fn line(&self, x: f32, alpha: f32) {
         let c = self.at(x);
         self.ui.painter().vline(
             c.x,
             c.y - 11. ..=c.y + 11.,
-            Stroke::new(1_f32, self.p.divider),
+            Stroke::new(1_f32, self.p.divider.gamma_multiply(alpha)),
         );
     }
-    pub(crate) fn interactive(&self, r: Rect) -> bool {
-        !self.moving
-            && self.ui.opacity() >= 0.5
+    pub(crate) fn interactive(&self, r: Rect, alpha: f32, enabled: bool) -> bool {
+        enabled
+            && !self.moving
+            && alpha >= 0.5
             && self.ui.is_enabled()
             && self.r.expand(0.5).contains_rect(r)
+            && self.r.contains(r.center())
     }
-    pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
-        if !self.interactive(r) {
-            return false;
-        }
-        super::super::platform_describe(self.ui, r, tip);
-        let res = self
-            .ui
-            .interact(r, Id::new(("nav", key)), Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand);
-        res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip));
-        let hover = slide(
-            self.ui,
-            res.id.with("hover"),
-            res.hovered(),
-            self.static_buttons || self.moving,
-        );
-        if hover > 0. || res.is_pointer_button_down_on() {
-            let opacity = if res.is_pointer_button_down_on() {
-                0.23
-            } else {
-                hover * 0.09
-            };
-            self.ui
-                .painter()
-                .rect_filled(r, 14, self.p.text.gamma_multiply(opacity));
-        }
-        if res.has_focus() {
-            self.ui.painter().rect_stroke(
-                r,
-                14,
-                Stroke::new(2_f32, self.p.blue),
-                StrokeKind::Inside,
-            );
-        }
-        #[cfg(debug_assertions)]
-        trace::button(key, &res);
-        res.clicked()
-    }
-    pub(crate) fn tool(&mut self, x: f32, icon: Icon, tip: &str, on: bool, enabled: bool) -> bool {
-        let r = self.slot(x, 32.);
-
-        let clicked = enabled && self.button(&format!("tool-{x}"), r, tip);
-        let on = on
-            || (icon == Icon::Camera
-                && enabled
-                && self.ui.input(|i| {
-                    i.pointer.primary_down()
-                        && i.pointer.interact_pos().is_some_and(|pos| r.contains(pos))
-                }));
-        #[cfg(debug_assertions)]
-        trace::tool(icon, on, enabled && self.interactive(r));
-        if on {
-            self.ui.painter().rect_filled(r, 12, self.p.tab_active);
-        }
-        let color = if !enabled {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn button_visual(
+        &mut self,
+        key: &str,
+        r: Rect,
+        bg_rect: Rect,
+        tip: &str,
+        enabled: bool,
+        active: bool,
+        active_bg: Color32,
+        idle_bg: Color32,
+        radius: u8,
+        alpha: f32,
+    ) -> ButtonHit {
+        let ctx = self.ui.ctx().clone();
+        let id = Id::new(("nav", key));
+        let can = self.interactive(r, alpha, enabled);
+        let res = if can {
+            super::super::platform_describe(self.ui, r, tip);
+            let res = self
+                .ui
+                .interact(r, id, Sense::click())
+                .on_hover_cursor(CursorIcon::PointingHand);
+            res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip));
+            Some(res)
+        } else {
+            None
+        };
+        let hovered = res.as_ref().is_some_and(|r| r.hovered());
+        let pressed = res.as_ref().is_some_and(|r| r.is_pointer_button_down_on());
+        let clicked = res.as_ref().is_some_and(|r| r.clicked());
+        let base = if active { active_bg } else { idle_bg };
+        let lift = if pressed {
+            0.23
+        } else if hovered {
+            0.09
+        } else {
+            0.
+        };
+        let target_bg = if lift > 0. {
+            base.lerp_to_gamma(self.p.text, lift)
+        } else {
+            base
+        };
+        let instant = self.static_buttons || self.moving;
+        let bg = motion::color(&ctx, id.with("bg"), target_bg, instant || pressed);
+        let fg_target = if !enabled {
             self.p.muted
-        } else if on {
+        } else if active {
             self.p.blue
         } else {
             self.p.text
         };
-        let down = enabled
-            && self.ui.input(|i| {
-                i.pointer.primary_down()
-                    && i.pointer.interact_pos().is_some_and(|pos| r.contains(pos))
-            });
-        let press = self.ui.ctx().animate_bool_with_time(
-            Id::new(("press", x.to_bits())),
-            down,
-            if self.static_buttons || self.moving {
-                0.
-            } else {
-                0.08
-            },
-        );
-        let size = if self.static_buttons || self.moving {
-            20.
-        } else {
-            20. - 0.6 * press
-        };
-        if matches!(icon, Icon::Pause | Icon::Play) && !self.static_icons && !self.moving {
-            let mix = self.ui.ctx().animate_bool_with_time(
-                Id::new("pause-icon"),
-                icon == Icon::Play,
-                0.12,
-            );
-            if mix < 1. {
-                Icon::Pause.paint(self.ui, r.center(), color.gamma_multiply(1. - mix), size);
-            }
-            if mix > 0. {
-                Icon::Play.paint(self.ui, r.center(), color.gamma_multiply(mix), size);
-            }
-        } else {
-            icon.paint(self.ui, r.center(), color, size);
+        let fg = motion::color(&ctx, id.with("fg"), fg_target, instant);
+        let bg = bg.gamma_multiply(alpha);
+        let fg = fg.gamma_multiply(alpha);
+        if bg.a() > 0 {
+            self.ui.painter().rect_filled(bg_rect, radius, bg);
         }
-        clicked
+        if let Some(res) = res.as_ref() {
+            if res.has_focus() {
+                self.ui.painter().rect_stroke(
+                    r,
+                    radius,
+                    Stroke::new(2_f32, self.p.focus.gamma_multiply(alpha)),
+                    StrokeKind::Inside,
+                );
+            }
+            #[cfg(debug_assertions)]
+            trace::button(key, res);
+        }
+        ButtonHit { clicked, fg }
     }
-    pub(crate) fn spinner(&self, x: f32) {
-        let angle = if self.reduce {
+    pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
+        self.button_visual(
+            key,
+            r,
+            r,
+            tip,
+            true,
+            false,
+            Color32::TRANSPARENT,
+            Color32::TRANSPARENT,
+            14,
+            1.,
+        )
+        .clicked
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn tool(
+        &mut self,
+        key: &str,
+        x: f32,
+        icon: Icon,
+        tip: &str,
+        on: bool,
+        enabled: bool,
+        alpha: f32,
+    ) -> bool {
+        let r = self.slot(x, 32.);
+        let hit = self.button_visual(
+            key,
+            r,
+            r,
+            tip,
+            enabled,
+            on,
+            self.p.tab_active,
+            Color32::TRANSPARENT,
+            14,
+            alpha,
+        );
+        #[cfg(debug_assertions)]
+        trace::tool(icon, on, enabled && self.interactive(r, alpha, enabled));
+        icon.paint(self.ui, r.center(), hit.fg, 20.);
+        hit.clicked
+    }
+    pub(crate) fn spinner(&self, x: f32, alpha: f32) {
+        let angle = if self.motion_reduced {
             0.
         } else {
-            crate::ui::repaint::rate(self.ui.ctx(), 30.);
+            crate::ui::repaint::rate(self.ui.ctx(), motion::SPINNER_FPS);
             self.ui.input(|i| i.time.fract() as f32) * std::f32::consts::TAU
         };
-        Icon::Loader.paint_rotated(self.ui, self.at(x), self.p.blue, 20., angle);
+        Icon::Loader.paint_rotated(
+            self.ui,
+            self.at(x),
+            self.p.blue.gamma_multiply(alpha),
+            20.,
+            angle,
+        );
     }
     pub(crate) fn fold(&mut self, a: &mut State) {
         let x = self.r.width() - 23.;
@@ -148,43 +180,36 @@ impl Nav<'_> {
         } else {
             a.prefs.lang.text().collapse
         };
-        if a.countdown.is_some() || a.starting() {
-            Icon::ChevronLeft.paint(self.ui, self.at(x), self.p.text, 20.);
-            return;
-        }
-        if self.button("fold", self.slot(x, 32.), tip) {
+        if a.countdown.is_none() && !a.starting() && self.button("fold", self.slot(x, 32.), tip) {
             a.folded = !a.folded;
             a.panel = Panel::None;
             a.idle_since = None;
         }
-        let turn = slide(
-            self.ui,
-            Id::new("fold.angle"),
-            a.folded,
-            self.static_icons || self.moving,
-        );
+        let instant = self.static_icons || self.moving || self.reduce;
+        let target = if a.folded { 0. } else { 1. };
+        let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
         Icon::ChevronLeft.paint_rotated(
             self.ui,
             self.at(x),
             self.p.text,
             20.,
-            turn * std::f32::consts::PI,
+            (1. - t) * std::f32::consts::PI,
         );
     }
-    pub(crate) fn utilities(&mut self, a: &mut State, x: f32) {
+    pub(crate) fn utilities(&mut self, a: &mut State, x: f32, alpha: f32) {
         let t = a.prefs.lang.text();
-        for (dx, icon, tip, panel) in [
-            (0., Icon::Folder, t.folders, Panel::FolderMenu),
-            (36., Icon::Settings, t.options, Panel::Settings),
+        for (dx, icon, tip, panel, key) in [
+            (0., Icon::Folder, t.folders, Panel::FolderMenu, "folder"),
+            (36., Icon::Settings, t.options, Panel::Settings, "settings"),
         ] {
-            if self.tool(x + dx, icon, tip, a.panel == panel, true) {
+            if self.tool(key, x + dx, icon, tip, a.panel == panel, true, alpha) {
                 a.panel(panel);
             }
             if panel == Panel::Settings && a.update.has_update() {
                 Icon::Download.paint(
                     self.ui,
                     self.at(x + dx + 9.) + vec2(0., -9.),
-                    self.p.blue,
+                    self.p.blue.gamma_multiply(alpha),
                     10.,
                 );
             }

@@ -251,7 +251,8 @@ fn reverse_without_jump() {
         start: 0.,
     };
     let halfway = a.sample(0.11);
-    assert!((halfway - 396.).abs() < 0.1);
+    let expected = 558. + (234. - 558.) * 0.875;
+    assert!((halfway - expected).abs() < 0.5);
     let b = Tween {
         from: halfway,
         to: 558.,
@@ -320,8 +321,35 @@ fn labelled_tab_has_active_background_only_while_selecting() {
         if t.galley.text().contains("Video") && t.fallback_color == text)));
 }
 
+fn frame_at(
+    ctx: &Context,
+    state: &mut State,
+    time: f64,
+    events: Vec<Event>,
+) -> (FullOutput, Option<Command>) {
+    let mut action = None;
+    let out = ctx.run(
+        RawInput {
+            time: Some(time),
+            screen_rect: Some(rect(0., 0., 850., 480.)),
+            events,
+            ..Default::default()
+        },
+        |ctx| {
+            let (w, h) = state.dimensions(ctx, 850.);
+            action = render(
+                state,
+                ctx,
+                rect(0., 0., w, HEIGHT),
+                (h > 0.).then(|| rect(0., 60., state.panel_width(), h)),
+            );
+        },
+    );
+    (out, action)
+}
+
 #[test]
-fn tab_pill_follows_the_selected_mode_without_sliding() {
+fn tab_pill_slides_continuously_between_modes() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State {
@@ -329,21 +357,50 @@ fn tab_pill_follows_the_selected_mode_without_sliding() {
         ..Default::default()
     };
     s.prefs.reduce_motion = false;
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     s.prefs.effects.nav = true;
+    s.prefs.effects.buttons = true;
     let bg = theme::palette(false).tab_active;
-    let has_bg = |out: &FullOutput, x: f32| {
-        out.shapes.iter().any(|sh| {
-            matches!(&sh.shape, Shape::Rect(rc)
-                if rc.fill == bg && rc.rect.contains(pos2(x, HEIGHT / 2.)))
+    let pill_center = |out: &FullOutput| -> Option<f32> {
+        out.shapes.iter().find_map(|sh| match &sh.shape {
+            Shape::Rect(rc) if rc.fill == bg && rc.rect.width() > 60. => Some(rc.rect.center().x),
+            _ => None,
         })
     };
-    for _ in 0..20 {
-        frame(&ctx, &mut s, vec![]);
+    let mut t = 0.;
+    let mut photo_x = 0.;
+    for _ in 0..30 {
+        let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+        photo_x = pill_center(&out).expect("photo pill");
+        t += 1. / 60.;
     }
     s.mode = Mode::Video;
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(has_bg(&out, 140.), "video tab is active on the first frame");
-    assert!(!has_bg(&out, 20.), "photo tab has no pill after switching");
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    let first = pill_center(&out).expect("moving pill");
+    assert!(
+        (first - photo_x).abs() < 1.,
+        "pill should start from current position: {photo_x} -> {first}"
+    );
+    t += 0.05;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    let mid = pill_center(&out).expect("mid pill");
+    assert!(
+        mid > photo_x + 4. && mid < 140. - 4.,
+        "pill should be between tabs mid-transition: {photo_x} -> {mid}"
+    );
+    // Bấm lại chế độ hiện tại không được khởi động lại animation.
+    s.mode = Mode::Video;
+    t += 1. / 60.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    let next = pill_center(&out).expect("next pill");
+    assert!(
+        next >= mid - 0.5,
+        "re-selecting current mode must not restart slide: {mid} -> {next}"
+    );
+    t += 0.3;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    let end = pill_center(&out).expect("video pill");
+    assert!((end - 140.).abs() < 1.5, "pill settles on video: {end}");
 }
 
 #[test]
@@ -664,4 +721,113 @@ fn audio_panel_is_quick_controls_and_links_to_settings() {
     click_at(&ctx, &mut s, link);
     assert_eq!(s.panel, Panel::Settings);
     assert_eq!(s.group, 2);
+}
+
+#[test]
+fn narrow_video_countdown_uses_single_record_button_and_cancels() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        narrow: true,
+        selection: Region::between((0, 0), (400, 300)),
+        countdown: Some(3),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(texts(&out).contains(&"00:03".to_string()));
+    let pos = text_rect(&out, "00:03").center();
+    assert!(matches!(click_at(&ctx, &mut s, pos), Some(Command::Cancel)));
+}
+
+#[test]
+fn closing_settings_panel_keeps_surface_until_fade_ends() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.menus = true;
+    let big_surface = |out: &FullOutput| {
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.height() > 150.
+                        && rc.rect.width() > 200.
+                        && rc.fill.a() > 0)
+            })
+            .count()
+    };
+    let mut t = 0.;
+    for _ in 0..16 {
+        frame_at(&ctx, &mut s, t, vec![]);
+        t += 1. / 60.;
+    }
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 1);
+    s.panel = Panel::None;
+    t += 0.01;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(
+        big_surface(&out),
+        1,
+        "closing frame must replay cached panel"
+    );
+    t += crate::ui::toolbar::motion::BASE as f64 + 0.05;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 0, "panel surface gone after fade");
+}
+
+#[test]
+fn switching_panel_while_open_keeps_one_surface() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.menus = true;
+    let big_surface = |out: &FullOutput| {
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.height() > 150.
+                        && rc.rect.width() > 200.
+                        && rc.fill.a() > 0)
+            })
+            .count()
+    };
+    let mut t = 0.;
+    for _ in 0..16 {
+        frame_at(&ctx, &mut s, t, vec![]);
+        t += 1. / 60.;
+    }
+    let pos = pos2(312., HEIGHT / 2.);
+    let b = |pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    frame_at(&ctx, &mut s, t, vec![Event::PointerMoved(pos)]);
+    t += 1. / 60.;
+    frame_at(&ctx, &mut s, t, vec![b(true)]);
+    t += 1. / 60.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![b(false)]);
+    assert_eq!(s.panel, Panel::FolderMenu);
+    assert_eq!(big_surface(&out), 1, "switch frame keeps old panel only");
+    t += 1. / 60.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 1, "new panel draws one surface");
 }

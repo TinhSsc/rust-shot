@@ -1,5 +1,7 @@
 use super::kinds::*;
-use super::paint::{animated_panel, animated_width, panel_instant, PanelPaint};
+use super::paint::{
+    animated_panel, animated_width, panel_instant, PanelKey, PanelPaint, PanelSize,
+};
 use super::{overlay_windows, shortcuts, Failure};
 use crate::core::clock::Snapshot;
 use crate::settings::preferences::Preferences;
@@ -54,7 +56,6 @@ pub struct State {
     pub processing: bool,
     pub processing_since: Option<Instant>,
     pub windows: Vec<(String, Region)>,
-    pub flash: Option<Instant>,
     pub moving_nav: bool,
     pub notice_at: Option<Instant>,
     pub notice_last: Option<Instant>,
@@ -470,13 +471,42 @@ impl State {
     }
     pub fn panel_geometry(&self, ctx: &Context, width: f32) -> (f32, f32) {
         if self.panel == Panel::None && !self.notice_open() {
-            if let Some((w, x, _, _)) =
-                ctx.data(|d| d.get_temp::<(f32, f32, f32, bool)>(Id::new("panel-size")))
-            {
-                return (w, x);
+            if let Some(size) = ctx.data(|d| d.get_temp::<PanelSize>(Id::new("panel-size"))) {
+                return (size.width, size.anchor);
             }
         }
         (self.panel_width(), self.panel_anchor(width))
+    }
+    pub fn panel_key(&self) -> PanelKey {
+        if self.confirm_open() {
+            return PanelKey {
+                kind: 1,
+                id: self.panel as u64,
+                card: true,
+            };
+        }
+        if self.panel != Panel::None {
+            return PanelKey {
+                kind: 2,
+                id: self.panel as u64,
+                card: false,
+            };
+        }
+        if self.notice_open() {
+            if let Some(notice) = self.visible_notice() {
+                return PanelKey {
+                    kind: 3,
+                    id: notice.id,
+                    card: true,
+                };
+            }
+            return PanelKey {
+                kind: 4,
+                id: self.bell_count() as u64,
+                card: true,
+            };
+        }
+        PanelKey::NONE
     }
     pub fn dimensions(&self, ctx: &Context, limit: f32) -> (f32, f32) {
         let width = animated_width(
@@ -525,12 +555,13 @@ impl State {
         };
         let size = Id::new("panel-size");
         let open = h > 0.;
-        let opened_card = open && (self.confirm_open() || self.notice_open());
+        let key = self.panel_key();
+        let opened_card = open && key.card;
+        let cached = ctx.data(|d| d.get_temp::<PanelSize>(size));
         let card = if open {
             opened_card
         } else {
-            ctx.data(|d| d.get_temp::<(f32, f32, f32, bool)>(size))
-                .map_or(opened_card, |(_, _, _, cached)| cached)
+            cached.is_some_and(|cached| cached.card)
         };
         let instant = panel_instant(
             self.prefs.reduced_motion() || self.moving_nav,
@@ -548,17 +579,22 @@ impl State {
             if open {
                 d.insert_temp(
                     size,
-                    (self.panel_width(), self.panel_anchor(width), h, opened_card),
+                    PanelSize {
+                        width: self.panel_width(),
+                        anchor: self.panel_anchor(width),
+                        height: h,
+                        card: opened_card,
+                    },
                 );
                 h
             } else if fade > 0. && effects && !self.prefs.reduced_motion() {
-                if let Some((_, _, old, _)) = d.get_temp::<(f32, f32, f32, bool)>(size) {
-                    old
+                if let Some(cached) = d.get_temp::<PanelSize>(size) {
+                    cached.height
                 } else {
                     h
                 }
             } else {
-                d.remove::<(f32, f32, f32, bool)>(size);
+                d.remove::<PanelSize>(size);
                 d.remove::<PanelPaint>(Id::new("panel-paint"));
                 h
             }
