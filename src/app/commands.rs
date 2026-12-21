@@ -110,6 +110,15 @@ impl App {
                 self.bar.confirm_discard = None;
             }
             Command::RetrySave => self.retry_save(),
+            Command::RetryFfmpeg => {
+                crate::core::ffmpeg::prepare();
+                self.ffmpeg_notice();
+            }
+            other @ (Command::FfmpegRemove
+            | Command::FfmpegReinstall
+            | Command::FfmpegUseCustom
+            | Command::FfmpegClearCustom
+            | Command::FfmpegPickPath) => self.ffmpeg_command(other),
             Command::InstallUpdate => self.install_update(),
             Command::CheckUpdate => self.check_update(),
             Command::OpenUpdatePanel => {

@@ -9,6 +9,9 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if !quit && a.visible_notice_index().is_none() {
         return bell_card(ui, a, a.prefs.lang);
     }
+    if !quit && a.visible_notice().is_some_and(|n| n.ffmpeg) {
+        return ffmpeg_card(ui, a, card, &p);
+    }
     let t = if !quit && a.prefs.effects.toast && !a.prefs.reduced_motion() {
         a.notice_at.map_or(1., |at| {
             (at.elapsed().as_secs_f32() / super::super::paint::CARD_OPEN_SEC).min(1.)
@@ -287,6 +290,115 @@ pub(crate) fn notice_rows(
     cmd
 }
 
+fn mb_text(bytes: u64, vi: bool) -> String {
+    let text = format!("{:.1}", bytes as f64 / (1024. * 1024.));
+    if vi {
+        text.replace('.', ",")
+    } else {
+        text
+    }
+}
+
+fn progress_text(done: u64, total: Option<u64>, vi: bool) -> String {
+    match total {
+        Some(total) if total > 0 => {
+            let pct = ((done as f64 / total as f64) * 100.)
+                .clamp(0., 100.)
+                .round() as u32;
+            format!(
+                "{} / {} MB · {}%",
+                mb_text(done, vi),
+                mb_text(total, vi),
+                pct
+            )
+        }
+        _ => format!("{} MB", mb_text(done, vi)),
+    }
+}
+
+fn ffmpeg_card(ui: &mut Ui, a: &mut State, card: Rect, p: &theme::Palette) -> Option<Command> {
+    let t = a.prefs.lang.text();
+    let vi = a.prefs.lang == Language::Vi;
+    let idx = a.visible_notice_index()?;
+    let (title, message, progress, failed, id) = {
+        let n = &a.notices[idx];
+        (
+            n.title.clone(),
+            n.message.clone(),
+            n.progress,
+            n.error,
+            n.id,
+        )
+    };
+    let mut command = None;
+    let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
+    Icon::Close.paint(ui, close.center(), p.text, 16.);
+    if hit(ui, close, t.close, p).clicked() {
+        a.notices.retain(|x| x.id != id);
+        return None;
+    }
+    let left = card.left() + 16.;
+    ui.painter().text(
+        pos2(left, card.top() + 18.),
+        Align2::LEFT_CENTER,
+        &title,
+        theme::strong(15.),
+        p.text,
+    );
+    ui.painter().text(
+        pos2(left, card.top() + 42.),
+        Align2::LEFT_CENTER,
+        &message,
+        FontId::proportional(13.),
+        p.muted,
+    );
+    let bar = Rect::from_min_max(
+        pos2(left, card.top() + 58.),
+        pos2(card.right() - 16., card.top() + 66.),
+    );
+    ui.painter().rect_filled(bar, 4, p.well);
+    if let Some((done, total)) = progress {
+        if let Some(total) = total.filter(|t| *t > 0) {
+            let frac = (done as f32 / total as f32).clamp(0., 1.);
+            let fill =
+                Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * frac, bar.max.y));
+            ui.painter().rect_filled(fill, 4, p.blue);
+        }
+        ui.painter().text(
+            pos2(left, card.top() + 84.),
+            Align2::LEFT_CENTER,
+            progress_text(done, total, vi),
+            FontId::proportional(12.5),
+            p.text,
+        );
+    }
+    ui.painter().text(
+        pos2(left, card.top() + 106.),
+        Align2::LEFT_CENTER,
+        t.ffmpeg_prepare_photo,
+        FontId::proportional(12.5),
+        p.muted,
+    );
+    if failed {
+        let r = Rect::from_min_max(
+            pos2(card.right() - 108., card.top() + 94.),
+            pos2(card.right() - 16., card.top() + 124.),
+        );
+        ui.painter().rect_filled(r, 14, p.tab_active);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            t.ffmpeg_retry,
+            theme::strong(13.),
+            p.blue,
+        );
+        if hit(ui, r, t.ffmpeg_retry, p).clicked() {
+            command = Some(Command::RetryFfmpeg);
+        }
+    }
+    command
+}
+
 fn bell_card(ui: &mut Ui, a: &mut State, lang: Language) -> Option<Command> {
     let t = lang.text();
 
@@ -353,6 +465,8 @@ fn prompt_notice(lang: Language, to_tray: bool) -> Notice {
         image: None,
         retry: None,
         save_failed: false,
+        progress: None,
+        ffmpeg: false,
         copy_failed: false,
     }
 }

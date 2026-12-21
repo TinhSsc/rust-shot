@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory=$true)][ValidateSet('beta','tag')][string]$Channel,
     [Parameter(Mandatory=$true)][string]$Version,
     [string]$Exe = 'target/build-cache/release/rust-shot.exe',
+    [string]$FfmpegDir = 'packaging/ffmpeg',
     [string]$OutDir = 'target/ci-dist',
     [string]$SdkVersion = '10.0.26100.0',
     [string]$CertificateBase64 = $env:MSIX_CERT_PFX_BASE64,
@@ -47,6 +48,12 @@ try {
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     Copy-Item -LiteralPath $exePath -Destination (Join-Path $staging 'rust-shot.exe') -Force
     Copy-Item -LiteralPath (Join-Path $root 'packaging\Assets') -Destination (Join-Path $staging 'Assets') -Recurse -Force
+    $ffmpegAbs = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FfmpegDir)
+    foreach ($need in 'ffmpeg.exe', 'ffprobe.exe', 'LICENSE.txt', 'README.txt', 'SOURCE.txt') {
+        $file = Join-Path $ffmpegAbs $need
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing bundled FFmpeg file: $file" }
+    }
+    Copy-Item -LiteralPath $ffmpegAbs -Destination (Join-Path $staging 'ffmpeg') -Recurse -Force
     $manifest = Get-Content -LiteralPath (Join-Path $root 'packaging\AppxManifest.xml') -Raw -Encoding UTF8
     $escape = [System.Security.SecurityElement]
     $map = [ordered]@{

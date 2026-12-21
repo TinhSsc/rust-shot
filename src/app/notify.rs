@@ -110,6 +110,10 @@ impl App {
             retry: None,
             copy_failed: false,
             save_failed: false,
+            progress: None,
+            ffmpeg: false,
+            progress: None,
+            ffmpeg: false,
             title,
             message,
             error,
@@ -124,5 +128,147 @@ impl App {
         });
         let enabled = self.bar.prefs.notices;
         self.bar.trim_notices(enabled);
+    }
+}
+
+impl App {
+    /// Shows or updates the single progress notice while FFmpeg is being prepared.
+    pub(super) fn ffmpeg_notice(&mut self) {
+        use crate::core::ffmpeg::{self, State};
+        let state = ffmpeg::state();
+        let t = self.bar.prefs.lang.text();
+        let existing = self.bar.notices.iter().position(|n| n.ffmpeg);
+        match state {
+            State::Ready => {
+                if let Some(i) = existing {
+                    self.bar.notices.remove(i);
+                }
+            }
+            State::Checking | State::Installing { .. } => {
+                let progress = match state {
+                    State::Installing { done, total } => Some((done, total)),
+                    _ => None,
+                };
+                let title = t.ffmpeg_prepare_title.to_owned();
+                let message = t.ffmpeg_prepare_desc.to_owned();
+                if let Some(i) = existing {
+                    let n = &mut self.bar.notices[i];
+                    n.title = title;
+                    n.message = message;
+                    n.progress = progress;
+                    n.error = false;
+                    n.kind = NoticeKind::Pending;
+                    n.collapsed = false;
+                } else {
+                    self.bar.notice_next += 1;
+                    let id = self.bar.notice_next;
+                    let now = Instant::now();
+                    self.bar.notice_at = Some(now);
+                    self.bar.notices.push(Notice {
+                        id,
+                        kind: NoticeKind::Pending,
+                        rows: Vec::new(),
+                        retry: None,
+                        copy_failed: false,
+                        save_failed: false,
+                        progress,
+                        ffmpeg: true,
+                        title,
+                        message,
+                        error: false,
+                        path: None,
+                        image: None,
+                        created: now,
+                        remaining: Duration::from_secs(30),
+                        total: Duration::from_secs(30),
+                        shown: Duration::ZERO,
+                        count: 1,
+                        collapsed: false,
+                    });
+                }
+            }
+            State::Failed(_) => {
+                let title = t.ffmpeg_prepare_title.to_owned();
+                let message = t.ffmpeg_prepare_failed.to_owned();
+                if let Some(i) = existing {
+                    let n = &mut self.bar.notices[i];
+                    n.title = title;
+                    n.message = message;
+                    n.progress = None;
+                    n.error = true;
+                    n.kind = NoticeKind::Error;
+                    n.collapsed = false;
+                } else {
+                    self.bar.notice_next += 1;
+                    let id = self.bar.notice_next;
+                    let now = Instant::now();
+                    self.bar.notice_at = Some(now);
+                    self.bar.notices.push(Notice {
+                        id,
+                        kind: NoticeKind::Error,
+                        rows: Vec::new(),
+                        retry: None,
+                        copy_failed: false,
+                        save_failed: false,
+                        progress: None,
+                        ffmpeg: true,
+                        title,
+                        message,
+                        error: true,
+                        path: None,
+                        image: None,
+                        created: now,
+                        remaining: Duration::from_secs(30),
+                        total: Duration::from_secs(30),
+                        shown: Duration::ZERO,
+                        count: 1,
+                        collapsed: false,
+                    });
+                }
+            }
+        }
+    }
+}
+
+impl App {
+    /// Keeps the preparation notice in sync with the FFmpeg state.
+    pub(super) fn tick_ffmpeg(&mut self, ctx: &eframe::egui::Context) {
+        use crate::core::ffmpeg::State;
+        let state = crate::core::ffmpeg::state();
+        let shown = self.bar.notices.iter().any(|n| n.ffmpeg);
+        if shown {
+            self.ffmpeg_notice();
+        }
+        if matches!(state, State::Checking | State::Installing { .. }) && shown {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+}
+
+impl App {
+    pub(super) fn schedule_repaint(&self, ctx: &eframe::egui::Context) {
+        let mut wait: Option<Duration> = None;
+        let mut add = |delay: Duration| {
+            wait = Some(wait.map_or(delay, |current| current.min(delay)));
+        };
+        if let Some(v) = &self.jobs.video {
+            let s = v.control.snapshot();
+            if !v.control.ready() || s.stopped {
+                add(Duration::from_millis(90));
+            } else if !s.paused {
+                let elapsed_ms = s.elapsed.as_millis() as u64;
+                add(Duration::from_millis(1000 - elapsed_ms % 1000));
+                let ui_now = ctx.input(|i| i.time);
+                if let Some(fold) = self.bar.fold_delay(ui_now) {
+                    add(fold);
+                }
+            }
+        }
+        if !self.bar.notices.is_empty() {
+            add(Duration::from_millis(90));
+        }
+        if let Some(delay) = wait {
+            crate::ui::repaint::after(ctx, delay);
+        }
     }
 }

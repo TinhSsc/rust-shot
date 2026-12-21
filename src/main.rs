@@ -26,6 +26,20 @@ fn main() -> eframe::Result {
         return Ok(());
     }
 
+    if args.iter().any(|a| a == "--ffmpeg-check") {
+        let code = match core::ffmpeg::selftest() {
+            Ok(path) => {
+                println!("ffmpeg=ok path={}", path.display());
+                0
+            }
+            Err(e) => {
+                println!("ffmpeg=missing code={}", e.code());
+                1
+            }
+        };
+        std::process::exit(code);
+    }
+
     let mine = instance::current();
     let qa = core::qa::active();
     if qa {
@@ -100,6 +114,7 @@ fn main() -> eframe::Result {
         },
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, prefs, autostart)?))),
     );
+    core::ffmpeg::shutdown(Duration::from_secs(3));
     instance::clear(std::process::id());
     result
 }

@@ -71,7 +71,9 @@ if (-not $SkipBuild) {
 $exe = Join-Path $Root 'target\build-cache\release\rust-shot.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
 
-& (Join-Path $PSScriptRoot 'build-msix.ps1') -Channel beta -Version $version -Exe $exe -OutDir $release -SdkVersion $SdkVersion -CertificateBase64 $b64 -CertificatePassword $passwordText -SkipTrustVerify
+$ffmpegDir = Join-Path $Root 'packaging\ffmpeg'
+& (Join-Path $PSScriptRoot 'fetch-ffmpeg.ps1') -OutDir (Join-Path $Root 'packaging')
+& (Join-Path $PSScriptRoot 'build-msix.ps1') -Channel beta -Version $version -Exe $exe -FfmpegDir $ffmpegDir -OutDir $release -SdkVersion $SdkVersion -CertificateBase64 $b64 -CertificatePassword $passwordText -SkipTrustVerify
 Set-Content -LiteralPath $stateFile -Value $version -NoNewline -Encoding ascii
 
 $installer = @'

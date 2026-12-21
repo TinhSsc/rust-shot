@@ -4,9 +4,8 @@ use crate::features::recording::feed::{due_frames, frame_delay, Feed};
 use crate::features::recording::{Control, Text};
 use crate::platform::bitmap::Bitmap;
 use std::{
-    os::windows::process::CommandExt,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -66,7 +65,7 @@ pub fn run(
     let mut failed_spawn = false;
     for (index, output) in plan.outputs.iter().enumerate() {
         match spawn(output, &t) {
-            Ok(child) => branches.push((index, output.clone(), child)),
+            Ok((child, guard)) => branches.push((index, output.clone(), child, guard)),
             Err(e) => {
                 failed_spawn = true;
                 results[index].error = Some(e);
@@ -75,7 +74,7 @@ pub fn run(
         }
     }
     if failed_spawn || branches.is_empty() {
-        for (_, _, mut child) in branches {
+        for (_, _, mut child, _guard) in branches {
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -88,13 +87,13 @@ pub fn run(
     }
     let handles: Vec<_> = branches
         .into_iter()
-        .map(|(index, output, child)| {
+        .map(|(index, output, child, guard)| {
             let ctl = control.clone();
             let statuses = statuses.clone();
             let feed = feed.clone();
             let text = t;
             thread::spawn(move || {
-                super::branch::branch(index, output, child, feed, ctl, statuses, text)
+                super::branch::branch(index, output, child, guard, feed, ctl, statuses, text)
             })
         })
         .collect();
@@ -193,20 +192,24 @@ fn finish(plan: ResolvedPlan, outputs: Vec<OutputResult>, started: Instant) -> S
     }
 }
 
-fn spawn(output: &OutputPlan, t: &Text) -> Result<Child, String> {
+fn spawn(output: &OutputPlan, t: &Text) -> Result<(Child, crate::core::ffmpeg::Guard), String> {
     let dir = output.final_path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     if free_bytes(dir) < 16 * 1024 * 1024 {
         return Err(std::io::Error::from_raw_os_error(112).to_string());
     }
-    Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return Err(t.ffmpeg_fail.to_owned());
+    };
+    let child = guard
+        .command()
         .args(output.ffmpeg_args())
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{} · {e}", t.ffmpeg_fail))
+        .map_err(|e| format!("{} · {e}", t.ffmpeg_fail))?;
+    Ok((child, guard))
 }
 
 fn free_bytes(dir: &Path) -> u64 {

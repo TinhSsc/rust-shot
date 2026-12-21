@@ -53,7 +53,16 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Install FFmpeg
+      - name: Fetch bundled FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging
+          Get-ChildItem packaging/ffmpeg | Select-Object Name, Length
+          & ./packaging/ffmpeg/ffmpeg.exe -version | Select-Object -First 1
+          & ./packaging/ffmpeg/ffprobe.exe -version | Select-Object -First 1
+
+      - name: Install FFmpeg for tests
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress
@@ -82,6 +91,21 @@ jobs:
         env:
           RUST_SHOT_BUILD_ID: ci-${{ github.run_number }}-${{ github.sha }}
         run: cargo build --locked --release
+
+      - name: Verify bundled FFmpeg without PATH
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'ffmpeg-offline'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item 'target/build-cache/release/rust-shot.exe' (Join-Path $dir 'rust-shot.exe') -Force
+          Copy-Item 'packaging/ffmpeg' (Join-Path $dir 'ffmpeg') -Recurse -Force
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
+          if (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) { throw 'ffmpeg.exe is still on PATH' }
+          $out = & (Join-Path $dir 'rust-shot.exe') --ffmpeg-check
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "bundled ffmpeg check failed ($LASTEXITCODE)" }
+          if ("$out" -notmatch 'ffmpeg=ok') { throw "unexpected ffmpeg check output: $out" }
 
       - name: Upload release EXE
         uses: actions/upload-artifact@v4

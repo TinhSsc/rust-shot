@@ -1,6 +1,4 @@
-use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
 
 pub(crate) fn valid_mp4(path: &Path) -> bool {
     use std::io::{Read, Seek, SeekFrom};
@@ -38,8 +36,11 @@ pub(crate) fn verify_video(path: &Path, ext: &str) -> bool {
     if !super::multi::valid_container(path, ext) {
         return false;
     }
-    let probe = Command::new("ffprobe.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return false;
+    };
+    let probe = guard
+        .probe_command()
         .args([
             "-v",
             "error",
@@ -63,8 +64,11 @@ pub(crate) fn verify_video(path: &Path, ext: &str) -> bool {
 }
 
 pub fn verify_decode(path: &Path) -> bool {
-    match Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return true;
+    };
+    match guard
+        .command()
         .args(["-nostdin", "-v", "error", "-xerror", "-threads", "1", "-i"])
         .arg(path)
         .args(["-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"])
@@ -80,8 +84,11 @@ pub fn recover(source: &Path, dest: &Path) -> bool {
     if !source.is_file() || dest.exists() {
         return false;
     }
-    Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return false;
+    };
+    guard
+        .command()
         .args(["-nostdin", "-n", "-loglevel", "error", "-f", "mov", "-i"])
         .arg(source)
         .args(["-map", "0:v:0", "-c", "copy", "-f", "mp4"])

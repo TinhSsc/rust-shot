@@ -1,5 +1,4 @@
-use std::os::windows::process::CommandExt;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -71,8 +70,11 @@ fn choose_supported(mut probe: impl FnMut(&str) -> bool) -> VideoEncoder {
     VideoEncoder::Cpu
 }
 fn try_encode(encoder: &str) -> bool {
-    Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(Duration::from_millis(200)) else {
+        return false;
+    };
+    guard
+        .command()
         .args([
             "-hide_banner",
             "-loglevel",

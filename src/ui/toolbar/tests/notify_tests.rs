@@ -24,6 +24,8 @@ fn sample(s: &mut State, kind: NoticeKind, title: &str, path: Option<&str>) {
         retry: None,
         copy_failed: false,
         save_failed: false,
+        progress: None,
+        ffmpeg: false,
     });
 }
 

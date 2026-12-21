@@ -33,6 +33,7 @@ impl eframe::App for App {
             return;
         }
         self.sync_window();
+        self.tick_ffmpeg(ctx);
         self.tick_update(ctx);
         self.take_launch();
         if self.hidden_early_exit(ctx) {

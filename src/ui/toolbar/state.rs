@@ -34,6 +34,8 @@ pub struct State {
     pub update: crate::core::update::UpdateUi,
     pub update_from_about: bool,
     pub pending_update_panel: bool,
+    pub ffmpeg_path: String,
+    pub ffmpeg_confirm: Option<u8>,
     pub saving_progress: Option<(usize, usize)>,
     pub history: Vec<PathBuf>,
     pub last_saved: Option<PathBuf>,
@@ -327,7 +329,7 @@ impl State {
             || self.section;
         let mut remove = Vec::new();
         for (i, n) in self.notices.iter_mut().enumerate() {
-            if n.collapsed {
+            if n.collapsed || n.ffmpeg {
                 continue;
             }
             if n.id == 0 {
@@ -472,8 +474,12 @@ impl State {
         let h = match self.panel {
             Panel::None if self.notice_open() => {
                 if let Some(n) = self.visible_notice() {
-                    let rows = n.rows.len();
-                    (46. + 26. * rows as f32).max(74.)
+                    if n.ffmpeg {
+                        136.
+                    } else {
+                        let rows = n.rows.len();
+                        (46. + 26. * rows as f32).max(74.)
+                    }
                 } else {
                     (46. + 24. * self.bell_count() as f32).max(74.)
                 }

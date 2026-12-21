@@ -113,6 +113,7 @@ impl App {
         if !autostart {
             crate::features::recording::warm_encoder_probe();
         }
+        crate::core::ffmpeg::prepare();
         let bus = app.shell.bus.clone();
         std::thread::spawn(move || {
             bus.send(Action::StartupData {

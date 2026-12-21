@@ -5,6 +5,7 @@ mod commands;
 mod dialog;
 mod events;
 mod export_cmd;
+mod ffmpeg_cmd;
 mod frame;
 mod input;
 mod layout;

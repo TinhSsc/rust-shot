@@ -233,6 +233,8 @@ fn sample_notice() -> Notice {
         retry: None,
         copy_failed: false,
         save_failed: false,
+        progress: None,
+        ffmpeg: false,
     }
 }
 

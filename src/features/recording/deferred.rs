@@ -12,9 +12,7 @@ use crate::{
     settings::preferences::KeepSource,
 };
 use std::{
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -217,10 +215,13 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
         let _ = std::fs::create_dir_all(parent);
     }
     let args = output.convert_args(source);
-    let run = Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
-        .args(&args)
-        .output();
+    let run = match crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) {
+        Some(guard) => guard.command().args(&args).output(),
+        None => Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "ffmpeg unavailable",
+        )),
+    };
     let ok = match &run {
         Ok(o) => o.status.success(),
         Err(_) => false,

@@ -1,13 +1,14 @@
 use super::{Background, ProbeCache};
 use crate::core::export::plan::{OutputPlan, ResolvedPlan};
 pub use crate::core::export::probe::{CheckReport, EncoderSupport, Load, OutputCheck};
-use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
 
 fn try_encode(encoder: &str) -> bool {
-    Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return false;
+    };
+    guard
+        .command()
         .args([
             "-hide_banner",
             "-loglevel",

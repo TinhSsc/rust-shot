@@ -2,9 +2,8 @@ use super::{encoder::VideoEncoder, feed::Feed, pump, recover::valid_mp4, Control
 use crate::{i18n::Text, platform::bitmap::Bitmap, settings::Settings, Region};
 use std::{
     io::{BufRead, BufReader},
-    os::windows::process::CommandExt,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::Arc,
     thread,
 };
@@ -40,7 +39,10 @@ pub(super) fn encode_stats(
     }
     let fps = settings.fps.max(1);
     let encoder = super::encoder::select(r.w as u32, r.h as u32, fps);
-    let mut child = match spawn_encoder(r, path, settings, t, fps, encoder) {
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        return (Err(t.ffmpeg_fail.to_owned()), EncodeStats::default());
+    };
+    let mut child = match spawn_encoder(&guard, r, path, settings, t, fps, encoder) {
         Ok(child) => child,
         Err(e) => return (Err(e), EncodeStats::default()),
     };
@@ -163,6 +165,7 @@ fn ensure_space(path: &Path) -> Result<(), String> {
 }
 
 fn spawn_encoder(
+    guard: &crate::core::ffmpeg::Guard,
     r: Region,
     path: &Path,
     settings: &Settings,
@@ -206,8 +209,8 @@ fn spawn_encoder(
         "-movflags".to_owned(),
         "+frag_keyframe+empty_moov+default_base_moof".to_owned(),
     ]);
-    let child = Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let child = guard
+        .command()
         .args(&args)
         .arg(path)
         .stdin(Stdio::piped())

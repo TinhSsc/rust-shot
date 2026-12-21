@@ -228,6 +228,14 @@ impl App {
         if video && self.jobs.video.is_some() {
             return;
         }
+        if video && !crate::core::ffmpeg::ready() {
+            crate::core::ffmpeg::prepare();
+            self.bar.selection = Some(r);
+            self.bar.selecting = true;
+            self.bar.panel = Panel::None;
+            self.ffmpeg_notice();
+            return;
+        }
         if !video
             && (self.jobs.photos.len()
                 + self

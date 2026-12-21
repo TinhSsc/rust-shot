@@ -10,3 +10,6 @@ output/
 .serena/
 review/
 .perch/
+
+# Bundled FFmpeg (fetched by packaging/fetch-ffmpeg.ps1)
+/packaging/ffmpeg/

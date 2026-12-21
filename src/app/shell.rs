@@ -71,6 +71,7 @@ pub enum Action {
         Result<crate::features::update::PortableCheck, crate::core::update::UpdateError>,
     ),
     SetupUpdateDownloaded(Result<(), crate::core::update::UpdateError>),
+    FfmpegPath(Option<PathBuf>),
     Error(String),
 }
 #[derive(Clone)]

@@ -106,6 +106,11 @@ impl App {
             Action::SetupUpdateChecked(result) => self.finish_setup_update_check(result),
             Action::PortableUpdateChecked(result) => self.finish_portable_update_check(result),
             Action::SetupUpdateDownloaded(result) => self.finish_setup_download(result),
+            Action::FfmpegPath(path) => {
+                if let Some(path) = path {
+                    self.bar.ffmpeg_path = path.display().to_string();
+                }
+            }
             Action::Session(id, out) => self.session_done(id, out),
             Action::StartupData {
                 history,

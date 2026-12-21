@@ -11,10 +11,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn branch(
     index: usize,
     output: OutputPlan,
     mut child: Child,
+    _guard: crate::core::ffmpeg::Guard,
     feed: Arc<Feed>,
     control: Control,
     statuses: Arc<Mutex<Vec<BranchStatus>>>,

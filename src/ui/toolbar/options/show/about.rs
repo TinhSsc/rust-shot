@@ -7,6 +7,8 @@ const SOURCE_URL: &str = "https://github.com/TinhSsc/rust-shot";
 const RELEASES_URL: &str = "https://github.com/TinhSsc/rust-shot/releases";
 const ISSUES_URL: &str = "https://github.com/TinhSsc/rust-shot/issues";
 const LICENSE_URL: &str = "https://github.com/TinhSsc/rust-shot/blob/master/LICENSE";
+const FFMPEG_LICENSE_URL: &str = "https://github.com/FFmpeg/FFmpeg/blob/946fcce07b/LICENSE.md";
+const FFMPEG_SOURCE_URL: &str = "https://github.com/FFmpeg/FFmpeg/commit/946fcce07b";
 
 fn logo_texture(ui: &mut Ui, px: u32) -> TextureHandle {
     let key = Id::new(("about-logo", px));
@@ -224,6 +226,15 @@ fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Co
             .size(11.)
             .color(pp.muted),
     );
+    ui.label(
+        RichText::new(t.about_ffmpeg)
+            .size(13.)
+            .strong()
+            .color(pp.text),
+    );
+    link_row(ui, t.about_ffmpeg_license, FFMPEG_LICENSE_URL, cmd);
+    link_row(ui, t.about_ffmpeg_source, FFMPEG_SOURCE_URL, cmd);
+    ui.label(RichText::new(t.about_ffmpeg_note).size(11.).color(pp.muted));
 }
 
 fn technical_block(
@@ -283,6 +294,10 @@ pub(super) fn group_other(
     anchor_top(ui, "about.top", |ui| identity_block(ui, a, pp, vi));
     ui.separator();
     anchor_top(ui, "about.updates", |ui| update_block(ui, a, pp, vi));
+    ui.separator();
+    anchor_top(ui, "about.ffmpeg", |ui| {
+        super::ffmpeg::block(ui, a, pp, vi, &mut cmd)
+    });
     ui.separator();
     anchor_top(ui, "about.support", |ui| {
         support_block(ui, pp, vi, &mut cmd)

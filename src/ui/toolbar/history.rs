@@ -1,7 +1,6 @@
 use super::*;
 use std::{
     collections::HashSet,
-    os::windows::process::CommandExt,
     path::PathBuf,
     sync::atomic::{AtomicUsize, Ordering},
 };
@@ -244,23 +243,26 @@ fn file_thumb(ui: &mut Ui, path: &std::path::Path, video: bool) {
     let owned = path.to_owned();
     std::thread::spawn(move || {
         let img = if video {
-            std::process::Command::new("ffmpeg.exe")
-                .creation_flags(0x08000000)
-                .args(["-v", "error", "-i"])
-                .arg(&owned)
-                .args([
-                    "-frames:v",
-                    "1",
-                    "-s",
-                    "96x54",
-                    "-f",
-                    "image2pipe",
-                    "-vcodec",
-                    "png",
-                    "-",
-                ])
-                .output()
-                .ok()
+            crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5))
+                .and_then(|guard| {
+                    guard
+                        .command()
+                        .args(["-v", "error", "-i"])
+                        .arg(&owned)
+                        .args([
+                            "-frames:v",
+                            "1",
+                            "-s",
+                            "96x54",
+                            "-f",
+                            "image2pipe",
+                            "-vcodec",
+                            "png",
+                            "-",
+                        ])
+                        .output()
+                        .ok()
+                })
                 .and_then(|o| image::load_from_memory(&o.stdout).ok())
         } else {
             image::open(&owned).ok()

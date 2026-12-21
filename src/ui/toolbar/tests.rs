@@ -1,4 +1,4 @@
-﻿use super::*;
+use super::*;
 use crate::i18n::Language;
 
 pub(crate) fn frame(
@@ -114,6 +114,8 @@ pub(crate) fn notice(title: &str, message: &str, error: bool) -> Notice {
         retry: None,
         copy_failed: false,
         save_failed: false,
+        progress: None,
+        ffmpeg: false,
     }
 }
 

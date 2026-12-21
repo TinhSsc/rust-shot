@@ -108,6 +108,13 @@ jobs:
           RUST_SHOT_BUILD_ID: ${{ steps.meta.outputs.build_id }}
         run: cargo build --locked --release
 
+      - name: Fetch bundled FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging
+          Get-ChildItem packaging/ffmpeg | Select-Object Name, Length
+
       - name: Install Velopack CLI
         run: dotnet tool install -g vpk --version 1.2.161
 
@@ -125,6 +132,7 @@ jobs:
           $out = "target/velopack/Releases"
           New-Item -ItemType Directory -Force -Path $pub, $out | Out-Null
           Copy-Item "target/build-cache/release/rust-shot.exe" (Join-Path $pub "rust-shot.exe") -Force
+          Copy-Item "packaging/ffmpeg" (Join-Path $pub "ffmpeg") -Recurse -Force
           vpk pack -u rust-shot -v $packVersion -r win-x64 -p $pub -e rust-shot.exe --packTitle "Rust Shot" --packAuthors "TinhSsc" --icon packaging/Assets/app.ico -o $out
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed ($LASTEXITCODE)" }
           $setup = Get-ChildItem $out -Filter "*Setup.exe" | Select-Object -First 1
@@ -135,6 +143,9 @@ jobs:
           try {
             $entry = $z.Entries | Where-Object FullName -eq 'current/rust-shot.exe'
             if (-not $entry) { throw "Portable zip missing current/rust-shot.exe" }
+            foreach ($need in 'current/ffmpeg/ffmpeg.exe', 'current/ffmpeg/ffprobe.exe', 'current/ffmpeg/LICENSE.txt') {
+              if (-not ($z.Entries | Where-Object FullName -eq $need)) { throw "Portable zip missing $need" }
+            }
           } finally { $z.Dispose() }
           Write-Host ("Velopack Setup: " + $setup.Name + " (" + $setup.Length + " bytes)")
           Write-Host ("Velopack Portable: " + $portable.Name + " (" + $portable.Length + " bytes)")
@@ -147,7 +158,7 @@ jobs:
           MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
-          & ./packaging/build-msix.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -Exe "target/build-cache/release/rust-shot.exe" -OutDir "target/ci-dist" -SdkVersion "$env:WINDOWS_SDK_VERSION"
+          & ./packaging/build-msix.ps1 -Channel "${{ steps.meta.outputs.channel }}" -Version "${{ steps.meta.outputs.package_version }}" -Exe "target/build-cache/release/rust-shot.exe" -FfmpegDir "packaging/ffmpeg" -OutDir "target/ci-dist" -SdkVersion "$env:WINDOWS_SDK_VERSION"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

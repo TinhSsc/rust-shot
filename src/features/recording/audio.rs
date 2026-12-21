@@ -2,7 +2,6 @@ use super::Control;
 use std::{
     fs::File,
     io::Write,
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -784,8 +783,12 @@ pub fn mux(
         container.ext()
     ));
     let args = mux_args(video, tracks, container, kbps, mono, split, &tmp);
-    let out = std::process::Command::new("ffmpeg.exe")
-        .creation_flags(0x08000000)
+    let Some(guard) = crate::core::ffmpeg::acquire(std::time::Duration::from_secs(5)) else {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("ffmpeg unavailable".into());
+    };
+    let out = guard
+        .command()
         .args(&args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
