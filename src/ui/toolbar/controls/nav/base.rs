@@ -1,6 +1,6 @@
 use super::super::super::motion;
 use super::super::super::*;
-use super::{record_tip, Nav};
+use super::Nav;
 
 pub(super) struct ButtonHit {
     pub(super) clicked: bool,
@@ -188,15 +188,8 @@ impl Nav<'_> {
             }
         }
         let instant = self.static_icons || self.moving || self.reduce;
-        let t = if instant {
-            if a.folded {
-                0.
-            } else {
-                1.
-            }
-        } else {
-            self.layout.fold_progress()
-        };
+        let target = if a.folded { 0. } else { 1. };
+        let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
         Icon::ChevronLeft.paint_rotated(
             self.ui,
             self.at(x),

@@ -4,7 +4,7 @@ use super::{Nav, NavLayout};
 
 impl Nav<'_> {
     pub(crate) fn recording(&mut self, a: &mut State) -> Option<Command> {
-        self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row(), a.mode);
+        self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row());
         let stopped = a.status.is_none_or(|s| s.stopped);
         let mut cmd = self.recording_status(a, stopped);
         cmd = self.recording_controls(a, stopped).or(cmd);

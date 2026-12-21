@@ -721,3 +721,98 @@ fn audio_panel_is_quick_controls_and_links_to_settings() {
     assert_eq!(s.panel, Panel::Settings);
     assert_eq!(s.group, 2);
 }
+
+#[test]
+fn narrow_video_countdown_uses_single_record_button_and_cancels() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        narrow: true,
+        selection: Region::between((0, 0), (400, 300)),
+        countdown: Some(3),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(texts(&out).contains(&"00:03".to_string()));
+    let pos = text_rect(&out, "00:03").center();
+    assert!(matches!(click_at(&ctx, &mut s, pos), Some(Command::Cancel)));
+}
+
+#[test]
+fn closing_settings_panel_keeps_surface_until_fade_ends() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.menus = true;
+    let surface = theme::palette(false).surface;
+    let big_surface = |out: &FullOutput| {
+        out.shapes.iter().filter(|sh| {
+            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 300.)
+        }).count()
+    };
+    let mut t = 0.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 1);
+    s.panel = Panel::None;
+    t += 0.01;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(
+        big_surface(&out),
+        1,
+        "closing frame must replay cached panel"
+    );
+    t += crate::ui::toolbar::motion::BASE as f64 + 0.05;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 0, "panel surface gone after fade");
+}
+
+#[test]
+fn switching_panel_while_open_keeps_one_surface() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.menus = true;
+    let surface = theme::palette(false).surface;
+    let big_surface = |out: &FullOutput| {
+        out.shapes.iter().filter(|sh| {
+            matches!(&sh.shape, Shape::Rect(rc) if rc.fill == surface && rc.rect.height() > 300.)
+        }).count()
+    };
+    let mut t = 0.;
+    for _ in 0..10 {
+        frame_at(&ctx, &mut s, t, vec![]);
+        t += 1. / 60.;
+    }
+    let pos = pos2(312., HEIGHT / 2.);
+    let b = |pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    frame_at(&ctx, &mut s, t, vec![Event::PointerMoved(pos)]);
+    t += 1. / 60.;
+    frame_at(&ctx, &mut s, t, vec![b(true)]);
+    t += 1. / 60.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![b(false)]);
+    assert_eq!(s.panel, Panel::FolderMenu);
+    assert_eq!(big_surface(&out), 1, "switch frame keeps old panel only");
+    t += 1. / 60.;
+    let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
+    assert_eq!(big_surface(&out), 1, "new panel draws one surface");
+}

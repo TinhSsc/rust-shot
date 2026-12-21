@@ -24,7 +24,7 @@ impl Nav<'_> {
     }
 
     pub(crate) fn idle(&mut self, a: &mut State) -> Option<Command> {
-        self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row(), a.mode);
+        self.layout = NavLayout::new(self.r.width(), a.narrow, a.recording_row());
         let (video, ready) = self.idle_tabs(a);
         let narrow = a.narrow;
         let x = if narrow { 88. } else { 192. };
@@ -129,14 +129,14 @@ impl Nav<'_> {
             (1., Mode::Video, Icon::Video, t.video, "video"),
         ] {
             let x = center + i * step;
-            let weight = if i == 0 { 1. - tab_pos } else { tab_pos };
+            let weight = if i == 0. { 1. - tab_pos } else { tab_pos };
             let c = p.text.lerp_to_gamma(p.blue, (lit * weight).clamp(0., 1.));
             if !a.starting()
                 && a.countdown.is_none()
                 && self.button(
                     key,
                     self.slot(x, size),
-                    if i == 0 { t.drag } else { t.drag_video },
+                    if i == 0. { t.drag } else { t.drag_video },
                 )
             {
                 a.switch_mode(mode);
@@ -319,7 +319,7 @@ impl Nav<'_> {
         let layout = self.layout;
         let mut child = self.ui.new_child(UiBuilder::new().max_rect(r));
         child.set_opacity(content_alpha.max(0.001));
-        let mut nav = Nav {
+        let nav = Nav {
             ui: &mut child,
             r,
             p,

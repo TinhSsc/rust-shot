@@ -32,7 +32,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         static_buttons: motion_reduced || !a.prefs.effects.buttons,
         static_icons: motion_reduced || !a.prefs.effects.icons,
         moving: a.moving_nav,
-        layout: NavLayout::new(r.width(), a.narrow, a.recording_row(), a.mode),
+        layout: NavLayout::new(r.width(), a.narrow, a.recording_row()),
     };
     let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {
         a.prefs.lang.text().quit
@@ -41,7 +41,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
     };
     let close = nav.tool("close", r.width() - 23., Icon::Close, tip, false, true, 1.);
     nav.r.max.x -= CLOSE_SLOT;
-    nav.layout = NavLayout::new(nav.r.width(), a.narrow, a.recording_row(), a.mode);
+    nav.layout = NavLayout::new(nav.r.width(), a.narrow, a.recording_row());
     let result = if a.recording_row() {
         nav.recording(a)
     } else {

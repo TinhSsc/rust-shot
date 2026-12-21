@@ -236,3 +236,97 @@ fn partial_failure_only_retries_the_failed_destination() {
         Some(Command::SaveAs(_))
     ));
 }
+
+#[test]
+fn recording_timer_keeps_fixed_text_size_past_100_minutes() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        status: Some(Snapshot {
+            elapsed: std::time::Duration::from_secs(84),
+            paused: false,
+            stopped: false,
+        }),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let short = text_rect(&out, "01:24");
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(6000),
+        paused: false,
+        stopped: false,
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let long = text_rect(&out, "100:00");
+    assert!(
+        (short.height() - long.height()).abs() < 0.5,
+        "font size must stay fixed: {:?} vs {:?}",
+        short,
+        long
+    );
+    assert!(
+        (short.center().x - long.center().x).abs() < 0.5,
+        "timer center must stay fixed: {:?} vs {:?}",
+        short,
+        long
+    );
+}
+
+#[test]
+fn recording_pulse_stops_when_paused() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.pulse = true;
+    let red = theme::palette(false).danger;
+    let render_at = |s: &mut State, time: f64| -> FullOutput {
+        ctx.run(
+            RawInput {
+                time: Some(time),
+                screen_rect: Some(rect(0., 0., 850., 480.)),
+                ..Default::default()
+            },
+            |ctx| {
+                let (w, h) = s.dimensions(ctx, 850.);
+                render(
+                    s,
+                    ctx,
+                    rect(0., 0., w, HEIGHT),
+                    (h > 0.).then(|| rect(0., 60., s.panel_width(), h)),
+                );
+            },
+        )
+    };
+    let circle_fill = |out: &FullOutput| -> Option<Color32> {
+        out.shapes.iter().find_map(|sh| match &sh.shape {
+            Shape::Circle(c) if (c.radius - 6.).abs() < 0.1 => Some(c.fill),
+            _ => None,
+        })
+    };
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(4),
+        paused: false,
+        stopped: false,
+    });
+    let out = render_at(&mut s, 1.0);
+    let fill = circle_fill(&out).expect("active REC dot");
+    assert_ne!(fill, red, "pulse should brighten the dot at mid-cycle");
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(4),
+        paused: true,
+        stopped: false,
+    });
+    let out = render_at(&mut s, 1.0);
+    assert!(
+        circle_fill(&out).is_none(),
+        "paused state must not draw pulsing REC dot"
+    );
+}

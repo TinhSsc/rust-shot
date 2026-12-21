@@ -21,7 +21,6 @@ pub(crate) use crate::settings::preferences::Preferences;
 pub(crate) use crate::{Mode, Region};
 pub(crate) use eframe::egui::*;
 pub(crate) use kinds::*;
-pub(crate) use motion::slide;
 #[cfg(test)]
 pub(crate) use paint::Tween;
 pub(crate) use paint::{hit, label, rect};
