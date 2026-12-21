@@ -26,17 +26,16 @@ fn main() -> eframe::Result {
         return Ok(());
     }
 
-    if args.iter().any(|a| a == "--ffmpeg-check") {
-        let code = match core::ffmpeg::selftest() {
-            Ok(path) => {
-                println!("ffmpeg=ok path={}", path.display());
-                0
-            }
-            Err(e) => {
-                println!("ffmpeg=missing code={}", e.code());
-                1
-            }
+    if let Some(pos) = args.iter().position(|a| a == "--ffmpeg-check") {
+        let (line, code) = match core::ffmpeg::selftest() {
+            Ok(path) => (format!("ffmpeg=ok path={}", path.display()), 0),
+            Err(e) => (format!("ffmpeg=missing code={}", e.code()), 1),
         };
+        if let Some(out) = args.get(pos + 1) {
+            let _ = std::fs::write(out, format!("{line}\n"));
+        }
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), "{line}");
         std::process::exit(code);
     }
 

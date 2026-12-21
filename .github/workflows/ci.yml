@@ -102,10 +102,12 @@ jobs:
           Copy-Item 'packaging/ffmpeg' (Join-Path $dir 'ffmpeg') -Recurse -Force
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
           if (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) { throw 'ffmpeg.exe is still on PATH' }
-          $out = & (Join-Path $dir 'rust-shot.exe') --ffmpeg-check
-          Write-Host $out
-          if ($LASTEXITCODE -ne 0) { throw "bundled ffmpeg check failed ($LASTEXITCODE)" }
-          if ("$out" -notmatch 'ffmpeg=ok') { throw "unexpected ffmpeg check output: $out" }
+          $report = Join-Path $dir 'ffmpeg-check.txt'
+          $p = Start-Process -FilePath (Join-Path $dir 'rust-shot.exe') -ArgumentList '--ffmpeg-check', $report -Wait -PassThru -NoNewWindow
+          $out = if (Test-Path -LiteralPath $report) { (Get-Content -LiteralPath $report -Raw).Trim() } else { '' }
+          Write-Host "exit=$($p.ExitCode) $out"
+          if ($p.ExitCode -ne 0) { throw "bundled ffmpeg check failed ($($p.ExitCode)): $out" }
+          if ($out -notmatch 'ffmpeg=ok') { throw "unexpected ffmpeg check output: $out" }
 
       - name: Upload release EXE
         uses: actions/upload-artifact@v4
