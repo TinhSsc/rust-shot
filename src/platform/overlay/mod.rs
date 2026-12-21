@@ -22,7 +22,8 @@ mod render;
 mod render_tests;
 mod win32;
 pub use win32::{
-    exclude, invalidate_displays, is_full_monitor, monitor_at_or_first, monitors, screen, windows,
+    exclude, invalidate_displays, is_full_monitor, monitor_at_or_first, monitors, screen,
+    set_excluded, windows,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +117,11 @@ pub struct Overlay {
 }
 
 impl Overlay {
+    pub fn set_capture_excluded(&self, excluded: bool) {
+        win32::set_excluded(self.passive.0, excluded);
+        win32::set_excluded(self.toolbar, excluded);
+        win32::set_excluded(self.input.0, excluded);
+    }
     pub fn hide(&mut self) {
         #[cfg(debug_assertions)]
         crate::core::trace::hidden();

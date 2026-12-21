@@ -318,3 +318,15 @@ fn default_photo_name_uses_template_and_dedupes() {
     assert_ne!(first, second);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn allow_self_capture_defaults_off_and_round_trips() {
+    let p: Preferences = serde_json::from_str(r#"{"prefix":"abc"}"#).unwrap();
+    assert!(!p.allow_self_capture);
+    let saved = Preferences {
+        allow_self_capture: true,
+        ..Default::default()
+    };
+    let back: Preferences = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+    assert!(back.allow_self_capture);
+}

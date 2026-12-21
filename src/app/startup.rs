@@ -86,6 +86,7 @@ impl App {
             hotkey_show_ok,
             was_visible_before_lock: false,
         };
+        app.apply_self_capture();
         if !hidden {
             app.show_startup_notices(&prefs);
         }

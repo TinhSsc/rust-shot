@@ -77,6 +77,13 @@ pub struct App {
 }
 
 impl App {
+    pub(super) fn apply_self_capture(&mut self) {
+        let excluded = !self.bar.prefs.allow_self_capture;
+        self.overlay.set_capture_excluded(excluded);
+        self.tips.set_capture_excluded(excluded);
+        crate::platform::overlay::set_excluded(self.shell.bus.hwnd as _, excluded);
+    }
+
     fn can_restore_ui(&self) -> bool {
         lifecycle::can_hide(self.tray_ok, self.hotkey_show_ok)
     }

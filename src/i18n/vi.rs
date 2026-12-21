@@ -329,6 +329,8 @@ pub static TEXT: Text = Text {
     when_closing: "Khi đóng cửa sổ",
     hide_to_tray: "Ẩn xuống khay",
     on_launch: "Khi mở ứng dụng",
+    self_capture: "Cho app xuất hiện trong ảnh/video",
+    self_capture_hint: "Khi bật, toàn bộ giao diện Rust Shot (gồm NAV và vùng chọn) có trong ảnh chụp và video.",
     do_nothing: "Không tự chụp/quay",
     capture_photo: "Tự chụp ảnh",
     record_video_2: "Tự quay video",
@@ -484,6 +486,7 @@ pub static TEXT: Text = Text {
     close_hide_desc: "Cửa sổ ẩn vào khay, phiên quay tiếp tục.",
     close_quit_desc: "Đóng ứng dụng, hỏi dừng-lưu nếu đang quay.",
     search_always_on_top: "Luôn hiển thị trên cùng always on top",
+    search_self_capture: "tự quay cho app xuất hiện trong ảnh video self capture",
     search_window_app: "Cửa sổ và ứng dụng window app",
     instance_not_found: "Không tìm thấy cửa sổ Rust Shot đang chạy.",
 };

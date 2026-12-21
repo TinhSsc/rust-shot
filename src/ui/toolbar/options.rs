@@ -40,6 +40,13 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     ),
     (
         0,
+        |t| t.search_self_capture,
+        crate::i18n::search_keys::SELF_CAPTURE,
+        SettingsSection::None,
+        "general.self_capture",
+    ),
+    (
+        0,
         |t| t.search_window_app,
         crate::i18n::search_keys::WINDOW_APP,
         SettingsSection::None,

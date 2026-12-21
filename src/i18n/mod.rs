@@ -343,6 +343,8 @@ text! {
     when_closing,
     hide_to_tray,
     on_launch,
+    self_capture,
+    self_capture_hint,
     do_nothing,
     capture_photo,
     record_video_2,
@@ -498,6 +500,7 @@ text! {
     close_hide_desc,
     close_quit_desc,
     search_always_on_top,
+    search_self_capture,
     search_window_app,
     instance_not_found,
 }
