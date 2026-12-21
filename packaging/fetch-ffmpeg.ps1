@@ -1,12 +1,13 @@
 [CmdletBinding()]
 param(
-    [string]$Lock = (Join-Path $PSScriptRoot 'ffmpeg.lock.json'),
+    [string]$LockFile = '',
     [Parameter(Mandatory=$true)][string]$OutDir,
     [string]$CacheDir = ''
 )
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($LockFile)) { $LockFile = Join-Path $PSScriptRoot 'ffmpeg.lock.json' }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$lock = Get-Content -LiteralPath $Lock -Raw -Encoding UTF8 | ConvertFrom-Json
+$lock = Get-Content -LiteralPath $LockFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $outAbs = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $target = Join-Path $outAbs 'ffmpeg'
 $stamp = Join-Path $target '.installed'
