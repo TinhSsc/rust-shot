@@ -9,13 +9,11 @@ pub enum Source {
     Path,
 }
 
-/// A verified FFmpeg + FFprobe pair and where it came from.
+/// Where the active FFmpeg + FFprobe pair came from.
 #[derive(Clone, Debug)]
 pub struct Info {
     pub source: Source,
     pub dir: PathBuf,
-    pub ffmpeg: PathBuf,
-    pub ffprobe: PathBuf,
 }
 
 #[derive(Clone)]

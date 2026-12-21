@@ -10,10 +10,10 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-pub use resolve::{Info, Source};
+pub use resolve::Source;
 pub use state::{
-    acquire, cancel, clear_custom, custom_path, ffmpeg, ffprobe, info, prepare, ready, reinstall,
-    remove_installed, selftest, set_custom, shutdown, state, Error, Guard, State,
+    acquire, clear_custom, custom_path, info, prepare, ready, reinstall, remove_installed,
+    selftest, set_custom, shutdown, state, Guard, State,
 };
 
 pub const VERSION: &str = "9.0.2";

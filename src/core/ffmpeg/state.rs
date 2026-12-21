@@ -86,26 +86,13 @@ pub fn ready() -> bool {
     matches!(lock().state, State::Ready)
 }
 
-pub fn ffmpeg() -> Option<PathBuf> {
-    lock().pair.as_ref().map(|p| p.ffmpeg.clone())
-}
-
-pub fn ffprobe() -> Option<PathBuf> {
-    lock().pair.as_ref().map(|p| p.ffprobe.clone())
-}
-
 /// Where the active pair came from and its absolute paths.
 pub fn info() -> Option<Info> {
     let g = lock();
     let pair = g.pair.as_ref()?;
     let source = g.source?;
     let dir = pair.ffmpeg.parent()?.to_path_buf();
-    Some(Info {
-        source,
-        dir,
-        ffmpeg: pair.ffmpeg.clone(),
-        ffprobe: pair.ffprobe.clone(),
-    })
+    Some(Info { source, dir })
 }
 
 pub fn custom_path() -> Option<PathBuf> {
@@ -118,12 +105,6 @@ pub struct Guard {
 }
 
 impl Guard {
-    pub fn ffmpeg(&self) -> &Path {
-        &self.pair.ffmpeg
-    }
-    pub fn ffprobe(&self) -> &Path {
-        &self.pair.ffprobe
-    }
     pub fn command(&self) -> Command {
         resolve::hidden(Command::new(&self.pair.ffmpeg))
     }
@@ -244,13 +225,6 @@ pub(super) fn set_state(state: State) {
     m.lock().unwrap_or_else(|e| e.into_inner()).state = state;
 }
 
-/// Cancels an in-flight download; used when the app exits.
-pub fn cancel() {
-    let (m, _) = inner();
-    let g = m.lock().unwrap_or_else(|e| e.into_inner());
-    g.cancel.store(true, Ordering::Release);
-}
-
 /// Cancels an in-flight download and waits briefly for the worker to stop.
 pub fn shutdown(timeout: Duration) {
     let (m, cv) = inner();
@@ -291,8 +265,6 @@ pub fn set_custom(input: &Path) -> Result<Info, Error> {
     Ok(Info {
         source: Source::Custom,
         dir,
-        ffmpeg: pair.ffmpeg,
-        ffprobe: pair.ffprobe,
     })
 }
 
