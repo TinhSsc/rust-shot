@@ -465,6 +465,8 @@ impl Shell {
                 }
             }));
         }
+        let b = bus.clone();
+        crate::platform::hotkey_override::set_handler(move |id| b.send(Self::action_for(id)));
         let state = Box::new(Wake {
             bus: bus.clone(),
             signals: DragSignals::new(),
@@ -512,8 +514,8 @@ impl Shell {
     pub(crate) fn reset_drag_signals(&self) {
         self.wake.signals.reset();
     }
-    pub fn resolve(&self, id: u32) -> Option<Action> {
-        Some(match self.registry.action(id)? {
+    pub fn action_for(id: Id) -> Action {
+        match id {
             Id::Shot => Action::Open(Mode::Photo),
             Id::Record => Action::VideoKey,
             Id::Pause => Action::Toggle,
@@ -523,7 +525,10 @@ impl Shell {
             Id::ToggleShow => Action::ToggleShow,
             Id::Collapse => Action::Collapse,
             Id::Expand => Action::Expand,
-        })
+        }
+    }
+    pub fn resolve(&self, id: u32) -> Option<Action> {
+        Some(Self::action_for(self.registry.action(id)?))
     }
     pub fn bind(&mut self, p: &crate::settings::preferences::Preferences) {
         self.registry.sync(&p.shortcuts);

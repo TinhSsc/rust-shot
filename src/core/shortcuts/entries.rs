@@ -1,3 +1,4 @@
+use super::problem::Reserved;
 use super::*;
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +10,8 @@ pub struct Shortcut {
     pub enabled: bool,
     pub scope: Scope,
     pub origin: Origin,
+    #[serde(default)]
+    pub override_windows: bool,
 }
 
 impl Default for Shortcut {
@@ -19,6 +22,7 @@ impl Default for Shortcut {
             enabled: true,
             scope: Scope::Global,
             origin: Origin::Custom,
+            override_windows: false,
         }
     }
 }
@@ -48,6 +52,7 @@ impl Default for Shortcuts {
                     enabled: true,
                     scope: Scope::Global,
                     origin: Origin::Default,
+                    override_windows: false,
                 })
                 .collect(),
         }
@@ -71,15 +76,28 @@ impl Shortcuts {
                     enabled: true,
                     scope: Scope::Global,
                     origin: Origin::Default,
+                    override_windows: false,
                 });
             item.id = id;
             item.scope = Scope::Global;
+            let keep_override = item.override_windows;
             item.key = item
                 .key
                 .as_deref()
                 .and_then(Binding::parse)
-                .filter(|binding| rules::validate(*binding).is_ok())
+                .filter(|binding| {
+                    rules::validate(*binding).is_ok()
+                        || (keep_override
+                            && rules::reserved(*binding).is_some_and(Reserved::overridable))
+                })
                 .map(Binding::canonical);
+            item.override_windows = keep_override
+                && item
+                    .key
+                    .as_deref()
+                    .and_then(Binding::parse)
+                    .and_then(rules::reserved)
+                    .is_some_and(Reserved::overridable);
             if item.key.as_deref() != default_text(id) {
                 item.origin = Origin::Custom;
             }
@@ -120,6 +138,25 @@ impl Shortcuts {
         let item = self.get_mut(id);
         item.key = binding.map(Binding::canonical);
         item.origin = origin;
+        item.override_windows = false;
+    }
+
+    pub fn set_override(&mut self, id: Id, binding: Binding, origin: Origin) {
+        let item = self.get_mut(id);
+        item.key = Some(binding.canonical());
+        item.origin = origin;
+        item.override_windows = true;
+    }
+
+    pub fn overrides(&self) -> Vec<(Id, Binding)> {
+        Id::ALL
+            .into_iter()
+            .filter(|id| {
+                let item = self.get(*id);
+                item.enabled && item.override_windows
+            })
+            .filter_map(|id| self.binding(id).map(|b| (id, b)))
+            .collect()
     }
 
     pub fn is_default(&self, id: Id) -> bool {

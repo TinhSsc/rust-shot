@@ -224,7 +224,27 @@ fn page_footer(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui
+            if a.sc.onboarding {
+                if ui
+                    .button(RichText::new(crate::i18n::text(vi).skip_for_now).size(11.5))
+                    .clicked()
+                {
+                    a.sc.onboarding_done = true;
+                }
+                if ui
+                    .add(
+                        Button::new(
+                            RichText::new(crate::i18n::text(vi).apply)
+                                .size(11.5)
+                                .color(p.on_accent),
+                        )
+                        .fill(p.blue),
+                    )
+                    .clicked()
+                {
+                    a.sc.onboarding_done = true;
+                }
+            } else if ui
                 .button(RichText::new(crate::i18n::text(vi).restore_all).size(11.5))
                 .clicked()
             {

@@ -22,6 +22,7 @@ pub enum Panel {
     Audio,
     FolderMenu,
     Update,
+    ShortcutSetup,
 }
 pub enum Command {
     Close,

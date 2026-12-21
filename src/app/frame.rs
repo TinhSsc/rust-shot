@@ -19,8 +19,9 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.window_action(lifecycle::WindowAction::RequestClose);
         }
-        let shortcuts_open = self.bar.panel == Panel::Settings
-            && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP;
+        let shortcuts_open = self.bar.panel == Panel::ShortcutSetup
+            || (self.bar.panel == Panel::Settings
+                && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP);
         let capturing = shortcuts_open && self.bar.sc.capture.is_some();
         while let Ok(a) = self.shell.rx.try_recv() {
             if capturing && matches!(a, Action::Key(_)) {

@@ -285,6 +285,7 @@ fn every_action_has_one_entry_and_unique_global_keys() {
         enabled: true,
         scope: Scope::Global,
         origin: Origin::Custom,
+        override_windows: false,
     });
     s.items.push(Shortcut {
         id: Id::Shot,
@@ -292,6 +293,7 @@ fn every_action_has_one_entry_and_unique_global_keys() {
         enabled: true,
         scope: Scope::Global,
         origin: Origin::Custom,
+        override_windows: false,
     });
     s.normalize();
     assert_eq!(s.items.len(), Id::ALL.len());
@@ -337,4 +339,23 @@ fn virtual_keys_cover_numpad_and_print_screen() {
     assert_eq!(from_vk(0x87), Some(Code::F24));
     assert!(is_modifier_vk(0x11));
     assert!(!is_modifier_vk(0x41));
+}
+
+#[test]
+fn overridden_windows_shortcut_survives_normalize_and_lists_override() {
+    let mut s = Shortcuts::default();
+    let win_shift_s = b("win+shift+s");
+    s.set_override(Id::Shot, win_shift_s, Origin::Custom);
+    assert_eq!(s.binding(Id::Shot), Some(win_shift_s));
+    assert!(s.get(Id::Shot).override_windows);
+    assert_eq!(s.overrides(), vec![(Id::Shot, win_shift_s)]);
+    s.normalize();
+    assert_eq!(s.binding(Id::Shot), Some(win_shift_s));
+    assert!(s.get(Id::Shot).override_windows);
+    s.get_mut(Id::Shot).enabled = false;
+    assert!(s.overrides().is_empty());
+    s.get_mut(Id::Shot).enabled = true;
+    s.set(Id::Shot, Some(b("ctrl+alt+k")), Origin::Custom);
+    assert!(!s.get(Id::Shot).override_windows);
+    assert!(s.overrides().is_empty());
 }

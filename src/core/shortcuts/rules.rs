@@ -58,6 +58,10 @@ fn is_function_key(code: Code) -> bool {
     )
 }
 
+pub fn reserved(b: Binding) -> Option<Reserved> {
+    reserved_combo(b)
+}
+
 fn reserved_combo(b: Binding) -> Option<Reserved> {
     let bits = b.mods.bits();
     if bits == (CTRL | ALT) && b.key == Code::Delete {

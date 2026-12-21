@@ -70,6 +70,11 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
         v.shortcuts = Default::default();
     }
     v.shortcuts.normalize();
+    if raw_json.get("shortcuts_tour_done").is_none()
+        && (raw_json.get("shortcuts").is_some() || raw_json.get("keys").is_some())
+    {
+        v.shortcuts_tour_done = true;
+    }
     let (keys, enabled) = v.shortcuts.legacy();
     v.keys = keys;
     v.enabled = enabled;

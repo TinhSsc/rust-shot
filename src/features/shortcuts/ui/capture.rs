@@ -194,6 +194,16 @@ fn capture_from_vk(a: &mut Ctx, ctx: &Context) {
 
 pub fn commit(a: &mut Ctx, id: Id, binding: Binding) {
     if let Err(problem) = conflict::validate(binding) {
+        if let Problem::Reserved(reserved) = problem {
+            if reserved.overridable() {
+                a.sc.popover = Some(Popover::WindowsConflict {
+                    id,
+                    staged: binding,
+                    reserved: reserved.detail(),
+                });
+                return;
+            }
+        }
         a.sc.popover = Some(Popover::Problem {
             id,
             staged: Some(binding),
