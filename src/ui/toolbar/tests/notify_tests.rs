@@ -26,7 +26,29 @@ fn sample(s: &mut State, kind: NoticeKind, title: &str, path: Option<&str>) {
         save_failed: false,
         progress: None,
         ffmpeg: false,
+        shortcuts: false,
     });
+}
+
+#[test]
+fn shortcut_warning_notice_opens_shortcuts_page() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
+    let mut n = notice(
+        "Phím tắt cần xử lý",
+        "Một số phím tắt đã lưu không đăng ký được.",
+        true,
+    );
+    n.shortcuts = true;
+    s.notices.push(n);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let rect = find_text(&out, "Mở Phím tắt").expect("open shortcuts button rendered");
+    let cmd = click_at(&ctx, &mut s, rect.center());
+    assert!(matches!(cmd, Some(Command::OpenShortcuts)));
 }
 
 #[test]

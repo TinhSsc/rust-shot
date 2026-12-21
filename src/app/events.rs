@@ -8,6 +8,7 @@ impl App {
     pub(super) fn event(&mut self, a: Action) {
         match a {
             Action::Key(id) => {
+                crate::logging::event("HOTKEY", &format!("pressed id={id}"));
                 if let Some(action) = self.shell.resolve(id) {
                     self.event(action)
                 }

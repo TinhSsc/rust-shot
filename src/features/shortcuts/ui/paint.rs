@@ -126,6 +126,9 @@ pub(crate) fn row_status(a: &Ctx, p: &theme::Palette, id: Id) -> Option<(String,
             p.warning,
         ));
     }
+    if item.override_windows {
+        return Some((a.prefs.lang.text().prioritize_rust_shot.to_owned(), p.blue));
+    }
     None
 }
 

@@ -59,85 +59,140 @@ impl Registry {
     }
 
     fn wanted(set: &Shortcuts) -> Vec<(Id, HotKey)> {
-        Id::ALL
-            .into_iter()
-            .filter(|id| {
-                let item = set.get(*id);
-                item.enabled && !item.override_windows
-            })
-            .filter_map(|id| set.binding(id).map(|b| (id, b.hotkey())))
+        let mut out: Vec<(Id, HotKey)> = Vec::new();
+        for id in Id::ALL {
+            let item = set.get(id);
+            if !item.enabled || item.override_windows {
+                continue;
+            }
+            let Some(hotkey) = set.binding(id).map(|b| b.hotkey()) else {
+                continue;
+            };
+            if out.iter().any(|(_, taken)| *taken == hotkey) {
+                continue;
+            }
+            out.push((id, hotkey));
+        }
+        out
+    }
+
+    fn to_register(bound: &[(Id, HotKey)], want: &[(Id, HotKey)]) -> Vec<(Id, HotKey)> {
+        want.iter()
+            .filter(|(_, hotkey)| !bound.iter().any(|(_, held)| held == hotkey))
+            .copied()
             .collect()
     }
 
+    fn stale(bound: &[(Id, HotKey)], want: &[(Id, HotKey)]) -> Vec<HotKey> {
+        bound
+            .iter()
+            .filter(|(_, hotkey)| !want.iter().any(|(_, wanted)| wanted == hotkey))
+            .map(|(_, hotkey)| *hotkey)
+            .collect()
+    }
+
+    fn failure(id: Id, error: Error) -> Failure {
+        match error {
+            Error::AlreadyRegistered(_) => Failure::Taken(id),
+            Error::FailedToRegister(_) => Failure::Unsupported(id),
+            other => Failure::Other(id, other.to_string()),
+        }
+    }
+
+    fn log(&self, set: &Shortcuts) {
+        let mut parts = Vec::new();
+        for id in Id::ALL {
+            let item = set.get(id);
+            let Some(binding) = set.binding(id) else {
+                continue;
+            };
+            let state = if !item.enabled {
+                "off"
+            } else if item.override_windows {
+                "priority"
+            } else if self.errors[id.index()].is_some() {
+                "error"
+            } else if self.bound.iter().any(|(bound, _)| *bound == id) {
+                "registered"
+            } else {
+                "unregistered"
+            };
+            parts.push(format!("{}={}:{}", id.key(), binding.canonical(), state));
+        }
+        let line = if parts.is_empty() {
+            "none".to_owned()
+        } else {
+            parts.join(" ")
+        };
+        crate::logging::event("HOTKEY", &line);
+    }
+
     pub fn sync(&mut self, set: &Shortcuts) {
-        if self.manager.is_none() {
+        let Some(manager) = self.manager.as_ref() else {
             self.bound.clear();
             self.errors = Default::default();
             return;
-        }
-        let manager = self.manager.as_ref().expect("checked above");
+        };
         crate::platform::hotkey_override::set_overrides(set.overrides());
         let want = Self::wanted(set);
         self.errors = Default::default();
-        let old = std::mem::take(&mut self.bound);
-        for (id, hotkey) in old {
-            if want
-                .iter()
-                .any(|(want_id, want_key)| want_id == &id && want_key == &hotkey)
-            {
-                self.bound.push((id, hotkey));
-            } else {
-                let _ = manager.unregister(hotkey);
+        for hotkey in Self::stale(&self.bound, &want) {
+            let _ = manager.unregister(hotkey);
+        }
+        self.bound
+            .retain(|(_, hotkey)| want.iter().any(|(_, wanted)| wanted == hotkey));
+        for (id, hotkey) in &mut self.bound {
+            if let Some((new_id, _)) = want.iter().find(|(_, wanted)| *wanted == *hotkey) {
+                *id = *new_id;
             }
         }
-        for (id, hotkey) in want {
-            if self
-                .bound
-                .iter()
-                .any(|(bound_id, bound_key)| *bound_id == id && *bound_key == hotkey)
-            {
-                continue;
-            }
+        for (id, hotkey) in Self::to_register(&self.bound, &want) {
             match manager.register(hotkey) {
                 Ok(()) => self.bound.push((id, hotkey)),
                 Err(error) => {
-                    self.errors[id.index()] = Some(match error {
-                        Error::AlreadyRegistered(_) => Failure::Taken(id),
-                        Error::FailedToRegister(_) => Failure::Unsupported(id),
-                        other => Failure::Other(id, other.to_string()),
-                    });
+                    let failure = Self::failure(id, error);
+                    crate::logging::event(
+                        "HOTKEY",
+                        &format!("register failed id={} reason={:?}", id.key(), failure),
+                    );
+                    self.errors[id.index()] = Some(failure);
                 }
             }
         }
+        self.log(set);
     }
 
-    fn restore(&mut self, snapshot: &[(Id, HotKey)]) {
+    /// Registers the new keys before releasing the old ones, so a failed change
+    /// leaves the currently working shortcuts untouched.
+    pub fn apply(&mut self, _before: &Shortcuts, after: &Shortcuts) -> Result<(), Failure> {
         let Some(manager) = self.manager.as_ref() else {
-            self.bound.clear();
-            return;
+            return Ok(());
         };
-        let old = std::mem::take(&mut self.bound);
-        for (_, hotkey) in old {
-            let _ = manager.unregister(hotkey);
-        }
-        for (id, hotkey) in snapshot {
-            if manager.register(*hotkey).is_ok() {
-                self.bound.push((*id, *hotkey));
+        let want = Self::wanted(after);
+        let mut added: Vec<HotKey> = Vec::new();
+        for (id, hotkey) in Self::to_register(&self.bound, &want) {
+            match manager.register(hotkey) {
+                Ok(()) => added.push(hotkey),
+                Err(error) => {
+                    for held in added {
+                        let _ = manager.unregister(held);
+                    }
+                    let failure = Self::failure(id, error);
+                    crate::logging::event(
+                        "HOTKEY",
+                        &format!("apply failed id={} reason={:?}", id.key(), failure),
+                    );
+                    return Err(failure);
+                }
             }
         }
-    }
-
-    pub fn apply(&mut self, before: &Shortcuts, after: &Shortcuts) -> Result<(), Failure> {
-        if self.manager.is_none() {
-            return Ok(());
+        for hotkey in Self::stale(&self.bound, &want) {
+            let _ = manager.unregister(hotkey);
         }
-        let snapshot = self.bound.clone();
-        self.sync(after);
-        if let Some(failure) = self.errors.iter().flatten().next().cloned() {
-            self.restore(&snapshot);
-            self.sync(before);
-            return Err(failure);
-        }
+        self.bound = want;
+        crate::platform::hotkey_override::set_overrides(after.overrides());
+        self.errors = Default::default();
+        self.log(after);
         Ok(())
     }
 }
@@ -145,6 +200,11 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::shortcuts::{Binding, Origin};
+
+    fn hk(text: &str) -> HotKey {
+        Binding::parse(text).unwrap().hotkey()
+    }
 
     #[test]
     fn disabled_registry_never_registers_hotkeys() {
@@ -155,5 +215,52 @@ mod tests {
         assert!(registry.errors().iter().all(Option::is_none));
         assert!(registry.action(0).is_none());
         assert!(registry.apply(&before, &after).is_ok());
+    }
+
+    #[test]
+    fn wanted_skips_disabled_priority_and_duplicate_keys() {
+        let mut set = Shortcuts::default();
+        assert_eq!(Registry::wanted(&set).len(), 4);
+        set.get_mut(Id::Record).enabled = false;
+        assert_eq!(Registry::wanted(&set).len(), 3);
+        set.get_mut(Id::Pause).override_windows = true;
+        assert_eq!(Registry::wanted(&set).len(), 2);
+        let dup = Binding::parse("ctrl+shift+s").unwrap();
+        set.set(Id::Stop, Some(dup), Origin::Custom);
+        assert_eq!(
+            Registry::wanted(&set)
+                .iter()
+                .filter(|(_, hotkey)| *hotkey == dup.hotkey())
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn to_register_skips_keys_already_held_even_under_another_id() {
+        let bound = vec![(Id::Shot, hk("ctrl+shift+s"))];
+        let want = vec![
+            (Id::Record, hk("ctrl+shift+s")),
+            (Id::Pause, hk("ctrl+shift+p")),
+        ];
+        let ids: Vec<Id> = Registry::to_register(&bound, &want)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(ids, vec![Id::Pause]);
+    }
+
+    #[test]
+    fn stale_never_releases_a_wanted_key() {
+        let bound = vec![
+            (Id::Shot, hk("ctrl+shift+s")),
+            (Id::Record, hk("ctrl+shift+r")),
+        ];
+        let want = vec![(Id::Record, hk("ctrl+shift+r"))];
+        let released: Vec<u32> = Registry::stale(&bound, &want)
+            .into_iter()
+            .map(|hotkey| hotkey.id())
+            .collect();
+        assert_eq!(released, vec![hk("ctrl+shift+s").id()]);
     }
 }

@@ -1,6 +1,9 @@
 use super::*;
 
-pub(crate) fn external_message(vi: bool, all: bool) -> &'static str {
+pub(crate) fn external_message(vi: bool, all: bool, taken: bool) -> &'static str {
+    if !taken {
+        return crate::i18n::text(vi).cannot_register_this_combination;
+    }
     if all {
         crate::i18n::text(vi).restore_all_is_incomplete_this_default_is_held_by_windows_or_another_app_go_to_the_shortcut_to_turn_it_off_or_change_it_or_pick_another_key
     } else {
@@ -14,6 +17,7 @@ pub(crate) fn external_actions(
     id: Id,
     staged: Binding,
     all: bool,
+    taken: bool,
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
     let mut close = false;
@@ -58,6 +62,15 @@ pub(crate) fn external_actions(
                 a.sc.pending_all = true;
             }
         }
+        if taken
+            && ui
+                .button(RichText::new(crate::i18n::text(vi).prioritize_rust_shot).size(11.5))
+                .on_hover_text(crate::i18n::text(vi).prioritize_note)
+                .clicked()
+        {
+            override_now(a, id, staged);
+            close = true;
+        }
         if ui
             .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
             .clicked()
@@ -77,6 +90,7 @@ pub(crate) fn external_popover(
     staged: Binding,
     retry: bool,
     all: bool,
+    taken: bool,
 ) -> bool {
     let vi = a.prefs.lang == Language::Vi;
     title_danger(
@@ -86,10 +100,17 @@ pub(crate) fn external_popover(
     );
     chips(ui, p, staged);
     ui.label(
-        RichText::new(external_message(vi, all))
+        RichText::new(external_message(vi, all, taken))
             .size(11.5)
             .color(p.muted),
     );
+    if taken {
+        ui.label(
+            RichText::new(crate::i18n::text(vi).cannot_identify_shortcut_owner)
+                .size(11.)
+                .color(p.muted),
+        );
+    }
     if retry {
         ui.label(
             RichText::new(crate::i18n::text(vi).still_unavailable)
@@ -98,5 +119,5 @@ pub(crate) fn external_popover(
         );
     }
     ui.add_space(6.);
-    external_actions(ui, a, id, staged, all)
+    external_actions(ui, a, id, staged, all, taken)
 }
