@@ -11,7 +11,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Rust Shot — capture and record on Windows">
   <meta property="og:description" content="One small bar for screenshots and screen recording. Installed and updated through Windows App Installer.">
-  <meta property="og:image" content="media/capture.webp">
+  <meta property="og:image" content="media/tutorial-poster.png">
   <meta property="og:url" content="https://tinhssc.github.io/rust-shot/">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.replace('no-js', 'js');</script>
@@ -109,7 +109,7 @@
           <div class="hero-glow" aria-hidden="true"></div>
           <figure class="window">
             <div class="window-bar"><span class="dots"><i></i><i></i><i></i></span><span class="title">rust-shot · capture bar</span></div>
-            <img src="media/capture.webp" alt="The Rust Shot capture bar over a selected area of the screen" loading="eager">
+            <img src="media/tutorial-poster.png" alt="Rust Shot in Photo mode above a sample document" loading="eager">
           </figure>
           <div class="toast">
             <span class="ico"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>
@@ -140,7 +140,7 @@
                 <h3>Pick the pixels.</h3>
                 <p>Drag an area, or choose a window, a monitor or the full screen from the scope menu. Release the mouse to capture with your default settings.</p>
               </div>
-              <figure class="panel-media"><img src="media/capture.webp" alt="Selecting a screenshot area in Rust Shot" loading="lazy"></figure>
+              <figure class="panel-media"><img src="media/photo-demo.webp" alt="Selecting a screenshot area in Rust Shot" loading="lazy"></figure>
             </div>
             <div class="panel" id="panel-record" role="tabpanel" aria-labelledby="tab-record" tabindex="0">
               <div class="panel-copy">
@@ -148,7 +148,7 @@
                 <h3>Press record, keep moving.</h3>
                 <p>Record a selected area, pause and resume whenever you need, then save the clip. Bring your own FFmpeg with the encoder you want to use.</p>
               </div>
-              <figure class="panel-media"><img src="media/record.webp" alt="Recording a screen area in Rust Shot" loading="lazy"></figure>
+              <figure class="panel-media"><img src="media/video-area-demo.webp" alt="Selecting a video recording area in Rust Shot" loading="lazy"></figure>
             </div>
             <div class="panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" tabindex="0">
               <div class="panel-copy">
@@ -156,7 +156,6 @@
                 <h3>Choose the right format.</h3>
                 <p>PNG keeps transparency, JPEG trades a little quality for a smaller file, and WebP is ready for the web.</p>
               </div>
-              <figure class="panel-media"><img src="media/export.webp" alt="Export options in Rust Shot" loading="lazy"></figure>
             </div>
             <div class="panel" id="panel-save" role="tabpanel" aria-labelledby="tab-save" tabindex="0">
               <div class="panel-copy">
@@ -164,7 +163,7 @@
                 <h3>Find it where you expect.</h3>
                 <p>Save to your folder, copy to the clipboard, and reopen recent files. Automatic saving and clipboard copying are separate settings.</p>
               </div>
-              <figure class="panel-media"><img src="media/save-copy.webp" alt="Saving and copying a screenshot in Rust Shot" loading="lazy"></figure>
+              <figure class="panel-media"><img src="media/screenshot-result.png" alt="The saved screenshot of the sample launch notes" loading="lazy"></figure>
             </div>
           </div>
         </div>
@@ -390,6 +389,17 @@
         </div>
         <div class="footer-col">
           <h4>Project</h4>
+          <div id="kofi-support">
+            <a id="kofi-fallback" href="https://ko-fi.com/V7V51VQORX">Support Rust Shot on Ko-fi</a>
+            <script src="https://storage.ko-fi.com/cdn/widget/Widget_2.js"></script>
+            <script>
+              if (window.kofiwidget2) {
+                kofiwidget2.init('Support me on Ko-fi', '#72a4f2', 'V7V51VQORX');
+                kofiwidget2.draw();
+                document.getElementById('kofi-fallback').hidden = true;
+              }
+            </script>
+          </div>
           <a href="https://github.com/TinhSsc/rust-shot">Source code</a>
           <a href="https://github.com/TinhSsc/rust-shot/blob/master/LICENSE">License (GPL-3.0)</a>
           <a href="https://github.com/TinhSsc/rust-shot/actions">GitHub Actions</a>
