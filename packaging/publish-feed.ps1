@@ -39,7 +39,7 @@ try {
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
         if ($status -ne 404) { throw }
     }
-    $message = "chore: publish $Channel $Version update feed [skip ci]"
+    $message = "chore: publish $Channel $Version update feed"
     $payload = [ordered]@{
         message = $message
         content = $content

@@ -4,6 +4,15 @@ on:
   push:
     branches: [master, main]
     tags: ["v*"]
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "LICENSE"
+      - "imp/**"
+      - "spec/**"
+      - "docs_no_show/**"
+      - "review/**"
+      - "packaging/README.md"
   workflow_dispatch:
 
 permissions:

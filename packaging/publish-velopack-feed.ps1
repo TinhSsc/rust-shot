@@ -57,7 +57,7 @@ try {
     if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
     if ($status -ne 404) { throw }
 }
-$message = "chore: publish velopack $Channel $version feed [skip ci]"
+$message = "chore: publish velopack $Channel $version feed"
 $payload = [ordered]@{
     message = $message
     content = $content
