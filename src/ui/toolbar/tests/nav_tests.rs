@@ -483,14 +483,21 @@ fn nav_drag_keeps_the_stack_without_triggering_actions() {
         assert!(!s.moving_nav && s.panel == panel);
         let (_, cmd) = frame(&ctx, &mut s, vec![Event::PointerMoved(pos + vec2(0., 30.))]);
         assert!(s.moving_nav && cmd.is_none());
-        assert_eq!(s.panel, panel);
+        let expected = if panel == Panel::Settings {
+            Panel::None
+        } else {
+            panel
+        };
+        assert_eq!(s.panel, expected);
         assert_eq!(s.scope_sub, Some(ScopeKind::Window));
         assert_eq!(
             s.confirm.as_deref(),
             Some(std::path::Path::new("example.png"))
         );
         assert_eq!(s.selection, original);
-        assert!(s.dimensions(&ctx, 850.).1 > 0.);
+        let dimensions = s.dimensions(&ctx, 850.);
+        assert!(dimensions.0 > 0.);
+        assert!(panel == Panel::Settings || dimensions.1 > 0.);
         frame(
             &ctx,
             &mut s,
@@ -502,6 +509,33 @@ fn nav_drag_keeps_the_stack_without_triggering_actions() {
             }],
         );
     }
+}
+
+#[test]
+fn nav_drag_start_closes_settings_panel() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    let pos = pos2(190., 24.);
+    frame(&ctx, &mut s, vec![]);
+    frame(&ctx, &mut s, vec![Event::PointerMoved(pos)]);
+    frame(
+        &ctx,
+        &mut s,
+        vec![Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert_eq!(s.panel, Panel::Settings);
+    frame(&ctx, &mut s, vec![Event::PointerMoved(pos + vec2(0., 30.))]);
+    assert!(s.moving_nav);
+    assert_eq!(s.panel, Panel::None);
 }
 
 #[test]

@@ -144,6 +144,13 @@ impl State {
             self.scope_sub = None;
         }
     }
+    pub fn close_settings(&mut self) {
+        if self.panel == Panel::Settings {
+            self.panel = Panel::None;
+            self.section = false;
+            self.audio_test.cancel();
+        }
+    }
     pub fn phase(&self) -> Phase {
         if self.countdown.is_some() {
             return Phase::Countdown;
