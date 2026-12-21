@@ -1,4 +1,4 @@
-use super::channels::{channel_for_package, ChannelKind};
+use super::channels::ChannelKind;
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -134,7 +134,7 @@ impl UpdateUi {
     pub fn detect(installed: Option<PackageIdentity>) -> Self {
         let channel = installed
             .as_ref()
-            .and_then(|pkg| channel_for_package(&pkg.name));
+            .and_then(|pkg| super::channels::channel_for_package(&pkg.name));
         let version_label = installed
             .as_ref()
             .map(|pkg| pkg.version.to_string())
