@@ -1,5 +1,4 @@
 use super::*;
-use crate::features::export::catalog;
 use crate::features::export::compose;
 use crate::features::export::{Background, FrameLayout, OutputDraft};
 

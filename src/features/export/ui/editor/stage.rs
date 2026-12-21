@@ -90,7 +90,7 @@ fn draw_stage_labels(
     a: &Ctx,
     ed: &EditorState,
     p: &theme::Palette,
-    out: (u32, u32),
+    _out: (u32, u32),
     left_w: f32,
     right_w: f32,
 ) {
