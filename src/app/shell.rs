@@ -100,14 +100,7 @@ fn raises_window(action: &Action, dragging: bool) -> bool {
 fn show_window_now(hwnd: isize, focus: bool) {
     unsafe {
         let iconic = IsIconic(hwnd as _) != 0;
-        if crate::core::qa::active() {
-            let cmd = if iconic {
-                SW_RESTORE
-            } else {
-                SW_SHOWNOACTIVATE
-            };
-            ShowWindowAsync(hwnd as _, cmd);
-        } else if focus {
+        if focus && !crate::core::qa::active() {
             let cmd = if iconic { SW_RESTORE } else { SW_SHOW };
             ShowWindowAsync(hwnd as _, cmd);
             SetForegroundWindow(hwnd as _);
