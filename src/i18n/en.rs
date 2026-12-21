@@ -486,7 +486,6 @@ pub static TEXT: Text = Text {
     export_section: "Export files",
     split_track_hint: "Save microphone and system audio as separate tracks in the video.",
     audio_test_limit: "Up to 10 seconds",
-    hide_unavailable: "Can't hide: the tray and the Show shortcut are both unavailable.",
     tray_ready: "Rust Shot — Ready",
     tray_hidden: "Rust Shot — Running in background",
     tray_recording: "Rust Shot — Recording",

@@ -486,7 +486,6 @@ pub static TEXT: Text = Text {
     export_section: "Tệp xuất",
     split_track_hint: "Lưu micrô và âm thanh máy tính thành các track riêng trong video.",
     audio_test_limit: "Tối đa 10 giây",
-    hide_unavailable: "Không thể ẩn: khay và phím Hiện đều không khả dụng.",
     tray_ready: "Rust Shot — Sẵn sàng",
     tray_hidden: "Rust Shot — Đang chạy ngầm",
     tray_recording: "Rust Shot — Đang quay video",
