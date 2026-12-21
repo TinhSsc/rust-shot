@@ -5,6 +5,7 @@ use crate::ui::toolbar::*;
 const USER_GUIDE_URL: &str = "https://tinhssc.github.io/rust-shot/user-guide";
 const SOURCE_URL: &str = "https://github.com/TinhSsc/rust-shot";
 const RELEASES_URL: &str = "https://github.com/TinhSsc/rust-shot/releases";
+const KOFI_URL: &str = "https://ko-fi.com/V7V51VQORX";
 const ISSUES_URL: &str = "https://github.com/TinhSsc/rust-shot/issues";
 const LICENSE_URL: &str = "https://github.com/TinhSsc/rust-shot/blob/master/LICENSE";
 const FFMPEG_LICENSE_URL: &str = "https://github.com/FFmpeg/FFmpeg/blob/946fcce07b/LICENSE.md";
@@ -306,6 +307,7 @@ pub(super) fn group_other(
     let resp =
         collapsing("settings-about-advanced", t.technical_info, open_advanced).show(ui, |ui| {
             technical_block(ui, a, pp, vi, &mut cmd);
+            link_row(ui, t.about_support_kofi, KOFI_URL, &mut cmd);
         });
     scroll_target(ui, "about.advanced", resp.header_response.rect);
     cmd

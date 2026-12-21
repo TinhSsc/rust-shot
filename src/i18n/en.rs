@@ -457,6 +457,7 @@ pub static TEXT: Text = Text {
     about_support: "Information and support",
     about_user_guide: "User guide",
     about_source_code: "GitHub source",
+    about_support_kofi: "Support on Ko-fi",
     about_release_history: "Release history",
     about_report_issue: "Report an issue",
     about_license: "License",

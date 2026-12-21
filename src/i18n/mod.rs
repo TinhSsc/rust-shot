@@ -488,6 +488,7 @@ text! {
     about_support,
     about_user_guide,
     about_source_code,
+    about_support_kofi,
     about_release_history,
     about_report_issue,
     about_license,
