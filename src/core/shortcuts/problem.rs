@@ -6,6 +6,9 @@ pub enum Reserved {
 }
 
 impl Reserved {
+    pub fn overridable(self) -> bool {
+        matches!(self, Self::System(_))
+    }
     pub fn detail(self) -> &'static str {
         match self {
             Self::TaskManager => "Ctrl + Alt + Delete",

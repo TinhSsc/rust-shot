@@ -61,7 +61,10 @@ impl Registry {
     fn wanted(set: &Shortcuts) -> Vec<(Id, HotKey)> {
         Id::ALL
             .into_iter()
-            .filter(|id| set.get(*id).enabled)
+            .filter(|id| {
+                let item = set.get(*id);
+                item.enabled && !item.override_windows
+            })
             .filter_map(|id| set.binding(id).map(|b| (id, b.hotkey())))
             .collect()
     }
@@ -73,6 +76,7 @@ impl Registry {
             return;
         }
         let manager = self.manager.as_ref().expect("checked above");
+        crate::platform::hotkey_override::set_overrides(set.overrides());
         let want = Self::wanted(set);
         self.errors = Default::default();
         let old = std::mem::take(&mut self.bound);

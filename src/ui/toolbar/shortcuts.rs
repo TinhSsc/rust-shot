@@ -51,6 +51,11 @@ pub enum Popover {
         staged: Option<Binding>,
         problem: Problem,
     },
+    WindowsConflict {
+        id: Id,
+        staged: Binding,
+        reserved: &'static str,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -90,6 +95,8 @@ pub struct ShortcutUi {
     pub retry_id: Option<Id>,
     pub pending_all: bool,
     pub saved_filter: Option<(String, ScFilter)>,
+    pub onboarding: bool,
+    pub onboarding_done: bool,
 }
 
 impl Default for ShortcutUi {
@@ -109,6 +116,8 @@ impl Default for ShortcutUi {
             retry_id: None,
             pending_all: false,
             saved_filter: None,
+            onboarding: false,
+            onboarding_done: false,
         }
     }
 }
@@ -120,7 +129,8 @@ impl Popover {
             | Self::RestoreConflict { id, .. }
             | Self::External { id, .. }
             | Self::Warn { id, .. }
-            | Self::Problem { id, .. } => *id,
+            | Self::Problem { id, .. }
+            | Self::WindowsConflict { id, .. } => *id,
         }
     }
 }

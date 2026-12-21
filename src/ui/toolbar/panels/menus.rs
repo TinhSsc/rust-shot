@@ -88,6 +88,9 @@ pub(crate) fn render(ui: &mut Ui, a: &mut State) -> Option<Command> {
             .show(ui, |ui| update_panel(ui, a))
             .inner;
     }
+    if a.panel == Panel::ShortcutSetup {
+        return shortcut_setup_panel(ui, a);
+    }
     if a.panel == Panel::FolderMenu {
         return ScrollArea::vertical()
             .id_salt("folders")
@@ -109,5 +112,32 @@ pub(crate) fn render(ui: &mut Ui, a: &mut State) -> Option<Command> {
             }
             _ => {}
         });
+    cmd
+}
+
+fn shortcut_setup_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
+    let p = theme::panels(ui);
+    let t = a.prefs.lang.text();
+    a.sc.bounds = ui.max_rect();
+    ui.label(
+        RichText::new(t.setup_shortcuts)
+            .font(theme::strong(18.))
+            .color(p.text),
+    );
+    ui.label(
+        RichText::new(t.setup_shortcuts_hint)
+            .size(12.)
+            .color(p.muted),
+    );
+    ui.add_space(4.);
+    a.sc.onboarding = true;
+    let page = a.shortcuts_page;
+    let cmd = page.and_then(|page| page(ui, a));
+    if a.sc.onboarding_done {
+        a.sc.onboarding_done = false;
+        a.sc.onboarding = false;
+        a.prefs.shortcuts_tour_done = true;
+        a.panel = Panel::None;
+    }
     cmd
 }

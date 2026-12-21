@@ -202,3 +202,45 @@ fn reserved_windows_button_opens_the_settings_uri() {
     );
     assert!(s.sc.popover.is_none());
 }
+
+#[test]
+fn windows_conflict_offers_replace_enter_or_skip() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    open_shortcuts(&ctx, &mut s);
+    let staged = Binding::parse("win+shift+s").unwrap();
+    s.sc.popover = Some(Popover::WindowsConflict {
+        id: Id::Shot,
+        staged,
+        reserved: "Win + Shift + S",
+    });
+    let _ = frame(&ctx, &mut s, vec![]);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Thay thế phím tắt Windows"));
+    assert!(all.iter().any(|t| t == "Tự nhập phím khác"));
+    assert!(all.iter().any(|t| t == "Bỏ qua"));
+    click_text(&ctx, &mut s, "Thay thế phím tắt Windows", 0);
+    assert_eq!(s.prefs.shortcuts.binding(Id::Shot), Some(staged));
+    assert!(s.prefs.shortcuts.get(Id::Shot).override_windows);
+    assert!(s.sc.popover.is_none());
+}
+
+#[test]
+fn first_run_shortcut_tab_skips_and_marks_done() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.panel = Panel::ShortcutSetup;
+    let _ = frame(&ctx, &mut s, vec![]);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(texts(&out).iter().any(|t| t == "Thiết lập phím tắt"));
+    click_text(&ctx, &mut s, "Bỏ qua", 0);
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(s.prefs.shortcuts_tour_done);
+    assert_eq!(s.panel, Panel::None);
+}

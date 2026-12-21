@@ -133,7 +133,13 @@ impl State {
         matches!(self.panel, Panel::Quit | Panel::StopAndHide)
     }
     pub fn panel(&mut self, p: Panel) {
+        let was_setup = self.panel == Panel::ShortcutSetup;
         self.panel = if self.panel == p { Panel::None } else { p };
+        if was_setup && self.panel != Panel::ShortcutSetup {
+            self.prefs.shortcuts_tour_done = true;
+            self.sc.onboarding = false;
+            self.sc.onboarding_done = false;
+        }
         if self.panel != Panel::Settings {
             self.audio_test.cancel();
         }
@@ -454,6 +460,7 @@ impl State {
             Panel::Settings => 580.,
             Panel::Audio | Panel::FolderMenu | Panel::More => 254.,
             Panel::Update => 420.,
+            Panel::ShortcutSetup => 580.,
 
             Panel::Quit | Panel::StopAndHide => WIDTH,
             Panel::Scope => 318.,
@@ -508,6 +515,7 @@ impl State {
             Panel::Settings => 420.,
             Panel::Audio => self.audio_panel_height(),
             Panel::Update => 420.,
+            Panel::ShortcutSetup => 560.,
             Panel::FolderMenu => 204.,
             Panel::Scope if self.scope_sub == Some(ScopeKind::Window) => {
                 88. + 51. * self.windows.len().clamp(1, 5) as f32

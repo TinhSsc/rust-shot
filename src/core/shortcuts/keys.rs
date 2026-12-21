@@ -282,6 +282,10 @@ fn vk_numpad(vk: u16) -> Code {
     ][(vk - 0x60) as usize]
 }
 
+pub fn to_vk(code: Code) -> Option<u16> {
+    (0u16..=u8::MAX as u16).find(|vk| from_vk(*vk) == Some(code))
+}
+
 pub fn is_modifier_vk(vk: u16) -> bool {
     [
         0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C,

@@ -168,6 +168,11 @@ fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::
     if !prefs.remember_mode {
         bar.set_mode(Mode::Photo);
     }
+    if !autostart && !prefs.shortcuts_tour_done && !crate::core::qa::active() {
+        bar.panel = crate::ui::toolbar::Panel::ShortcutSetup;
+        bar.folded = false;
+        bar.selecting = false;
+    }
     bar
 }
 

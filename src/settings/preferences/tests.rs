@@ -330,3 +330,22 @@ fn allow_self_capture_defaults_off_and_round_trips() {
     let back: Preferences = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
     assert!(back.allow_self_capture);
 }
+
+#[test]
+fn fresh_default_opens_shortcut_setup_once() {
+    assert!(!Preferences::default().shortcuts_tour_done);
+    let _env = crate::core::export::env_lock();
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-tour-migrate-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("preferences.json"),
+        br#"{"prefix":"abc","keys":["Ctrl+Shift+S","Ctrl+Shift+R","Ctrl+Shift+P","Ctrl+Shift+Space"]}"#,
+    )
+    .unwrap();
+    let _cfg = crate::core::export::set_config_dir(&dir);
+    assert!(Preferences::load().shortcuts_tour_done);
+    let _ = std::fs::remove_dir_all(&dir);
+}

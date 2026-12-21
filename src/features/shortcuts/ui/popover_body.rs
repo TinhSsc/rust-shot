@@ -27,6 +27,11 @@ pub(crate) fn popover_body(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, pop: Po
             staged,
             problem,
         } => problem_popover(ui, a, p, id, staged, problem),
+        Popover::WindowsConflict {
+            id,
+            staged,
+            reserved,
+        } => windows_conflict_popover(ui, a, p, id, staged, reserved),
     };
     if close {
         a.sc.popover = None;
@@ -177,6 +182,61 @@ fn warn_popover(
         }
         if ui
             .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
+            .clicked()
+        {
+            close = true;
+        }
+    });
+    close
+}
+
+fn windows_conflict_popover(
+    ui: &mut Ui,
+    a: &mut Ctx,
+    p: &theme::Palette,
+    id: Id,
+    staged: Binding,
+    reserved: &'static str,
+) -> bool {
+    let vi = a.prefs.lang == Language::Vi;
+    let mut close = false;
+    title(ui, p, crate::i18n::text(vi).windows_shortcut_in_use);
+    chips(ui, p, staged);
+    ui.label(
+        RichText::new(format!(
+            "{} · {}",
+            reserved,
+            crate::i18n::text(vi).windows_shortcut_override_note
+        ))
+        .size(11.5)
+        .color(p.muted),
+    );
+    ui.add_space(6.);
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .add(
+                Button::new(
+                    RichText::new(crate::i18n::text(vi).replace_windows_shortcut)
+                        .size(11.5)
+                        .color(p.on_accent),
+                )
+                .fill(p.blue),
+            )
+            .clicked()
+        {
+            override_windows_now(a, id, staged);
+            close = true;
+        }
+        if ui
+            .button(RichText::new(crate::i18n::text(vi).enter_another_shortcut).size(11.5))
+            .clicked()
+        {
+            a.sc.popover = None;
+            start_capture(a, id);
+            close = true;
+        }
+        if ui
+            .button(RichText::new(crate::i18n::text(vi).skip_for_now).size(11.5))
             .clicked()
         {
             close = true;
