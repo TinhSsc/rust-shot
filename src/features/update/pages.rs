@@ -4,7 +4,7 @@ use crate::core::update::{ChannelKind, UpdateError};
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{mpsc::Sender, Arc, Mutex},
+    sync::{mpsc::Sender, Mutex, OnceLock},
 };
 use velopack::{
     bundle::Manifest, download::download_url_to_file, sources::UpdateSource, Error, HttpOptions,
@@ -12,6 +12,28 @@ use velopack::{
 };
 
 const GITHUB_PREFIX: &str = "https://github.com/";
+
+fn url_map() -> &'static Mutex<HashMap<String, String>> {
+    static URLS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    URLS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(super) fn remember_feed_urls(feed: &PagesFeed) {
+    let mut urls = url_map().lock().unwrap_or_else(|error| error.into_inner());
+    for item in &feed.assets {
+        if let Some(url) = &item.url {
+            urls.insert(item.asset.FileName.clone(), url.clone());
+        }
+    }
+}
+
+pub(super) fn source_url_for(file_name: &str) -> Option<String> {
+    url_map()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get(file_name)
+        .cloned()
+}
 
 pub struct PagesAsset {
     pub asset: VelopackAsset,
@@ -97,15 +119,11 @@ pub fn fetch(channel: ChannelKind) -> Result<PagesFeed, UpdateError> {
 #[derive(Clone)]
 pub struct PagesSource {
     base: String,
-    urls: Arc<Mutex<HashMap<String, String>>>,
 }
 
 impl PagesSource {
     pub fn new(base: impl Into<String>) -> Self {
-        Self {
-            base: base.into(),
-            urls: Arc::new(Mutex::new(HashMap::new())),
-        }
+        Self { base: base.into() }
     }
 }
 
@@ -124,16 +142,7 @@ impl UpdateSource for PagesSource {
         let bytes = http::get(&url, MAX_FEED_BYTES, FETCH_TIMEOUT_MS, FETCH_TOTAL_TIMEOUT)
             .map_err(|error| Error::Other(error.code().to_owned()))?;
         let feed = parse(&bytes).map_err(|error| Error::Other(error.code().to_owned()))?;
-        let mut urls = self
-            .urls
-            .lock()
-            .map_err(|_| Error::Other("unsupported-url".into()))?;
-        urls.clear();
-        for item in &feed.assets {
-            if let Some(url) = &item.url {
-                urls.insert(item.asset.FileName.clone(), url.clone());
-            }
-        }
+        remember_feed_urls(&feed);
         Ok(VelopackAssetFeed {
             Assets: feed.assets.into_iter().map(|item| item.asset).collect(),
         })
@@ -145,11 +154,7 @@ impl UpdateSource for PagesSource {
         local_file: &Path,
         progress_sender: Option<Sender<i16>>,
     ) -> Result<(), Error> {
-        let url = self
-            .urls
-            .lock()
-            .ok()
-            .and_then(|urls| urls.get(&asset.FileName).cloned())
+        let url = source_url_for(&asset.FileName)
             .ok_or_else(|| Error::Other("unsupported-url".into()))?;
         let options = HttpOptions {
             TimeoutMilliseconds: 120_000,
