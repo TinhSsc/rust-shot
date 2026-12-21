@@ -10,11 +10,11 @@ Capture screenshots and record your screen on Windows.
 ![Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue?style=flat)
 ![License](https://img.shields.io/badge/license-GPL--3.0--only-green?style=flat)
 
-[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [User Guide](docs/user-guide.md) · [Watch Tutorial](docs/media/tutorial.mp4) · [Website](https://tinhssc.github.io/rust-shot/)
+[Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [User Guide](docs/user-guide.md) · [Watch Tutorial](https://tinhssc.github.io/rust-shot/media/tutorial.mp4) · [Website](https://tinhssc.github.io/rust-shot/)
 
 </div>
 
-![Illustrated walkthrough of selecting a screenshot area](docs/media/capture.webp)
+[![Watch Rust Shot capture a screenshot and select a video area](docs/media/tutorial-poster.png)](https://tinhssc.github.io/rust-shot/media/tutorial.mp4)
 
 Rust Shot installs as a signed x64 MSIX package managed by Windows App Installer. Use the capture bar to select a region, save a screenshot or record a video. Reopen the bar from the Windows notification area.
 
@@ -34,13 +34,15 @@ Rust Shot installs as a signed x64 MSIX package managed by Windows App Installer
 
 ## Requirements
 
-Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer. For recording, add FFmpeg to `PATH` (install-folder files are not writable in an MSIX install). Use a build with `libx264` for the H.264 example in the guide. The beta and current source can differ.
+Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Windows App Installer. Screen recording uses FFmpeg. Check its setup and encoder options in the [user guide](docs/user-guide.md#record-a-video). The beta and current source can differ.
 
 ## Development
 
 GitHub Actions is the main verification environment. Pushes and pull requests run formatting, Clippy, unit tests and the synthetic performance harness on Windows, then upload the release `rust-shot.exe` as a workflow artifact in the [Actions](https://github.com/TinhSsc/rust-shot/actions) tab. Pushes to `master` also run the Release workflow, which automatically increments the beta package version, publishes the signed MSIX and standalone EXE, and updates the beta update feed. Version tags and manual dispatch are also supported.
 
 ## Support
+
+[![Support Rust Shot on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V7V51VQORX)
 
 See the guide for help with the tray, saved files, shortcuts and FFmpeg. [Troubleshooting](docs/user-guide.md#troubleshooting) · [Issue Tracker](https://github.com/TinhSsc/rust-shot/issues)
 

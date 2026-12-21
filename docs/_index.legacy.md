@@ -4,7 +4,7 @@ Capture a screenshot or record a selected area from one Windows app, installed a
 
 [Install Beta](https://tinhssc.github.io/rust-shot/RustShot-beta.appinstaller) · [Release Feed](https://tinhssc.github.io/rust-shot/RustShot.appinstaller) · [User Guide](user-guide.md) · [Report an Issue](https://github.com/TinhSsc/rust-shot/issues)
 
-[![Watch the illustrated tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
+[![Watch the Rust Shot tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
 
 [Download the Video](media/tutorial.mp4) · [English Captions](media/tutorial.en.vtt)
 

@@ -2,7 +2,7 @@
 
 [Install](#install-and-start) · [Capture](#take-your-first-screenshot) · [Save and Copy](#save-and-copy) · [Record](#record-your-screen) · [Troubleshooting](#troubleshooting)
 
-[![Watch the illustrated Rust Shot tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
+[![Watch the Rust Shot tutorial](media/tutorial-poster.png)](media/tutorial.mp4)
 
 [Download the Video](media/tutorial.mp4) · [English Captions](media/tutorial.en.vtt)
 
@@ -20,7 +20,7 @@ The tutorial uses sample content and simulated capture states rendered from the 
 
 Choose **Photo**, select an area and drag over the content. Release the mouse to capture with the default settings. If capture on release is off, adjust the region and choose **Capture**. Use Esc to cancel.
 
-![Illustrated screenshot selection](media/capture.webp)
+![Selecting a screenshot area](media/photo-demo.webp)
 
 Use the scope menu for a window, full screen, a previous selection or a monitor when available. In keyboard selection, use arrows to move, Space to set the starting corner, Tab to switch adjustments and Enter to confirm.
 
@@ -30,7 +30,7 @@ Check the result notice, then use **Save locations** to find the screenshot fold
 
 PNG preserves transparency. JPEG offers adjustable quality with an opaque background. WebP is another option when your destination supports it.
 
-![Illustrated screenshot result and save locations](media/save-copy.webp)
+![Screenshot saved by Rust Shot](media/screenshot-result.png)
 
 ## Set Up Recording
 
@@ -42,15 +42,13 @@ Add FFmpeg to `PATH`; the installed MSIX program folder is not writable. For the
 2. Look for the recording indicator. Use **Pause** and **Resume** as needed.
 3. Choose **Stop and save**. Wait for saving to finish, then use **Save locations** to find the file.
 
-![Illustrated recording controls](media/record.webp)
+![Selecting a video area](media/video-area-demo.webp)
 
 Hiding the bar can leave a recording active. Use the tray menu to reopen it or stop recording. The current app records video without microphone or system audio. App notification sounds are separate.
 
 ## Configure Video Outputs
 
 In recording settings, open export configuration. Choose one preset, check the size, frame rate, encoder and folder, then inspect the preview. MP4, MKV and WebM offer different encoder choices. For multiple regions, review separate and combined layouts. A single combined layout with one destination creates one output. The current configuration supports up to three outputs. Start with automatic export mode.
-
-![Illustrated output setup](media/export.webp)
 
 If an export fails, fix the reported cause and use **Retry** if offered. Keep any source and session files until the required outputs play. Review incomplete session alerts before moving files. Source retention is configurable in advanced recording settings.
 

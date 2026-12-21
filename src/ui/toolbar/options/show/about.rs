@@ -5,6 +5,7 @@ use crate::ui::toolbar::*;
 const USER_GUIDE_URL: &str = "https://tinhssc.github.io/rust-shot/user-guide";
 const SOURCE_URL: &str = "https://github.com/TinhSsc/rust-shot";
 const RELEASES_URL: &str = "https://github.com/TinhSsc/rust-shot/releases";
+const KOFI_URL: &str = "https://ko-fi.com/V7V51VQORX";
 const ISSUES_URL: &str = "https://github.com/TinhSsc/rust-shot/issues";
 const LICENSE_URL: &str = "https://github.com/TinhSsc/rust-shot/blob/master/LICENSE";
 const FFMPEG_LICENSE_URL: &str = "https://github.com/FFmpeg/FFmpeg/blob/946fcce07b/LICENSE.md";
@@ -218,6 +219,7 @@ fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Co
     );
     link_row(ui, t.about_user_guide, USER_GUIDE_URL, cmd);
     link_row(ui, t.about_source_code, SOURCE_URL, cmd);
+    link_row(ui, t.about_support_kofi, KOFI_URL, cmd);
     link_row(ui, t.about_release_history, RELEASES_URL, cmd);
     link_row(ui, t.about_report_issue, ISSUES_URL, cmd);
     link_row(ui, t.about_license, LICENSE_URL, cmd);
