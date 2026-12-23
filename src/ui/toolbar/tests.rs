@@ -141,6 +141,7 @@ mod animation_tests;
 mod capture_tests;
 mod nav_tests;
 mod notify_tests;
+mod oracle_explore_tests;
 mod recording_tests;
 mod settings_tests;
 mod update_panel_tests;
