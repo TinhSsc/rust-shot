@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn panel_side_stays_fixed_through_panel_height_changes() {
-        let below = 900;
+        let below = 300;
         let first = panel_side(below, 420, None);
         assert!(!first, "large panel should open above the NAV");
         assert_eq!(
