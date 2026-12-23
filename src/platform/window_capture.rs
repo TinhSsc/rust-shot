@@ -279,15 +279,24 @@ mod tests {
 
     #[test]
     fn blit_frame_scales_and_forces_opaque_alpha() {
+        let opaque = u32::MAX << 24;
         let src = [0x0011_2233u32, 0x0044_5566, 0x0077_8899, 0x00AA_BBCC];
         let mut dst = [0u32; 4];
         assert!(blit_frame(src.as_ptr(), 8, 2, 2, &mut dst, 2, 2));
-        assert_eq!(dst, [0xFF11_2233, 0xFF44_5566, 0xFF77_8899, 0xFFAA_BBCC]);
+        assert_eq!(
+            dst,
+            [
+                opaque | 0x0011_2233,
+                opaque | 0x0044_5566,
+                opaque | 0x0077_8899,
+                opaque | 0x00AA_BBCC
+            ]
+        );
         let mut big = [0u32; 16];
         assert!(blit_frame(src.as_ptr(), 8, 2, 2, &mut big, 4, 4));
-        assert_eq!(big[0], 0xFF11_2233);
-        assert_eq!(big[15], 0xFFAA_BBCC);
-        assert_eq!(big[5], 0xFF11_2233);
+        assert_eq!(big[0], opaque | 0x0011_2233);
+        assert_eq!(big[15], opaque | 0x00AA_BBCC);
+        assert_eq!(big[5], opaque | 0x0011_2233);
         assert!(!blit_frame(std::ptr::null(), 8, 2, 2, &mut dst, 2, 2));
         assert!(!blit_frame(src.as_ptr(), 4, 2, 2, &mut dst, 2, 2));
     }
