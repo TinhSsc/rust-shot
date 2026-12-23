@@ -113,6 +113,29 @@ pub(super) fn close_reply_after_confirm(
     close_reply(quitting, busy)
 }
 
+/// What showing the NAV must do to the native window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ShowEffect {
+    /// Already visible: leave the window alone.
+    None,
+    /// Was hidden: show and activate, so a global hotkey really brings the NAV
+    /// back to the foreground. Hotkey events arrive as `Action::Key`, which does
+    /// not raise the window on its own, so this activation is essential.
+    Focus,
+    /// Was minimized: restore and activate.
+    Restore,
+}
+
+pub(super) fn show_effect(hidden: bool, minimized: bool) -> ShowEffect {
+    if minimized {
+        ShowEffect::Restore
+    } else if hidden {
+        ShowEffect::Focus
+    } else {
+        ShowEffect::None
+    }
+}
+
 /// Resolves the visibility state and its intent from the raw flags.
 pub(super) fn resolve_visibility(hidden: bool, tray_hidden: bool, temp_open: bool) -> Visibility {
     if !hidden {
@@ -271,6 +294,14 @@ mod tests {
             close_reply_after_confirm(true, false, false, false),
             CloseReply::Allow
         );
+    }
+
+    #[test]
+    fn show_effect_focuses_when_restoring_from_hidden_and_restores_minimized() {
+        assert_eq!(show_effect(false, false), ShowEffect::None);
+        assert_eq!(show_effect(true, false), ShowEffect::Focus);
+        assert_eq!(show_effect(false, true), ShowEffect::Restore);
+        assert_eq!(show_effect(true, true), ShowEffect::Restore);
     }
 
     #[test]

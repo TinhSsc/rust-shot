@@ -139,12 +139,21 @@ impl App {
     }
 
     fn show_window(&mut self) {
+        let effect = lifecycle::show_effect(self.hidden || self.minimized, self.minimized);
         self.tray_hidden = false;
         self.hidden = false;
         self.temp_open = false;
-        if self.minimized {
-            self.minimized = false;
-            self.shell.bus.restore();
+        match effect {
+            lifecycle::ShowEffect::None => {}
+            lifecycle::ShowEffect::Focus => {
+                self.shell.bus.show_and_focus();
+                self.window_visible = true;
+            }
+            lifecycle::ShowEffect::Restore => {
+                self.minimized = false;
+                self.shell.bus.restore();
+                self.window_visible = true;
+            }
         }
     }
 

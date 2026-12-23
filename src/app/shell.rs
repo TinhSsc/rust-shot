@@ -127,6 +127,10 @@ impl Bus {
     pub fn show_no_activate(&self) {
         show_window_now(self.hwnd, false);
     }
+    /// Shows and activates the NAV when a hidden hotkey brings it back.
+    pub fn show_and_focus(&self) {
+        show_window_now(self.hwnd, true);
+    }
     pub fn restore(&self) {
         unsafe {
             ShowWindowAsync(self.hwnd as _, SW_RESTORE);
