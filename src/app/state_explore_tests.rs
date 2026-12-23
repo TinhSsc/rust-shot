@@ -164,23 +164,15 @@ fn apply_event(s: &mut SimState, ev: SimEvent) {
         }
         SimEvent::CancelSelect => s.selecting = false,
         SimEvent::RecoveryToggle => s.recovering = !s.recovering,
-        SimEvent::HideRequested | SimEvent::ToggleWindow
-            if ev != SimEvent::ToggleWindow || !s.hidden =>
-        {
-            let restore_ok = can_hide(s.tray_ok, s.hotkey_show_ok);
-            if restore_ok && close_action(CloseAction::Hide, restore_ok) == WindowAction::HideWindow
-            {
-                s.hidden = true;
-                s.tray_hidden = true;
-                s.temp_open = false;
+        SimEvent::HideRequested => s.hide_if_restorable(),
+        SimEvent::ToggleWindow => {
+            if s.hidden {
+                s.show_now();
+            } else {
+                s.hide_if_restorable();
             }
         }
-        SimEvent::ShowRequested | SimEvent::ToggleWindow => {
-            s.hidden = false;
-            s.tray_hidden = false;
-            s.minimized = false;
-            s.quitting = false;
-        }
+        SimEvent::ShowRequested => s.show_now(),
         SimEvent::CloseRequested => {
             s.quit_close_requests += 1;
             if close_reply(s.quitting, s.busy()) == CloseReply::Handle {
