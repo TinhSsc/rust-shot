@@ -432,6 +432,34 @@ def focus_window(hwnd: int) -> None:
     user32.SetForegroundWindow(hwnd)
 
 
+def minimize_foreign_windows() -> None:
+    """Minimize unrelated top-level windows (e.g. runner console) on isolated CI VM."""
+    if not IS_WIN:
+        return
+    user32.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindowAsync.restype = wintypes.BOOL
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    skip_classes = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+                    "Windows.UI.Core.CoreWindow"}
+    self_pid = kernel32.GetCurrentProcessId()
+    proc_pid = wintypes.DWORD(0)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        buf = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, buf, 64)
+        if buf.value in skip_classes:
+            return True
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_pid))
+        if proc_pid.value != self_pid:
+            user32.ShowWindowAsync(hwnd, 6)  # SW_MINIMIZE
+        return True
+
+    user32.EnumWindows(ctypes.cast(cb, ctypes.c_void_p), 0)
+
+
 def close_window_graceful(hwnd: int) -> None:
     if IS_WIN and hwnd:
         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)

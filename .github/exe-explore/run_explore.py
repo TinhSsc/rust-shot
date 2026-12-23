@@ -285,6 +285,7 @@ def main() -> int:
 
     win32.enable_dpi_awareness()
     screen_res = win32.ensure_good_resolution()
+    win32.minimize_foreign_windows()
     work_root = Path(args.work).resolve()
     out_root = Path(args.out).resolve()
     work_root.mkdir(parents=True, exist_ok=True)

@@ -80,6 +80,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import PIL.Image, PIL.ImageGrab; print('Pillow OK', PIL.Image.__version__ if hasattr(PIL.Image, '__version__') else 'ok')"
 
+      - name: Fetch Mesa3D software OpenGL (isolated runner VMs only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '26.3.2'
+          $expected = 'C84F03AB5732298821E9D72C9D459F5301A1F1A98CE9A195F0E5FABFC8056D08'
+          $archive = Join-Path $env:RUNNER_TEMP "mesa3d-$ver-release-msvc.7z"
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/$ver/mesa3d-$ver-release-msvc.7z"
+          curl.exe -sSL --fail -o $archive $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($hash -ne $expected) { throw "Mesa archive SHA256 mismatch: $hash" }
+          $extract = Join-Path $env:RUNNER_TEMP "mesa3d-$ver"
+          & 7z x $archive "-o$extract" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $mesaOut = Join-Path $env:GITHUB_WORKSPACE 'target\mesa-x64'
+          New-Item -ItemType Directory -Force -Path $mesaOut | Out-Null
+          Get-ChildItem (Join-Path $extract 'x64') -Filter *.dll |
+            Where-Object { $_.Name -notmatch '^(libEGL|libGLES|vulkan_)' } |
+            Copy-Item -Destination $mesaOut -Force
+          Get-ChildItem $mesaOut | ForEach-Object { Write-Host "Mesa DLL: $($_.Name) ($([math]::Round($_.Length/1MB,1)) MB)" }
+
       - name: Enable Windows Error Reporting local crash dumps (isolated VM only)
         shell: pwsh
         run: |
@@ -102,6 +124,7 @@ jobs:
           EXE_SEEDS: ${{ github.event.inputs.seeds || '4' }}
           EXE_STEPS: ${{ github.event.inputs.explore_steps || '45' }}
           EXE_MAX_MIN: ${{ github.event.inputs.max_minutes || '30' }}
+          EXE_EXPLORE_MESA_DIR: ${{ github.workspace }}\target\mesa-x64
         run: |
           $ErrorActionPreference = 'Continue'
           $PSNativeCommandUseErrorActionPreference = $false

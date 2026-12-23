@@ -332,6 +332,15 @@ class AppSession:
                         else:
                             hardlink_or_copy(f, dst)
 
+        # Optional software OpenGL (Mesa3D llvmpipe) staged next to rust-shot.exe only,
+        # for CI VMs whose display adapter only provides Microsoft OpenGL 1.1.
+        mesa_dir = os.environ.get("EXE_EXPLORE_MESA_DIR", "")
+        if mesa_dir and Path(mesa_dir).is_dir():
+            for dll in sorted(Path(mesa_dir).glob("*.dll")):
+                dst = bin_dir / dll.name
+                if not dst.exists():
+                    hardlink_or_copy(dll, dst)
+
         self.base_prefs = {
             "schema_version": 2,
             "directories": [str(self.photo_dir), str(self.video_dir)],
@@ -359,6 +368,9 @@ class AppSession:
             "TEMP": str(self.tmp_dir),
             "TMP": str(self.tmp_dir),
         }
+        if mesa_dir and Path(mesa_dir).is_dir():
+            self.env_overrides["GALLIUM_DRIVER"] = "llvmpipe"
+            self.env_overrides["LP_NUM_THREADS"] = "4"
         if strip_ffmpeg_from_path:
             cur_path = os.environ.get("PATH", "")
             clean_entries = []
