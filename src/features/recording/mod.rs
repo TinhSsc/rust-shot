@@ -6,7 +6,7 @@ mod encode;
 mod encoder;
 mod feed;
 mod pump;
-pub use desktop::{Capturer, Grabber};
+pub use desktop::Capturer;
 pub fn warm_encoder_probe() {
     encoder::warm_after(std::time::Duration::from_millis(1500));
 }

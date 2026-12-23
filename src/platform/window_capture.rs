@@ -166,7 +166,7 @@ impl WindowCapturer {
         let Ok(access) = surface.cast::<IDirect3DDxgiInterfaceAccess>() else {
             return false;
         };
-        let Ok(texture) = access.GetInterface::<ID3D11Texture2D>() else {
+        let Ok(texture) = (unsafe { access.GetInterface::<ID3D11Texture2D>() }) else {
             return false;
         };
         let mut desc = D3D11_TEXTURE2D_DESC::default();

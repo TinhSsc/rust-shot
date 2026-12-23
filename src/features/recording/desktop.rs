@@ -2,16 +2,16 @@ use crate::{platform::bitmap::Bitmap, Region};
 use std::{mem, ptr::null_mut};
 use windows_sys::Win32::{Graphics::Gdi::*, UI::WindowsAndMessaging::*};
 
-pub struct Grabber {
+struct Grabber {
     desktop: HDC,
 }
 impl Grabber {
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self {
             desktop: unsafe { GetDC(null_mut()) },
         }
     }
-    pub fn grab(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {
+    fn grab(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {
         self.grab_with(frame, r, cursor)
     }
     fn grab_with(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {

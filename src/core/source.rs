@@ -222,9 +222,10 @@ impl SourceGroup {
             return false;
         }
         self.push_undo();
+        let is_window = identity.is_some();
         self.sources[index].area = area;
         self.sources[index].identity = identity;
-        if identity.is_some() {
+        if is_window {
             self.sources[index].kind = SourceKind::Window;
         } else if self.sources[index].kind == SourceKind::Window {
             self.sources[index].kind = SourceKind::Region;
