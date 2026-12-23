@@ -3,6 +3,8 @@ use feedback::Cue;
 use shell::{Action, Shell};
 mod commands;
 mod dialog;
+#[cfg(test)]
+mod esc_oracle_tests;
 mod events;
 mod export_cmd;
 mod ffmpeg_cmd;
@@ -20,8 +22,12 @@ pub mod region;
 mod session;
 mod session_done;
 pub mod shell;
+#[cfg(test)]
+mod shortcut_matrix_tests;
 mod snap;
 mod startup;
+#[cfg(test)]
+mod state_explore_tests;
 pub mod storage;
 use crate::features::{capture, recording};
 use crate::platform::tooltips::Tooltips;

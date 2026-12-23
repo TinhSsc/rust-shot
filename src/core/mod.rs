@@ -8,6 +8,8 @@ pub mod ffmpeg;
 pub mod icons;
 pub mod layout;
 pub mod net;
+#[cfg(test)]
+pub(crate) mod oracle;
 pub mod qa;
 pub mod session;
 pub mod shortcuts;
