@@ -633,7 +633,7 @@ def fault_corrupt_config_and_stale_instance(env: CaseEnv) -> dict:
     s2.assert_alive_and_sane("corrupt both + stale instance.json")
     files = sorted(p.name for p in s2.config_dir.iterdir())
     results["corrupt_both_files"] = files
-    s.recovery_sanity()
+    s2.recovery_sanity()
     results["corrupt_both_recovered"] = True
     return results
 

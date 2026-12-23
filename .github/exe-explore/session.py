@@ -693,6 +693,7 @@ class AppSession:
             self.assert_alive_and_sane(f"capture_photo {tag}")
             candidates = [p for p in self.photo_dir.rglob("*.png") if p.resolve() not in before]
             candidates += [p for p in self.photo_dir.rglob("*.jpg") if p.resolve() not in before]
+            candidates += [p for p in self.photo_dir.rglob("*.jpeg") if p.resolve() not in before]
             candidates = sorted(set(candidates), key=lambda p: p.stat().st_mtime, reverse=True)
             stable = None
             for c in candidates:
