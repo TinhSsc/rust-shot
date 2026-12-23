@@ -2,6 +2,23 @@ use super::input::{esc_decide, EscDecision, EscSnapshot};
 use crate::core::oracle::{shrink_sequence, Rng};
 use crate::ui::toolbar::{ExportView, Panel};
 
+fn esc_layer(d: EscDecision) -> u8 {
+    match d {
+        EscDecision::None => 0,
+        EscDecision::CaptureEscape | EscDecision::ClearConfirmAll => 1,
+        EscDecision::ClosePopover | EscDecision::CloseScopeSub => 2,
+        EscDecision::CancelPending => 3,
+        EscDecision::CloseExportLarge
+        | EscDecision::CloseExportEditor
+        | EscDecision::CloseExportView
+        | EscDecision::CloseExportPanel
+        | EscDecision::ClearSection
+        | EscDecision::ClosePanel => 4,
+        EscDecision::RestoreAnchor => 5,
+        EscDecision::ClearKeyboardAnchor | EscDecision::CancelSelecting => 6,
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct EscModel {
     snap: EscSnapshot,
@@ -58,7 +75,7 @@ impl EscModel {
                 "non-None decision phai tien mot lop: {d:?}"
             );
         }
-        Some(d.layer())
+        Some(esc_layer(d))
     }
 }
 
@@ -118,7 +135,7 @@ fn esc_spec_chain_clears_exactly_one_layer_in_priority_order() {
         .expect("pending cancelled");
     let panel_pos = decisions
         .iter()
-        .position(|d| d.layer() == 4)
+        .position(|d| esc_layer(*d) == 4)
         .expect("panel layer present");
     assert!(
         pending_pos < panel_pos,
@@ -189,7 +206,7 @@ fn esc_exhaustive_combinations_terminate_and_respect_single_layer_rule() {
 fn esc_bottom_layer_is_noop_and_never_hides_or_quits() {
     let s = base_snap();
     assert_eq!(esc_decide(&s), EscDecision::None);
-    assert_eq!(EscDecision::None.layer(), 0);
+    assert_eq!(esc_layer(EscDecision::None), 0);
     // Exhaustively verify the bottom-most reachable decision is always None.
     let mut m = EscModel { snap: s };
     assert_eq!(m.check_step(), None);

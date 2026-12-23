@@ -178,7 +178,7 @@ pub(super) fn fixed_panel_for_key(key: Key) -> Option<Panel> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct EscSnapshot {
     pub shortcuts_page: bool,
     pub capture_active: bool,
@@ -213,26 +213,6 @@ pub(super) enum EscDecision {
     RestoreAnchor,
     ClearKeyboardAnchor,
     CancelSelecting,
-}
-
-impl EscDecision {
-    /// Spec priority layer (`spec/10-phim-tat.md`); 0 means bottom no-op layer.
-    pub(super) fn layer(self) -> u8 {
-        match self {
-            Self::None => 0,
-            Self::CaptureEscape | Self::ClearConfirmAll => 1,
-            Self::ClosePopover | Self::CloseScopeSub => 2,
-            Self::CancelPending => 3,
-            Self::CloseExportLarge
-            | Self::CloseExportEditor
-            | Self::CloseExportView
-            | Self::CloseExportPanel
-            | Self::ClearSection
-            | Self::ClosePanel => 4,
-            Self::RestoreAnchor => 5,
-            Self::ClearKeyboardAnchor | Self::CancelSelecting => 6,
-        }
-    }
 }
 
 /// Pure single-layer Esc decision. Order per spec:
