@@ -72,3 +72,38 @@ impl Drop for Grabber {
         }
     }
 }
+
+/// Recording capture backend chosen strictly by the selected scope: a window
+/// uses WGC by HWND, everything else uses screen pixels via BitBlt.
+pub struct Capturer {
+    area: Region,
+    cursor: bool,
+    source: Source,
+}
+
+enum Source {
+    Screen(Grabber),
+    Window(crate::platform::window_capture::WindowCapturer),
+}
+
+impl Capturer {
+    pub fn new(area: Region, window: Option<u64>, cursor: bool) -> Result<Self, String> {
+        let source = match window {
+            Some(hwnd) => Source::Window(crate::platform::window_capture::WindowCapturer::new(
+                hwnd, cursor,
+            )?),
+            None => Source::Screen(Grabber::new()),
+        };
+        Ok(Self {
+            area,
+            cursor,
+            source,
+        })
+    }
+    pub fn grab(&mut self, frame: &mut Bitmap) -> bool {
+        match &mut self.source {
+            Source::Screen(grabber) => grabber.grab(frame, self.area, self.cursor),
+            Source::Window(capturer) => capturer.grab(frame),
+        }
+    }
+}

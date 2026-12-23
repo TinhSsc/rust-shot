@@ -31,6 +31,6 @@ pub(crate) use std::{sync::Arc, time::Instant};
 pub(super) fn tooltip_describe(ui: &mut Ui, r: Rect, label: &str) {
     tooltips::describe(ui, r, label);
 }
-pub(super) fn overlay_windows() -> Vec<(String, Region)> {
-    overlay::windows()
+pub(super) fn overlay_windows_detailed() -> Vec<(u64, String, Region)> {
+    overlay::windows_detailed()
 }

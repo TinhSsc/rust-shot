@@ -23,7 +23,7 @@ mod render_tests;
 mod win32;
 pub use win32::{
     exclude, invalidate_displays, is_full_monitor, monitor_at_or_first, monitors, screen,
-    set_excluded, windows,
+    set_excluded, windows, windows_detailed,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

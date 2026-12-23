@@ -133,6 +133,7 @@ impl App {
             dy,
         ) {
             self.bar.selection = Some(new_region);
+            self.bar.selection_window = None;
             if self.bar.mode == Mode::Video
                 && self.jobs.video.is_none()
                 && self.bar.sources.selected().is_some()

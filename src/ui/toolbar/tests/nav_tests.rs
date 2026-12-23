@@ -831,3 +831,24 @@ fn switching_panel_while_open_keeps_one_surface() {
     let (out, _) = frame_at(&ctx, &mut s, t, vec![]);
     assert_eq!(big_surface(&out), 1, "new panel draws one surface");
 }
+
+#[test]
+fn switching_mode_preserves_window_identity_for_both_modes() {
+    let area = Region::between((20, 30), (420, 330)).unwrap();
+    let mut s = State {
+        mode: Mode::Photo,
+        selection: Some(area),
+        selection_window: Some(77),
+        ..Default::default()
+    };
+    s.switch_mode(Mode::Video);
+    assert_eq!(s.selection, Some(area));
+    assert_eq!(s.selection_window, Some(77));
+    assert_eq!(
+        s.sources.selected().unwrap().identity.as_deref(),
+        Some("77")
+    );
+    s.switch_mode(Mode::Photo);
+    assert_eq!(s.selection, Some(area));
+    assert_eq!(s.selection_window, Some(77));
+}

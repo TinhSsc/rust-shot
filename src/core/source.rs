@@ -207,17 +207,28 @@ impl SourceGroup {
         true
     }
     pub fn update_selected(&mut self, area: Region) -> bool {
+        self.update_selected_source(area, None)
+    }
+    /// Updates the selected source area and window identity together. A
+    /// window identity is kept only when the caller passes one.
+    pub fn update_selected_source(&mut self, area: Region, identity: Option<String>) -> bool {
         let Some(id) = self.selected else {
             return false;
         };
         let Some(index) = self.sources.iter().position(|s| s.id == id) else {
             return false;
         };
-        if self.sources[index].area == area {
+        if self.sources[index].area == area && self.sources[index].identity == identity {
             return false;
         }
         self.push_undo();
         self.sources[index].area = area;
+        self.sources[index].identity = identity;
+        if identity.is_some() {
+            self.sources[index].kind = SourceKind::Window;
+        } else if self.sources[index].kind == SourceKind::Window {
+            self.sources[index].kind = SourceKind::Region;
+        }
         true
     }
     #[cfg(test)]

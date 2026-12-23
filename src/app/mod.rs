@@ -197,6 +197,7 @@ impl App {
             return;
         }
         self.jobs.pending = None;
+        self.jobs.pending_window = None;
         self.bar.countdown = None;
         self.tray_hidden = true;
         self.temp_open = false;

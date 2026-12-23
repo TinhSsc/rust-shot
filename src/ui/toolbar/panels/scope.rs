@@ -109,6 +109,8 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     ) {
         a.scope_kind = ScopeKind::Region;
         a.scope_sub = None;
+        a.pending_window = None;
+        a.selection_window = None;
         a.panel = Panel::None;
         a.selecting = true;
         a.folded = false;
@@ -136,6 +138,8 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         t.screen,
     ) {
         a.scope_kind = ScopeKind::Screen;
+        a.pending_window = None;
+        a.selection_window = None;
         cmd = Some(Command::Select(super::platform_screen()));
     }
     if super::platform_monitors().len() >= 2
@@ -170,6 +174,8 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     ) {
         a.scope_kind = ScopeKind::Recent;
         a.scope_sub = None;
+        a.pending_window = None;
+        a.selection_window = None;
         if let Some(r) = recent {
             cmd = Some(Command::Select(r));
         }
@@ -211,10 +217,16 @@ fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         if a.windows.is_empty() {
             ui.label(crate::i18n::text(vi).no_available_windows);
         }
-        for (name, r) in &a.windows {
+        let mut picked = None;
+        for (i, (name, r)) in a.windows.iter().enumerate() {
             if choice(ui, &p, Icon::Window, name, *r) {
-                cmd = Some(Command::Select(*r));
+                picked = Some((*r, a.window_ids.get(i).copied()));
+                break;
             }
+        }
+        if let Some((r, id)) = picked {
+            a.pending_window = id.filter(|id| *id != 0);
+            cmd = Some(Command::Select(r));
         }
     } else {
         for (i, r) in super::platform_monitors().into_iter().enumerate() {

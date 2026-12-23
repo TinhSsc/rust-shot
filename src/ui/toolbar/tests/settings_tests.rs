@@ -607,3 +607,31 @@ fn settings_search_aligns_with_content_when_sidebar_expanded() {
         "search bar must start after the sidebar column"
     );
 }
+
+#[test]
+fn window_choice_commits_hwnd_identity_and_reset_clears_it() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::Scope,
+        scope_sub: Some(ScopeKind::Window),
+        ..Default::default()
+    };
+    a.prefs.lang = Language::Vi;
+    a.prefs.reduce_motion = true;
+    let r = Region::between((-300, 40), (0, 240)).unwrap();
+    a.windows.push(("Cửa sổ thử".into(), r));
+    a.window_ids.push(9001);
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let title = text_rect(&out, "Cửa sổ thử");
+    assert!(
+        matches!(click_at(&ctx, &mut a, title.center()), Some(Command::Select(area)) if area == r)
+    );
+    assert_eq!(a.scope_kind, ScopeKind::Window);
+    assert_eq!(a.pending_window, Some(9001));
+    a.pending_window = None;
+    a.selection_window = Some(9001);
+    a.reset_scope();
+    assert_eq!(a.selection_window, None);
+    assert_eq!(a.pending_window, None);
+}

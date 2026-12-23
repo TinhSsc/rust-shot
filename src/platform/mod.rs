@@ -9,6 +9,7 @@ pub mod overlay;
 pub mod package;
 pub mod recycle;
 pub mod tooltips;
+pub mod window_capture;
 
 pub(crate) mod bitmap;
 mod mask;

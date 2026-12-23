@@ -1,7 +1,14 @@
 use crate::Region;
 use std::ptr::null_mut;
 use std::sync::{OnceLock, RwLock};
-use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::{
+        Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS},
+        Gdi::*,
+    },
+    UI::WindowsAndMessaging::*,
+};
 pub fn set_excluded(hwnd: HWND, excluded: bool) -> bool {
     let wanted = if excluded {
         WDA_EXCLUDEFROMCAPTURE
@@ -105,29 +112,68 @@ pub(super) fn from_rect(r: RECT) -> Region {
 }
 struct Scan {
     bounds: Region,
-    list: Vec<(String, Region)>,
+    list: Vec<(u64, String, Region)>,
 }
-pub fn windows() -> Vec<(String, Region)> {
+fn frame_bounds(hwnd: HWND) -> Option<RECT> {
+    let mut rect: RECT = unsafe { std::mem::zeroed() };
+    let extended = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+            &mut rect as *mut _ as *mut _,
+            std::mem::size_of::<RECT>() as u32,
+        )
+    };
+    if extended < 0 || rect.right <= rect.left || rect.bottom <= rect.top {
+        if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
+            return None;
+        }
+    }
+    (rect.right > rect.left && rect.bottom > rect.top).then_some(rect)
+}
+fn cloaked(hwnd: HWND) -> bool {
+    let mut value = 0u32;
+    let hr = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            &mut value as *mut _ as *mut _,
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    hr >= 0 && value != 0
+}
+/// Visible top-level windows with their HWND identity and visible frame.
+/// Skips hidden, minimized, cloaked, tool and own-process windows.
+pub fn windows_detailed() -> Vec<(u64, String, Region)> {
     unsafe extern "system" fn add(hwnd: HWND, data: LPARAM) -> BOOL {
         let scan = &mut *(data as *mut Scan);
-        let mut rect = std::mem::zeroed();
-        if IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 && GetWindowRect(hwnd, &mut rect) != 0
-        {
-            let mut pid = 0;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid != std::process::id() {
-                let capacity = GetWindowTextLengthW(hwnd).clamp(0, 32767) + 1;
-                let mut title = vec![0u16; capacity as usize];
-                let len = GetWindowTextW(hwnd, title.as_mut_ptr(), capacity);
-                if len == 0 {
-                    return 1;
-                }
-                let r = from_rect(rect);
-                if let Some(area) = r.intersection(scan.bounds) {
-                    scan.list
-                        .push((String::from_utf16_lossy(&title[..len as usize]), area));
-                }
-            }
+        if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 || cloaked(hwnd) {
+            return 1;
+        }
+        if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW) != 0 {
+            return 1;
+        }
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == std::process::id() {
+            return 1;
+        }
+        let Some(rect) = frame_bounds(hwnd) else {
+            return 1;
+        };
+        let capacity = GetWindowTextLengthW(hwnd).clamp(0, 32767) + 1;
+        let mut title = vec![0u16; capacity as usize];
+        let len = GetWindowTextW(hwnd, title.as_mut_ptr(), capacity);
+        if len == 0 {
+            return 1;
+        }
+        if let Some(area) = from_rect(rect).intersection(scan.bounds) {
+            scan.list.push((
+                hwnd as u64,
+                String::from_utf16_lossy(&title[..len as usize]),
+                area,
+            ));
         }
         1
     }
@@ -139,6 +185,12 @@ pub fn windows() -> Vec<(String, Region)> {
         EnumWindows(Some(add), &mut scan as *mut _ as _);
     }
     scan.list
+}
+pub fn windows() -> Vec<(String, Region)> {
+    windows_detailed()
+        .into_iter()
+        .map(|(_, title, area)| (title, area))
+        .collect()
 }
 #[cfg(test)]
 mod tests {
