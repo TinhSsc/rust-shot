@@ -5,6 +5,7 @@ impl App {
         let Some(area) = self.jobs.photos.remove(&id) else {
             return;
         };
+        self.jobs.photo_windows.remove(&id);
         let out = match out {
             Ok(o) => o,
             Err(e) => {

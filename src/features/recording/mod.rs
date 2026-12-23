@@ -6,7 +6,7 @@ mod encode;
 mod encoder;
 mod feed;
 mod pump;
-pub use desktop::Grabber;
+pub use desktop::Capturer;
 pub fn warm_encoder_probe() {
     encoder::warm_after(std::time::Duration::from_millis(1500));
 }
@@ -32,13 +32,13 @@ pub fn record(
     control: Control,
     settings: &Settings,
     t: &Text,
+    window: Option<u64>,
 ) -> Result<String, String> {
     r.w &= !1;
     r.h &= !1;
-    let grabber = Grabber::new();
-    encode(r, path, control, settings, t, |frame| {
-        grabber.grab(frame, r, settings.show_cursor)
-    })
+    let mut grabber =
+        Capturer::new(r, window, settings.show_cursor).map_err(|_| t.capture_fail.to_owned())?;
+    encode(r, path, control, settings, t, |frame| grabber.grab(frame))
 }
 
 #[cfg(test)]

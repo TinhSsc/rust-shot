@@ -7,6 +7,8 @@ pub(crate) struct Bitmap {
     old: HGDIOBJ,
     bits: *mut u32,
     len: usize,
+    w: i32,
+    h: i32,
 }
 impl Bitmap {
     pub fn new(w: i32, h: i32) -> io::Result<Self> {
@@ -52,8 +54,13 @@ impl Bitmap {
                 old,
                 bits: bits.cast(),
                 len,
+                w,
+                h,
             })
         }
+    }
+    pub fn size(&self) -> (i32, i32) {
+        (self.w, self.h)
     }
     pub fn pixels(&mut self) -> &mut [u32] {
         unsafe {

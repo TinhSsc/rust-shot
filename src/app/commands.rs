@@ -163,9 +163,11 @@ impl App {
             }
             Command::Cancel => {
                 self.jobs.pending = None;
+                self.jobs.pending_window = None;
                 self.bar.countdown = None;
                 self.bar.selecting = true;
                 self.bar.panel = Panel::None;
+                self.bar.pending_window = None;
             }
             Command::Start => {
                 if self.bar.can_start() {
@@ -177,17 +179,23 @@ impl App {
             Command::Select(r) => {
                 self.bar.folded = false;
                 self.bar.panel = Panel::None;
+                let window = self.bar.pending_window.take();
+                self.bar.selection_window = window;
                 if self.jobs.video.is_some() {
                     self.bar.set_mode(Mode::Photo)
                 }
                 if self.bar.accept_region(r) {
                     if self.bar.mode == Mode::Video && self.jobs.video.is_none() {
-                        if self.bar.sources.selected().is_some() {
-                            self.bar.sources.update_selected(r);
+                        let identity = window.map(|id| id.to_string());
+                        let kind = if identity.is_some() {
+                            crate::core::source::SourceKind::Window
                         } else {
-                            self.bar
-                                .sources
-                                .add(crate::core::source::SourceKind::Region, r, None);
+                            crate::core::source::SourceKind::Region
+                        };
+                        if self.bar.sources.selected().is_some() {
+                            self.bar.sources.update_selected_source(r, identity);
+                        } else {
+                            self.bar.sources.add(kind, r, identity);
                         }
                     }
                     self.request(r);

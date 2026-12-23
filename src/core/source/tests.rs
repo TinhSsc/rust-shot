@@ -90,3 +90,16 @@ fn output_count_for_source_mode() {
     assert_eq!(g.expected_outputs(Merged), 1);
     assert_eq!(g.expected_outputs(Both), 3);
 }
+
+#[test]
+fn update_selected_source_keeps_or_clears_window_identity() {
+    let mut g = SourceGroup::new();
+    g.add(SourceKind::Window, r(0, 0, 100, 100), Some("42".into()));
+    assert!(g.update_selected_source(r(5, 5, 100, 100), Some("42".into())));
+    assert_eq!(g.selected().unwrap().identity.as_deref(), Some("42"));
+    assert_eq!(g.selected().unwrap().kind, SourceKind::Window);
+    assert!(!g.update_selected_source(r(5, 5, 100, 100), Some("42".into())));
+    assert!(g.update_selected_source(r(5, 5, 100, 100), None));
+    assert_eq!(g.selected().unwrap().identity, None);
+    assert_eq!(g.selected().unwrap().kind, SourceKind::Region);
+}

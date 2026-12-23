@@ -2,7 +2,7 @@ use super::kinds::*;
 use super::paint::{
     animated_panel, animated_width, panel_instant, PanelKey, PanelPaint, PanelSize,
 };
-use super::{overlay_windows, shortcuts, Failure};
+use super::{overlay_windows_detailed, shortcuts, Failure};
 use crate::core::clock::Snapshot;
 use crate::settings::preferences::Preferences;
 use crate::{Mode, Region};
@@ -56,6 +56,13 @@ pub struct State {
     pub processing: bool,
     pub processing_since: Option<Instant>,
     pub windows: Vec<(String, Region)>,
+    /// HWND identity parallel to `windows`; 0 means no window identity.
+    pub window_ids: Vec<u64>,
+    /// Window identity picked from the scope list and not committed yet.
+    pub pending_window: Option<u64>,
+    /// Window identity of the current selection, kept only for Cửa sổ scope.
+    pub selection_window: Option<u64>,
+    pub photo_window: Option<u64>,
     pub moving_nav: bool,
     pub notice_at: Option<Instant>,
     pub notice_last: Option<Instant>,
@@ -101,6 +108,7 @@ impl State {
         }
         self.selection = None;
         self.photo_draft = None;
+        self.selection_window = None;
         self.dragging = false;
         if !keep_source {
             self.source = None;
@@ -147,7 +155,12 @@ impl State {
         self.section = false;
         self.confirm = None;
         if self.panel == Panel::Scope {
-            self.windows = overlay_windows();
+            let detailed = overlay_windows_detailed();
+            self.window_ids = detailed.iter().map(|(id, _, _)| *id).collect();
+            self.windows = detailed
+                .into_iter()
+                .map(|(_, title, area)| (title, area))
+                .collect();
             self.scope_sub = None;
         }
     }
@@ -213,6 +226,8 @@ impl State {
     pub fn reset_scope(&mut self) {
         self.scope_kind = ScopeKind::Region;
         self.store_scope_for_mode(self.mode, ScopeKind::Region);
+        self.pending_window = None;
+        self.selection_window = None;
     }
     pub fn switch_mode(&mut self, target: Mode) {
         if self.panel == Panel::Scope {
@@ -222,24 +237,41 @@ impl State {
         if target == self.mode {
             return;
         }
+        let identity = self.selection_window.map(|id| id.to_string());
         match self.mode {
-            Mode::Photo => self.photo_draft = self.selection,
+            Mode::Photo => {
+                self.photo_draft = self.selection;
+                self.photo_window = self.selection_window;
+            }
             Mode::Video => {
                 if let Some(r) = self.selection {
-                    if self.sources.selected().is_some() {
-                        self.sources.update_selected(r);
+                    let kind = if identity.is_some() {
+                        crate::core::source::SourceKind::Window
                     } else {
-                        self.sources
-                            .add(crate::core::source::SourceKind::Region, r, None);
+                        crate::core::source::SourceKind::Region
+                    };
+                    if self.sources.selected().is_some() {
+                        self.sources.update_selected_source(r, identity.clone());
+                    } else {
+                        self.sources.add(kind, r, identity.clone());
                     }
                 }
             }
         }
         self.set_mode(target);
-        self.selection = match target {
-            Mode::Photo => self.photo_draft,
-            Mode::Video => self.sources.selected().map(|s| s.area),
-        };
+        match target {
+            Mode::Photo => {
+                self.selection = self.photo_draft;
+                self.selection_window = self.photo_window;
+            }
+            Mode::Video => {
+                let selected = self.sources.selected();
+                self.selection = selected.map(|s| s.area);
+                self.selection_window = selected
+                    .and_then(|s| s.identity.as_deref())
+                    .and_then(|id| id.parse::<u64>().ok());
+            }
+        }
     }
     pub fn starting(&self) -> bool {
         self.status

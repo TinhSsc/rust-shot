@@ -2,16 +2,16 @@ use crate::{platform::bitmap::Bitmap, Region};
 use std::{mem, ptr::null_mut};
 use windows_sys::Win32::{Graphics::Gdi::*, UI::WindowsAndMessaging::*};
 
-pub struct Grabber {
+struct Grabber {
     desktop: HDC,
 }
 impl Grabber {
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self {
             desktop: unsafe { GetDC(null_mut()) },
         }
     }
-    pub fn grab(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {
+    fn grab(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {
         self.grab_with(frame, r, cursor)
     }
     fn grab_with(&self, frame: &mut Bitmap, r: Region, cursor: bool) -> bool {
@@ -69,6 +69,41 @@ impl Drop for Grabber {
             unsafe {
                 ReleaseDC(null_mut(), self.desktop);
             }
+        }
+    }
+}
+
+/// Recording capture backend chosen strictly by the selected scope: a window
+/// uses WGC by HWND, everything else uses screen pixels via BitBlt.
+pub struct Capturer {
+    area: Region,
+    cursor: bool,
+    source: Source,
+}
+
+enum Source {
+    Screen(Grabber),
+    Window(crate::platform::window_capture::WindowCapturer),
+}
+
+impl Capturer {
+    pub fn new(area: Region, window: Option<u64>, cursor: bool) -> Result<Self, String> {
+        let source = match window {
+            Some(hwnd) => Source::Window(crate::platform::window_capture::WindowCapturer::new(
+                hwnd, cursor,
+            )?),
+            None => Source::Screen(Grabber::new()),
+        };
+        Ok(Self {
+            area,
+            cursor,
+            source,
+        })
+    }
+    pub fn grab(&mut self, frame: &mut Bitmap) -> bool {
+        match &mut self.source {
+            Source::Screen(grabber) => grabber.grab(frame, self.area, self.cursor),
+            Source::Window(capturer) => capturer.grab(frame),
         }
     }
 }

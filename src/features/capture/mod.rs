@@ -29,6 +29,23 @@ pub fn screenshot(area: Region, t: &crate::i18n::Text) -> Result<RgbaImage, Stri
     }
     Ok(rgba_from_pixels(bitmap.pixels(), w as u32, h as u32))
 }
+
+/// Captures a single window by identity with Windows Graphics Capture so
+/// occluding windows are not included. No screen-region fallback is used.
+pub fn screenshot_window(
+    hwnd: u64,
+    area: Region,
+    t: &crate::i18n::Text,
+) -> Result<RgbaImage, String> {
+    let (w, h) = (area.w, area.h);
+    let mut bitmap = crate::platform::bitmap::Bitmap::new(w, h).map_err(|e| e.to_string())?;
+    let mut capturer = crate::platform::window_capture::WindowCapturer::new(hwnd, false)
+        .map_err(|_| t.capture_fail.to_owned())?;
+    if !capturer.grab(&mut bitmap) {
+        return Err(t.capture_fail.into());
+    }
+    Ok(rgba_from_pixels(bitmap.pixels(), w as u32, h as u32))
+}
 pub(crate) fn rgba_from_pixels(pixels: &[u32], w: u32, h: u32) -> RgbaImage {
     let raw = unsafe { std::slice::from_raw_parts(pixels.as_ptr().cast::<u8>(), pixels.len() * 4) };
     let mut bytes = raw.to_vec();

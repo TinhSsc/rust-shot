@@ -266,13 +266,15 @@ impl App {
             if left.is_zero() {
                 self.bar.countdown = None;
                 let (mode, r, _, prefs) = self.jobs.pending.take().unwrap();
-                self.start(mode, r, prefs);
+                let window = self.jobs.pending_window.take();
+                self.start(mode, r, prefs, window);
             } else {
                 crate::ui::repaint::after(ctx, countdown_delay(left));
             }
         }
         if self.hidden && self.jobs.pending.is_some() {
             self.jobs.pending = None;
+            self.jobs.pending_window = None;
             self.bar.countdown = None;
         }
     }

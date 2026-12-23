@@ -20,6 +20,10 @@ pub struct Video {
 pub struct Jobs {
     pub video: Option<Video>,
     pub photos: HashMap<u64, Region>,
+    /// Window identity per pending photo job; missing means screen-region capture.
+    pub photo_windows: HashMap<u64, u64>,
+    /// Window identity waiting with a countdown in `pending`.
+    pub pending_window: Option<u64>,
     pub next: u64,
     pub file_ops: usize,
     pub pending: Option<(Mode, Region, Instant, Preferences)>,
@@ -63,6 +67,7 @@ impl App {
         crate::logging::event("SESSION", "lock");
         self.was_visible_before_lock = !self.hidden;
         self.jobs.pending = None;
+        self.jobs.pending_window = None;
         self.bar.countdown = None;
         self.anchor = None;
         self.bar.dragging = false;
@@ -92,6 +97,7 @@ impl App {
     pub(super) fn session_ending(&mut self) {
         crate::logging::event("SESSION", "ending");
         self.jobs.pending = None;
+        self.jobs.pending_window = None;
         self.bar.countdown = None;
         if self.jobs.video.is_some() {
             self.stop_video();
@@ -144,6 +150,7 @@ impl App {
         {
             return;
         }
+        let window = self.bar.selection_window;
         if mode == Mode::Photo {
             if self.bar.prefs.remember_area && self.jobs.video.is_none() {
                 self.bar.prefs.area = Some(r);
@@ -168,11 +175,12 @@ impl App {
             if !p.allow_self_capture {
                 self.overlay.hide();
             }
-            self.start(mode, r, p.clone())
+            self.start(mode, r, p.clone(), window)
         } else {
             self.overlay.selection(Some(r));
             self.bar.folded = false;
             self.bar.countdown = Some(seconds.into());
+            self.jobs.pending_window = window;
             self.jobs.pending = Some((
                 mode,
                 r,
@@ -224,7 +232,7 @@ impl App {
         }
     }
 
-    pub(super) fn start(&mut self, mode: Mode, r: Region, p: Preferences) {
+    pub(super) fn start(&mut self, mode: Mode, r: Region, p: Preferences, window: Option<u64>) {
         let video = mode == Mode::Video;
         if video && self.jobs.video.is_some() {
             return;
@@ -308,6 +316,9 @@ impl App {
                 self.bar.restore_video();
             }
             self.jobs.photos.insert(id, r);
+            if let Some(hwnd) = window {
+                self.jobs.photo_windows.insert(id, hwnd);
+            }
         }
         if hide_when_exclusion_unavailable(self.overlay.excluded, self.bar.prefs.allow_self_capture)
         {
@@ -333,7 +344,11 @@ impl App {
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
                         let grab_region = pl.source;
-                        let grabber = recording::Grabber::new();
+                        let mut capturer =
+                            recording::Capturer::new(grab_region, window, show_cursor).ok();
+                        let mut grab = |bmp: &mut crate::platform::bitmap::Bitmap| {
+                            capturer.as_mut().is_some_and(|c| c.grab(bmp))
+                        };
                         let audio_meta: Vec<(
                             String,
                             crate::core::export::Container,
@@ -359,13 +374,11 @@ impl App {
                                 control,
                                 statuses,
                                 *t,
-                                |bmp| grabber.grab(bmp, grab_region, show_cursor),
+                                &mut grab,
                                 p.keep_source,
                             )
                         } else {
-                            recording::multi::run(pl, control, statuses, *t, |bmp| {
-                                grabber.grab(bmp, grab_region, show_cursor)
-                            })
+                            recording::multi::run(pl, control, statuses, *t, &mut grab)
                         };
                         let mut out = out;
                         let live = audio_live.lock().ok().and_then(|mut g| g.take());
@@ -399,7 +412,7 @@ impl App {
                         bus.send(Action::Session(id, out));
                     }
                     None => {
-                        let result = recording::record(r, &path, control, &p.video, t);
+                        let result = recording::record(r, &path, control, &p.video, t, window);
                         let live = audio_live.lock().ok().and_then(|mut g| g.take());
                         if let Some(live) = live {
                             let tracks = live.stop();
@@ -420,7 +433,11 @@ impl App {
                     }
                 }
             } else {
-                let result = capture::screenshot(r, t).map(|img| {
+                let captured = match window {
+                    Some(hwnd) => capture::screenshot_window(hwnd, r, t),
+                    None => capture::screenshot(r, t),
+                };
+                let result = captured.map(|img| {
                     bus.send(Action::Captured(id, r));
                     capture::Output::deliver_with(
                         img,
