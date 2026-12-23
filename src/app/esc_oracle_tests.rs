@@ -31,7 +31,10 @@ impl EscModel {
         let before = self.snap;
         let s = &mut self.snap;
         match d {
-            EscDecision::None | EscDecision::CaptureEscape => {}
+            EscDecision::None => {}
+            // App::escape_key returns for capture so the capture UI consumes Esc
+            // and cancels capture in the same pass (features/shortcuts/ui/capture.rs).
+            EscDecision::CaptureEscape => s.capture_active = false,
             EscDecision::ClearConfirmAll => s.confirm_all = false,
             EscDecision::ClosePopover => s.has_popover = false,
             EscDecision::CloseScopeSub => s.has_scope_sub = false,
@@ -69,12 +72,10 @@ impl EscModel {
             return None;
         }
         let before = self.apply(d);
-        if d != EscDecision::CaptureEscape {
-            assert_ne!(
-                self.snap, before,
-                "non-None decision phai tien mot lop: {d:?}"
-            );
-        }
+        assert_ne!(
+            self.snap, before,
+            "non-None decision phai tien mot lop: {d:?}"
+        );
         Some(esc_layer(d))
     }
 }

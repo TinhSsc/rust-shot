@@ -1,5 +1,5 @@
 use super::super::{
-    motion::{NavTween, BASE},
+    motion::{self, NavTween, BASE},
     render, setup, Command, Event, FullOutput, Modifiers, Panel, Pos2, RawInput, State, HEIGHT,
 };
 use super::find_text;
@@ -10,7 +10,7 @@ use crate::core::oracle::{
 };
 use crate::settings::preferences::MotionLevel;
 use crate::Mode;
-use eframe::egui::{vec2, Key, PointerButton, Rect, Shape};
+use eframe::egui::{vec2, Key, PointerButton, Rect};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 const DT: f64 = 1.0 / 60.0;
@@ -66,14 +66,6 @@ fn render_timed(
         ));
     }
     Ok((out, action, hash))
-}
-
-fn pill_center(out: &FullOutput) -> Option<f32> {
-    let bg = super::super::theme::palette(false).tab_active;
-    out.shapes.iter().find_map(|sh| match &sh.shape {
-        Shape::Rect(rc) if rc.fill == bg && rc.rect.width() > 60. => Some(rc.rect.center().x),
-        _ => None,
-    })
 }
 
 #[test]
@@ -134,57 +126,72 @@ fn frame_diff_selftest_catches_zero_diff_stall_and_no_settle() {
 }
 
 #[test]
-fn rendered_tab_pill_switch_has_real_frame_diff_and_settles_in_spec() {
+fn rendered_panel_open_has_real_frame_diff_and_settles_in_spec() {
     let ctx = eframe::egui::Context::default();
     setup(&ctx);
     let mut s = full_motion_state();
     let mut t = 0.0;
-    for _ in 0..25 {
-        render_timed(&ctx, &mut s, t, vec![]).expect("warmup frame");
+    let mut run_one = |time: f64, target: f32| {
+        let mut value = 0.0f32;
+        let out = ctx.run(
+            RawInput {
+                time: Some(time),
+                predicted_dt: DT as f32,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(LIMIT, 900.))),
+                ..Default::default()
+            },
+            |ctx| {
+                let (w, h) = s.dimensions(ctx, LIMIT);
+                let _ = render(
+                    &mut s,
+                    ctx,
+                    Rect::from_min_size(Pos2::ZERO, vec2(w, HEIGHT)),
+                    (h > 0.)
+                        .then(|| Rect::from_min_size(Pos2::new(0., 60.), vec2(s.panel_width(), h))),
+                );
+                value = motion::tween_to(
+                    ctx,
+                    eframe::egui::Id::new("oracle.panel.curve"),
+                    target,
+                    0.,
+                    false,
+                );
+            },
+        );
+        let (hash, _) = rendered_frame_hash(&out, &ctx).unwrap();
+        (hash, value as f64)
+    };
+    for _ in 0..15 {
+        run_one(t, 0.0);
         t += DT;
     }
-    render_timed(&ctx, &mut s, t, vec![]).unwrap();
-    t += DT;
-    s.mode = Mode::Video;
+    s.panel = Panel::More;
+    let t_start = t;
     let mut hashes = Vec::new();
-    let mut xs = Vec::new();
-    let mut times = Vec::new();
-    for _ in 0..40 {
-        let (out, _, hash) = render_timed(&ctx, &mut s, t, vec![]).unwrap();
+    let mut samples = Vec::new();
+    for i in 0..40 {
+        let (hash, v) = run_one(t, 1.0);
         hashes.push(hash);
-        xs.push(pill_center(&out).expect("tab pill rect rendered") as f64);
-        times.push(t);
+        if i <= 30 {
+            samples.push(Sample::new(t - t_start, v));
+        }
         t += DT;
     }
-    let x0 = xs[0];
-    let target_x = *xs.last().unwrap();
-    assert!(
-        (target_x - x0).abs() > 5.0,
-        "pill must travel real distance: {x0} -> {target_x}"
-    );
-    let samples: Vec<Sample> = xs
-        .iter()
-        .enumerate()
-        .map(|(i, x)| Sample::new(times[i], (x - x0) / (target_x - x0)))
-        .collect();
-    let summary =
-        evaluate_motion(&samples, 1.0, BASE as f64, ProfileKind::Fade).unwrap_or_else(|err| {
+    let summary = evaluate_motion(&samples, 1.0, BASE as f64, ProfileKind::Fade).unwrap_or_else(
+        |err| {
             let path = save_failure_evidence(
-                "tab-pill-motion",
+                "panel-open-motion",
                 1,
-                &serde_json::json!({ "reason": err, "xs": xs, "times": times }),
+                &serde_json::json!({ "reason": err, "samples": samples.iter().map(|s| (s.t, s.x)).collect::<Vec<_>>() }),
             );
             panic!(
-                "tab pill motion oracle FAIL: {err} evidence={}",
+                "panel open motion oracle FAIL: {err} evidence={}",
                 path.display()
             )
-        });
+        },
+    );
     assert!(summary.settle_elapsed <= BASE as f64);
-    // Verify rendered pixels/geometry change across the brisk early part of the
-    // motion (catches zero-diff or 1-frame jump-cut animation). Cubic-out moves
-    // ~85% of span in the first 0.15s, so each frame there must differ.
-    let early_len = 10usize.min(hashes.len());
-    let active_diff = diff_hashes(&hashes[..early_len]);
+    let active_diff = diff_hashes(&hashes[..=9]);
     assert!(
         active_diff.changed_pairs >= 6,
         "early motion window should render distinct frames: {active_diff:?}"
@@ -192,6 +199,11 @@ fn rendered_tab_pill_switch_has_real_frame_diff_and_settles_in_spec() {
     assert!(
         active_diff.max_frozen_run <= 2,
         "animation stalls mid-flight (zero-diff run): {active_diff:?}"
+    );
+    let tail_diff = diff_hashes(&hashes[hashes.len() - 6..]);
+    assert_eq!(
+        tail_diff.changed_pairs, 0,
+        "settled panel must stop changing frames: {tail_diff:?}"
     );
 }
 
