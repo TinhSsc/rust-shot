@@ -99,6 +99,22 @@ impl SimState {
     fn visibility(&self) -> Visibility {
         resolve_visibility(self.hidden, self.tray_hidden, self.temp_open)
     }
+
+    fn hide_if_restorable(&mut self) {
+        let restore_ok = can_hide(self.tray_ok, self.hotkey_show_ok);
+        if restore_ok && close_action(CloseAction::Hide, restore_ok) == WindowAction::HideWindow {
+            self.hidden = true;
+            self.tray_hidden = true;
+            self.temp_open = false;
+        }
+    }
+
+    fn show_now(&mut self) {
+        self.hidden = false;
+        self.tray_hidden = false;
+        self.minimized = false;
+        self.quitting = false;
+    }
 }
 
 fn apply_event(s: &mut SimState, ev: SimEvent) {

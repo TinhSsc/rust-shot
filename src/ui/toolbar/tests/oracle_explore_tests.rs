@@ -417,8 +417,8 @@ fn static_nav_tab_labels_do_not_overlap_and_stay_inside_bar() {
         render_timed(&ctx, &mut s, i as f64 * DT, vec![]).unwrap();
     }
     let (out, _, _) = render_timed(&ctx, &mut s, 10.0, vec![]).unwrap();
-    let r_photo = find_text(&out, "Ảnh");
-    let r_video = find_text(&out, "Video");
+    let r_photo = find_text(&out, "Ảnh").expect("label Anh rendered");
+    let r_video = find_text(&out, "Video").expect("label Video rendered");
     assert!(
         overlap_pairs(&[r_photo, r_video]).is_empty(),
         "tab labels overlap"
