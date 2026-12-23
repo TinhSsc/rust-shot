@@ -245,6 +245,7 @@ fn blit_frame(
     if dst.len() < dw as usize * dh as usize || pitch < sw as usize * 4 {
         return false;
     }
+    let opaque = u32::MAX << 24;
     unsafe {
         for y in 0..dh as usize {
             let sy = (y as u64 * sh as u64 / dh as u64) as usize;
@@ -253,12 +254,12 @@ fn blit_frame(
             if sw == dw && sh == dh {
                 std::ptr::copy_nonoverlapping(row, out, dw as usize);
                 for x in 0..dw as usize {
-                    *out.add(x) |= 0xFF00_0000;
+                    *out.add(x) |= opaque;
                 }
             } else {
                 for x in 0..dw as usize {
                     let sx = (x as u64 * sw as u64 / dw as u64) as usize;
-                    *out.add(x) = *row.add(sx) | 0xFF00_0000;
+                    *out.add(x) = *row.add(sx) | opaque;
                 }
             }
         }

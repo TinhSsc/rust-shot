@@ -841,6 +841,11 @@ fn switching_mode_preserves_window_identity_for_both_modes() {
         selection_window: Some(77),
         ..Default::default()
     };
+    s.sources.add(
+        crate::core::source::SourceKind::Window,
+        area,
+        Some("77".into()),
+    );
     s.switch_mode(Mode::Video);
     assert_eq!(s.selection, Some(area));
     assert_eq!(s.selection_window, Some(77));
