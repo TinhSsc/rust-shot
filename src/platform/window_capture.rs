@@ -137,24 +137,22 @@ impl WindowCapturer {
     }
 
     fn copy(&mut self, captured: &Direct3D11CaptureFrame, frame: &mut Bitmap) -> bool {
-        if let Ok(content) = captured.ContentSize() {
-            if content.Width > 0
-                && content.Height > 0
-                && (content.Width != self.size.Width || content.Height != self.size.Height)
-            {
-                if self
-                    .pool
-                    .Recreate(
-                        &self.winrt_device,
-                        DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                        2,
-                        content,
-                    )
-                    .is_ok()
-                {
-                    self.size = content;
-                }
-            }
+        let content = captured.ContentSize().ok().filter(|c| {
+            c.Width > 0
+                && c.Height > 0
+                && (c.Width != self.size.Width || c.Height != self.size.Height)
+        });
+        if let Some(content) = content {
+            let recreated = self
+                .pool
+                .Recreate(
+                    &self.winrt_device,
+                    DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                    2,
+                    content,
+                )
+                .is_ok();
+            self.size = if recreated { content } else { self.size };
         }
         let Ok(surface) = captured.Surface() else {
             return false;

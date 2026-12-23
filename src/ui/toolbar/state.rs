@@ -63,7 +63,6 @@ pub struct State {
     /// Window identity of the current selection, kept only for Cửa sổ scope.
     pub selection_window: Option<u64>,
     pub photo_window: Option<u64>,
-    pub video_window: Option<u64>,
     pub moving_nav: bool,
     pub notice_at: Option<Instant>,
     pub notice_last: Option<Instant>,

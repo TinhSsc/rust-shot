@@ -124,10 +124,10 @@ fn frame_bounds(hwnd: HWND) -> Option<RECT> {
             std::mem::size_of::<RECT>() as u32,
         )
     };
-    if extended < 0 || rect.right <= rect.left || rect.bottom <= rect.top {
-        if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
-            return None;
-        }
+    if (extended < 0 || rect.right <= rect.left || rect.bottom <= rect.top)
+        && unsafe { GetWindowRect(hwnd, &mut rect) } == 0
+    {
+        return None;
     }
     (rect.right > rect.left && rect.bottom > rect.top).then_some(rect)
 }
