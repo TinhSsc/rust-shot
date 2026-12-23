@@ -96,7 +96,7 @@ impl App {
         if self.jobs.video.is_some() {
             self.stop_video();
         }
-        self.quitting = true;
+        self.begin_quit();
     }
 
     /// Display or DPI change: invalidate cached geometry and clamp stored areas.

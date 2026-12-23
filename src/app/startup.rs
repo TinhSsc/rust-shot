@@ -85,9 +85,11 @@ impl App {
             setup_update: None,
             anchor: None,
             quitting: false,
+            quit_since: None,
             pos,
             offset: (0., 0.),
             previous: None,
+            panel_side: None,
             last_prefs: prefs.clone(),
             last_status: None,
             feedback: Default::default(),
@@ -116,6 +118,7 @@ impl App {
         if app.shell.errors.iter().any(Option::is_some) {
             app.shortcut_notice();
         }
+        app.shortcut_unbound_notice();
         if !autostart {
             crate::features::recording::warm_encoder_probe();
         }

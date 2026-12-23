@@ -120,6 +120,7 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     } else if n.kind == NoticeKind::Update {
         action(txt.update_view, Command::OpenUpdatePanel);
     } else if n.shortcuts {
+        action(txt.restore_shortcuts, Command::RestoreShortcuts);
         action(txt.open_shortcuts, Command::OpenShortcuts);
     } else if a.save_pending && (n.error || n.kind == NoticeKind::Warning) {
         action(txt.retry, Command::RetrySave);
