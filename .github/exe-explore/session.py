@@ -393,9 +393,12 @@ class AppSession:
                 base[k] = v
 
     def start(self, expect_visible: bool = True) -> None:
+        self.stdout_file = str(self.ev_dir / "child-stdout.txt")
+        self.stderr_file = str(self.ev_dir / "child-stderr.txt")
         self.app = win32.launch_in_job(
             str(self.exe_path), [], str(self.env_root), self.env_overrides,
             win32.JobHandle(memory_limit_mb=self.memory_limit_mb),
+            stdout_path=self.stdout_file, stderr_path=self.stderr_file,
         )
         self.pid = self.app.pid
         self.monitor = Monitor(self.pid, self.log_dir, self.ev_dir)
@@ -404,8 +407,20 @@ class AppSession:
         info = None
         while time.monotonic() < deadline:
             if not win32.process_alive(self.pid):
+                time.sleep(0.5)
                 tail = read_all_logs(self.log_dir, 6000)
-                raise ScenarioFailure("crash_startup", f"EXE thoat som khi khoi dong. Log tail:\n{tail[-1500:]}")
+                try:
+                    err_txt = Path(self.stderr_file).read_text(encoding="utf-8", errors="replace")[-3000:]
+                except Exception:
+                    err_txt = "<no stderr file>"
+                try:
+                    out_txt = Path(self.stdout_file).read_text(encoding="utf-8", errors="replace")[-1500:]
+                except Exception:
+                    out_txt = "<no stdout file>"
+                code = win32.process_exit_code(self.pid)
+                msg = f"EXE thoat som khi khoi dong (exit={code}).\nSTDERR:\n{err_txt}\nSTDOUT:\n{out_txt}\nLog tail:\n{tail[-1200:]}"
+                is_panic = ("PANIC" in tail) or ("panicked at" in err_txt)
+                raise ScenarioFailure("crash_startup", msg, is_panic)
             inst = read_json_safe(self.config_dir / "instance.json")
             if inst and inst.get("pid") == self.pid and inst.get("hwnd"):
                 info = inst

@@ -824,3 +824,55 @@ class ChaosDetected(Exception):
         self.kind = kind
         self.confirmed = confirmed
         self.sequence = sequence
+
+
+def diag_environment(env: CaseEnv) -> dict:
+    """Non-invasive startup diagnosis: capture stderr/stdout and crash event info."""
+    from session import Monitor, run_subprocess_capture
+    info = {}
+    env_cli = dict(os.environ)
+    env_cli["RUST_SHOT_CONFIG"] = str(env.work_dir / "diag-help" / "cfg")
+    env_cli["RUST_SHOT_LOG_DIR"] = str(env.work_dir / "diag-help" / "log")
+    try:
+        r = run_subprocess_capture([str(env.exe_src), "--help"], timeout=20, env=env_cli)
+        info["help"] = {"rc": r.returncode, "stdout": r.stdout[-1500:], "stderr": r.stderr[-1500:]}
+    except Exception as e:
+        info["help_error"] = str(e)
+
+    s = env.open_app("diag-gui", start=False)
+    s.stdout_file = str(s.ev_dir / "child-stdout.txt")
+    s.stderr_file = str(s.ev_dir / "child-stderr.txt")
+    try:
+        s.app = win32.launch_in_job(
+            str(s.exe_path), [], str(s.env_root), s.env_overrides,
+            win32.JobHandle(), stdout_path=s.stdout_file, stderr_path=s.stderr_file,
+        )
+        s.pid = s.app.pid
+        s.monitor = Monitor(s.pid, s.log_dir, s.ev_dir)
+        s.monitor.start()
+        time.sleep(10)
+        info["gui_alive_after_10s"] = s.alive()
+        info["gui_exit_code"] = win32.process_exit_code(s.pid)
+        info["stderr"] = Path(s.stderr_file).read_text(encoding="utf-8", errors="replace")[-4000:] if os.path.exists(s.stderr_file) else ""
+        info["stdout"] = Path(s.stdout_file).read_text(encoding="utf-8", errors="replace")[-2000:] if os.path.exists(s.stdout_file) else ""
+        info["log"] = read_all_logs(s.log_dir)[-3000:]
+        info["windows"] = [w.to_dict() for w in s.windows()]
+        s.screenshot("diag-screen")
+    finally:
+        env.close_all()
+
+    ps_cmd = (
+        "$o=@{}; "
+        "$o['opengl32']=(Get-Item C:\\Windows\\System32\\opengl32.dll).VersionInfo.ProductVersion; "
+        "$o['gpu']=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion); "
+        "$o['chrome']=@(Get-ChildItem 'C:\\Program Files\\Google\\Chrome\\Application' -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }); "
+        "$o['events']=@(Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddMinutes(-15)} -MaxEvents 60 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'rust-shot' } | Select-Object -First 6 | ForEach-Object { $_.Message.Substring(0,[Math]::Min(1200,$_.Message.Length)) }); "
+        "$o | ConvertTo-Json -Depth 5"
+    )
+    r = run_subprocess_capture(["powershell", "-Command", ps_cmd], timeout=60)
+    try:
+        info["system"] = json.loads(r.stdout) if r.stdout.strip() else {"raw": r.stdout, "err": r.stderr}
+    except Exception:
+        info["system_raw"] = r.stdout[-4000:]
+    json_write(env.ev_dir / "diag.json", info)
+    return info

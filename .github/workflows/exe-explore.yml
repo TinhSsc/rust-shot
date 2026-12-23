@@ -97,6 +97,7 @@ jobs:
         shell: pwsh
         env:
           PYTHONUNBUFFERED: "1"
+          IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
           EXE_SUITE: ${{ github.event.inputs.suite || 'all' }}
           EXE_SEEDS: ${{ github.event.inputs.seeds || '4' }}
           EXE_STEPS: ${{ github.event.inputs.explore_steps || '45' }}
@@ -104,6 +105,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $PSNativeCommandUseErrorActionPreference = $false
+          $paramsFile = Join-Path $env:GITHUB_WORKSPACE '.github\exe-explore\run-params.json'
+          if ($env:IS_DISPATCH -ne 'true' -and (Test-Path $paramsFile)) {
+            $p = Get-Content -Raw $paramsFile | ConvertFrom-Json
+            if ($p.suite) { $env:EXE_SUITE = [string]$p.suite }
+            if ($p.seeds) { $env:EXE_SEEDS = [string]$p.seeds }
+            if ($p.explore_steps) { $env:EXE_STEPS = [string]$p.explore_steps }
+            if ($p.max_minutes) { $env:EXE_MAX_MIN = [string]$p.max_minutes }
+          }
+          Write-Host "Params: suite=$env:EXE_SUITE seeds=$env:EXE_SEEDS steps=$env:EXE_STEPS max_min=$env:EXE_MAX_MIN"
           $exe = Join-Path $env:GITHUB_WORKSPACE 'target\build-cache\release\rust-shot.exe'
           $outDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-out'
           $workDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-work'

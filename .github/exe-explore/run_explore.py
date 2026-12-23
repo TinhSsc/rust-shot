@@ -308,6 +308,23 @@ def main() -> int:
     suite = args.suite.lower()
 
     results = []
+    if suite == "diag":
+        print("=== START CASE diag_environment ===", flush=True)
+        ev_dir = out_root / "cases" / "diag_environment"
+        w_dir = work_root / "diag_environment"
+        env = sc.CaseEnv("diag_environment", w_dir, ev_dir, exe_src, ff_dir, ffprobe, budget_s=180)
+        details = sc.diag_environment(env)
+        r = {
+            "name": "diag_environment", "group": "diag", "muc": "Native (diagnostic)",
+            "ket_qua": "PASS", "phan_loai": "chua_kiem_chung",
+            "evidence_rel": "cases/diag_environment",
+            "reason": f"GUI alive after 10s={details.get('gui_alive_after_10s')}, stderr={str(details.get('stderr'))[:300]}",
+            "details": details, "duration_s": round(time.monotonic() - t0, 1),
+        }
+        results.append(r)
+        summary = _flush(out_root, started_at, t0, screen_res, results, [])
+        return 0
+
     for name, groups, fn, budget, hard_clean in SUITE_CASES:
         if suite != "all" and suite not in groups:
             continue

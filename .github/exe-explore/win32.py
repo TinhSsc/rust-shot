@@ -735,10 +735,13 @@ def kill_process(pid: int) -> bool:
 
 
 class LaunchedProcess:
-    def __init__(self, pid: int, job: JobHandle, h_process: wintypes.HANDLE):
+    def __init__(self, pid: int, job: JobHandle, h_process: wintypes.HANDLE,
+                 stdout_path: str | None = None, stderr_path: str | None = None):
         self.pid = pid
         self.job = job
         self.h_process = h_process
+        self.stdout_path = stdout_path
+        self.stderr_path = stderr_path
 
     def terminate_job(self) -> None:
         self.job.terminate()
@@ -753,19 +756,31 @@ class LaunchedProcess:
 
 
 def launch_in_job(exe_path: str, args: list[str], cwd: str, env_overrides: dict[str, str],
-                  job: JobHandle) -> LaunchedProcess:
+                  job: JobHandle, stdout_path: str | None = None,
+                  stderr_path: str | None = None) -> LaunchedProcess:
     """Create process suspended, bind to kill-on-close Job Object, then resume."""
+    import msvcrt
     old_env = {k: os.environ.get(k) for k in env_overrides}
+    f_out = open(stdout_path, "wb") if stdout_path else None
+    f_err = open(stderr_path, "wb") if stderr_path else None
     try:
         for k, v in env_overrides.items():
             os.environ[k] = str(v)
         si = STARTUPINFOW()
         si.cb = ctypes.sizeof(STARTUPINFOW)
         pi = PROCESS_INFORMATION()
+        if f_out is not None and f_err is not None:
+            os.set_inheritable(f_out.fileno(), True)
+            os.set_inheritable(f_err.fileno(), True)
+            si.dwFlags |= 0x00000100  # STARTF_USESTDHANDLES
+            si.hStdOutput = wintypes.HANDLE(msvcrt.get_osfhandle(f_out.fileno()))
+            si.hStdError = wintypes.HANDLE(msvcrt.get_osfhandle(f_err.fileno()))
+            si.hStdInput = wintypes.HANDLE(0)
         cmd = f'"{exe_path}"' + (" " + " ".join(args) if args else "")
         buf = ctypes.create_unicode_buffer(cmd, len(cmd) + 1)
+        inherit = bool(f_out is not None and f_err is not None)
         ok = kernel32.CreateProcessW(
-            exe_path, buf, None, None, False, CREATE_SUSPENDED,
+            exe_path, buf, None, None, inherit, CREATE_SUSPENDED,
             None, cwd, ctypes.byref(si), ctypes.byref(pi),
         )
     finally:
@@ -774,6 +789,11 @@ def launch_in_job(exe_path: str, args: list[str], cwd: str, env_overrides: dict[
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+        # Parent closes its copies after CreateProcess; child holds its own inherited handles.
+        if f_out is not None:
+            f_out.close()
+        if f_err is not None:
+            f_err.close()
     if not ok:
         job.close()
         raise OSError(f"CreateProcessW failed: {ctypes.get_last_error()}")
@@ -792,4 +812,4 @@ def launch_in_job(exe_path: str, args: list[str], cwd: str, env_overrides: dict[
         job.close()
         raise OSError(f"ResumeThread failed: {err}")
     kernel32.CloseHandle(pi.hThread)
-    return LaunchedProcess(int(pi.dwProcessId), job, pi.hProcess)
+    return LaunchedProcess(int(pi.dwProcessId), job, pi.hProcess, stdout_path, stderr_path)
