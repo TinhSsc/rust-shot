@@ -48,11 +48,13 @@ fn render_timed(
             if !w.is_finite() || w <= 0. || !h.is_finite() || h < 0. {
                 dim_err = Some(format!("invalid dimensions w={w} h={h}"));
             }
+            let pw = s.panel_width();
+            let panel_rect = (h > 0.).then(|| Rect::from_min_size(Pos2::new(0., 60.), vec2(pw, h)));
             action = render(
                 s,
                 ctx,
                 Rect::from_min_size(Pos2::ZERO, vec2(w, HEIGHT)),
-                (h > 0.).then(|| Rect::from_min_size(Pos2::new(0., 60.), vec2(s.panel_width(), h))),
+                panel_rect,
             );
         },
     );
@@ -125,44 +127,41 @@ fn frame_diff_selftest_catches_zero_diff_stall_and_no_settle() {
     );
 }
 
+fn render_panel_frame(ctx: &eframe::egui::Context, s: &mut State, time: f64) -> (u64, f64) {
+    let mut value = 0.0f32;
+    let out = ctx.run(
+        RawInput {
+            time: Some(time),
+            predicted_dt: DT as f32,
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(LIMIT, 900.))),
+            ..Default::default()
+        },
+        |ctx| {
+            let (w, h) = s.dimensions(ctx, LIMIT);
+            let pw = s.panel_width();
+            let panel_rect = (h > 0.).then(|| Rect::from_min_size(Pos2::new(0., 60.), vec2(pw, h)));
+            let _ = render(
+                s,
+                ctx,
+                Rect::from_min_size(Pos2::ZERO, vec2(w, HEIGHT)),
+                panel_rect,
+            );
+            // Read the exact tween driving panel paint (`panel.tween`) at this frame time.
+            value = super::super::paint::animated_panel(ctx, s.panel != Panel::None, false);
+        },
+    );
+    let (hash, _) = rendered_frame_hash(&out, ctx).expect("panel frame hash");
+    (hash, value as f64)
+}
+
 #[test]
 fn rendered_panel_open_has_real_frame_diff_and_settles_in_spec() {
     let ctx = eframe::egui::Context::default();
     setup(&ctx);
     let mut s = full_motion_state();
     let mut t = 0.0;
-    let mut run_one = |time: f64, target: f32| {
-        let mut value = 0.0f32;
-        let out = ctx.run(
-            RawInput {
-                time: Some(time),
-                predicted_dt: DT as f32,
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(LIMIT, 900.))),
-                ..Default::default()
-            },
-            |ctx| {
-                let (w, h) = s.dimensions(ctx, LIMIT);
-                let _ = render(
-                    &mut s,
-                    ctx,
-                    Rect::from_min_size(Pos2::ZERO, vec2(w, HEIGHT)),
-                    (h > 0.)
-                        .then(|| Rect::from_min_size(Pos2::new(0., 60.), vec2(s.panel_width(), h))),
-                );
-                value = motion::tween_to(
-                    ctx,
-                    eframe::egui::Id::new("oracle.panel.curve"),
-                    target,
-                    0.,
-                    false,
-                );
-            },
-        );
-        let (hash, _) = rendered_frame_hash(&out, &ctx).unwrap();
-        (hash, value as f64)
-    };
     for _ in 0..15 {
-        run_one(t, 0.0);
+        render_panel_frame(&ctx, &mut s, t);
         t += DT;
     }
     s.panel = Panel::More;
@@ -170,7 +169,7 @@ fn rendered_panel_open_has_real_frame_diff_and_settles_in_spec() {
     let mut hashes = Vec::new();
     let mut samples = Vec::new();
     for i in 0..40 {
-        let (hash, v) = run_one(t, 1.0);
+        let (hash, v) = render_panel_frame(&ctx, &mut s, t);
         hashes.push(hash);
         if i <= 30 {
             samples.push(Sample::new(t - t_start, v));
