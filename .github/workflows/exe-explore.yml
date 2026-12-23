@@ -1,0 +1,157 @@
+name: EXE Explore (isolated)
+
+# Real EXE desktop testing in an isolated, ephemeral GitHub-hosted Windows VM.
+# Completely separate from ci.yml: never modifies the 427 unit tests, never runs on
+# pushes to master unless exe-explore files themselves change, and never launches
+# the app on a developer's machine (run_explore.py also enforces GITHUB_ACTIONS=true
+# plus --allow-ci-desktop).
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Nhom kiem thu: all, ui, capture, faults, perf, explore"
+        type: string
+        default: "all"
+      seeds:
+        description: "So seed kham pha ngau nhien co tai lap"
+        type: string
+        default: "4"
+      explore_steps:
+        description: "So buoc toi da moi chuoi kham pha"
+        type: string
+        default: "45"
+      max_minutes:
+        description: "Ngan sach thoi gian chay kich ban (phut)"
+        type: string
+        default: "30"
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/exe-explore.yml"
+      - ".github/exe-explore/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exe-explore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  explore:
+    name: Explore release EXE on isolated Windows runner
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target/build-cache"
+
+      - name: Fetch bundled FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging
+          & ./packaging/ffmpeg/ffmpeg.exe -version | Select-Object -First 1
+
+      - name: Build release EXE (unmodified product)
+        shell: pwsh
+        env:
+          RUST_SHOT_BUILD_ID: exe-explore-${{ github.run_number }}-${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Setup Python + Pillow
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python --version
+          python -m pip install --disable-pip-version-check --no-input pillow
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import PIL.Image, PIL.ImageGrab; print('Pillow OK', PIL.Image.__version__ if hasattr(PIL.Image, '__version__') else 'ok')"
+
+      - name: Enable Windows Error Reporting local crash dumps (isolated VM only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dumpDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-wer'
+          New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name DumpFolder -Value $dumpDir -Type String
+          Set-ItemProperty -Path $key -Name DumpType -Value 2 -Type DWord
+          Set-ItemProperty -Path $key -Name DumpCount -Value 12 -Type DWord
+          Write-Host "WER LocalDumps -> $dumpDir"
+
+      - name: Run EXE exploratory suite (isolated desktop)
+        shell: pwsh
+        env:
+          PYTHONUNBUFFERED: "1"
+          EXE_SUITE: ${{ github.event.inputs.suite || 'all' }}
+          EXE_SEEDS: ${{ github.event.inputs.seeds || '4' }}
+          EXE_STEPS: ${{ github.event.inputs.explore_steps || '45' }}
+          EXE_MAX_MIN: ${{ github.event.inputs.max_minutes || '30' }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'target\build-cache\release\rust-shot.exe'
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-out'
+          $workDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-work'
+          $werDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-wer'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          & python -u .github/exe-explore/run_explore.py `
+            --exe $exe `
+            --ffmpeg-dir (Join-Path $env:GITHUB_WORKSPACE 'packaging\ffmpeg') `
+            --work $workDir --out $outDir `
+            --suite $env:EXE_SUITE --seeds ([int]$env:EXE_SEEDS) `
+            --explore-steps ([int]$env:EXE_STEPS) --max-minutes ([double]$env:EXE_MAX_MIN) `
+            --wer-dump-dir $werDir `
+            --allow-ci-desktop 2>&1 | Tee-Object -FilePath (Join-Path $outDir 'console.log')
+          $code = $LASTEXITCODE
+          Write-Host "run_explore.py exit code: $code (0=clean/no confirmed bug, 1=confirmed bug found, 2=harness error)"
+          Set-Content -Path (Join-Path $outDir 'exit-code.txt') -Value "$code" -Encoding utf8
+          exit $code
+
+      - name: Collect leftover evidence logs and clean work dir before upload
+        if: always()
+        shell: pwsh
+        run: |
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-out'
+          $workDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-work'
+          $bundleLogs = Join-Path $outDir 'config-and-logs-snapshot'
+          New-Item -ItemType Directory -Force -Path $bundleLogs | Out-Null
+          $werDir = Join-Path $env:GITHUB_WORKSPACE 'target\exe-explore-wer'
+          if (Test-Path $werDir) {
+            Get-ChildItem $werDir -Filter *.dmp -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          }
+          if (Test-Path $workDir) {
+            Get-ChildItem $workDir -Recurse -File -Include *.log,preferences.json,instance.json -ErrorAction SilentlyContinue |
+              Select-Object -First 400 | ForEach-Object {
+                $rel = $_.FullName.Substring($workDir.Length).TrimStart('\')
+                $dst = Join-Path $bundleLogs $rel
+                New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+                Copy-Item $_.FullName $dst -Force -ErrorAction SilentlyContinue
+              }
+          }
+          # Drop VHD files from work dir so artifact never includes multi-MB virtual disks.
+          Get-ChildItem $workDir -Recurse -Filter *.vhd* -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          Write-Host 'Staged config/log snapshots for artifact.'
+
+      - name: Upload EXE exploration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-explore-results
+          path: target/exe-explore-out
+          if-no-files-found: warn
+          retention-days: 14
