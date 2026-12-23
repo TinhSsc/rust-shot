@@ -91,7 +91,7 @@ if IS_WIN:
     user32.ShowWindow.restype = wintypes.BOOL
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.PostMessageW.restype = wintypes.BOOL
-    user32.GetGuiResources.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    user32.GetGuiResources.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     user32.GetGuiResources.restype = wintypes.DWORD
     user32.SendInput.argtypes = [wintypes.UINT, ctypes.c_void_p, ctypes.c_int]
     user32.SendInput.restype = wintypes.UINT
@@ -722,8 +722,8 @@ def sample_process(pid: int, name: str = "", threads: int = 0) -> ProcessSample 
             cpu_s = (_t(2) + _t(3)) / 10_000_000.0
         handles = wintypes.DWORD(0)
         kernel32.GetProcessHandleCount(h, ctypes.byref(handles))
-        gdi = int(user32.GetGuiResources(pid, 0))
-        usr = int(user32.GetGuiResources(pid, 1))
+        gdi = int(user32.GetGuiResources(h, 0))
+        usr = int(user32.GetGuiResources(h, 1))
         return ProcessSample(
             pid=pid, name=name or "process",
             working_set_mb=round(mem.WorkingSetSize / (1024 * 1024), 1),

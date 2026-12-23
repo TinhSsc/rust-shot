@@ -476,11 +476,14 @@ class AppSession:
         # Track measured idle bar width so panel expansion doesn't skew offsets.
         if 40 <= w.height <= 54 and 250 <= w.width <= 560:
             self.nav_w = float(w.width)
+        # Source: controls.rs subtracts CLOSE_SLOT (36px) for close icon BEFORE NavLayout;
+        # close itself sits at outer width - 23 (see state.rs CLOSE_SLOT=36).
         bw = self.nav_w
-        expand = max(0.0, min(1.0, (bw - 124.0) / 282.0))
+        w_nav = max(0.0, bw - 36.0)
+        expand = max(0.0, min(1.0, (w_nav - 124.0) / 282.0))
         center = 25.0 + 29.0 * expand
         step = 36.0 + 50.0 * expand
-        shift = max(-8.0, min(132.0, bw - 406.0))
+        shift = max(-8.0, min(132.0, w_nav - 406.0))
         offsets = {
             "photo": center,
             "video": center + step,
@@ -507,9 +510,13 @@ class AppSession:
         return (round(bg["left"] + offs[target]), round(bg["top"] + 24))
 
     def panel_screen_origin(self, panel_w: float = 580.0) -> tuple[int, int]:
+        # Source: state.rs panel_anchor(width) uses w = width - CLOSE_SLOT(36), and
+        # layout.rs places panel below nav at y = nav.y + HEIGHT(48) + 6, with
+        # window.left == nav.x whenever panel.x >= nav.x (true for Settings/Folder here).
         bg = self.bar_geometry()
         w = bg.get("bar_w", self.nav_w)
-        folder_anchor = 312.0 + max(-8.0, min(96.0, w - 406.0))
+        w_nav = max(0.0, w - 36.0)
+        folder_anchor = 312.0 + max(-8.0, min(96.0, w_nav - 406.0))
         anchor_off = folder_anchor + 36.0 if panel_w >= 500 else folder_anchor
         sw, sh = win32.screen_size()
         px = int(round(bg["left"] + anchor_off - panel_w / 2))
@@ -546,6 +553,7 @@ class AppSession:
                 time.sleep(0.12)
         elif op == "click_bar":
             x, y = self.bar_pos(act["target"])
+            x += int(act.get("xoff", 0))
             win32.click(x, y)
             time.sleep(act.get("after", 0.4))
         elif op == "click_rel_bar":

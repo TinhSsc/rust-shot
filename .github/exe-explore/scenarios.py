@@ -95,7 +95,8 @@ def ui_panels_esc_and_animation(env: CaseEnv) -> dict:
     bg_open = s.bar_geometry()
     details["settings_open_window"] = {"w": bg_open.get("w"), "h": bg_open.get("h")}
     if bg_open.get("h", 0) < 150:
-        raise ScenarioFailure("settings_not_opened", f"Click Settings icon khong mo panel (h={bg_open.get('h')})")
+        s.screenshot("settings-click-miss")
+        raise ScenarioFailure("settings_not_opened", f"Click Settings icon khong mo panel (h={bg_open.get('h')})", False)
     diffs = [img_diff(anim_imgs[i], anim_imgs[i + 1])["mean_diff"] for i in range(len(anim_imgs) - 1)]
     active_diffs = diffs[:10]
     tail_diffs = diffs[-6:]
@@ -108,11 +109,11 @@ def ui_panels_esc_and_animation(env: CaseEnv) -> dict:
     if any(r > 0.75 for r in black_ratios):
         raise ScenarioFailure("black_flash", f"Man hinh quanh NAV nhay den khi mo Settings: {black_ratios}")
 
-    # Switch sidebar group (row 2 -> y offset ~103) and verify pixels in panel change.
+    # Switch sidebar group (sidebar item height 26 + 2 spacing after ~46px header/margin).
     px, py = s.panel_screen_origin(580.0)
     panel_box = (max(0, px), max(0, py), min(1919, px + 580), min(1079, py + 430))
     g0 = screen_crop(panel_box)
-    s.do({"op": "click_screen", "x": int(px + 74), "y": int(py + 103), "after": 0.6})
+    s.do({"op": "click_screen", "x": int(px + 56), "y": int(py + 86), "after": 0.6})
     s.screenshot("settings-group2")
     g1 = screen_crop(panel_box)
     details["sidebar_switch_diff"] = img_diff(g0, g1)
@@ -133,7 +134,8 @@ def ui_panels_esc_and_animation(env: CaseEnv) -> dict:
     bg_f = s.bar_geometry()
     s.screenshot("folder-panel")
     if bg_f.get("h", 0) < 100:
-        raise ScenarioFailure("folder_panel", f"Click Folder khong mo panel (h={bg_f.get('h')})")
+        s.screenshot("folder-click-miss")
+        raise ScenarioFailure("folder_panel", f"Click Folder khong mo panel (h={bg_f.get('h')})", False)
     s.do({"op": "esc", "times": 1, "after": 0.8})
     bg_f_after = s.bar_geometry()
     if bg_f_after.get("h", 999) > 90:
@@ -166,28 +168,35 @@ def ui_panels_esc_and_animation(env: CaseEnv) -> dict:
     px, py = s.panel_screen_origin(580.0)
     toggle_info = {"found": False, "key": None, "offset": None}
     base_json = read_json_safe(prefs_path)
-    # Right-aligned switch candidates in settings content column.
+    # Right-aligned switch candidates in settings content column; press Esc after a miss
+    # so any accidentally opened combo/popup does not block subsequent candidates.
     candidates = []
-    for ry in (64, 92, 120, 148, 176, 204, 232):
-        for rx in (505, 475, 445, 525):
+    for ry in (64, 88, 112, 136, 160, 184, 208, 232):
+        for rx in (505, 420, 330):
             candidates.append((rx, ry))
     for rx, ry in candidates:
         before = read_json_safe(prefs_path)
-        s.do({"op": "click_rel_panel", "rx": rx, "ry": ry, "after": 0.35, "panel_w": 580})
+        s.do({"op": "click_rel_panel", "rx": rx, "ry": ry, "after": 0.2, "panel_w": 580})
         changed = None
-        deadline = time.monotonic() + 2.0
+        deadline = time.monotonic() + 0.9
         while time.monotonic() < deadline:
             cur = read_json_safe(prefs_path)
             if isinstance(cur, dict) and isinstance(before, dict) and cur != before:
                 changed = (before, cur)
                 break
-            time.sleep(0.15)
+            time.sleep(0.12)
         if changed:
             b, c = changed
             diffs_keys = [k for k in c if b.get(k) != c.get(k)]
             toggle_info = {"found": True, "key": diffs_keys[:3], "offset": [rx, ry], "file": prefs_path.name}
             s.screenshot("setting-toggled")
             break
+        s.do({"op": "esc", "times": 1, "after": 0.15})
+        # Re-open Settings if the Esc closed the panel instead of just a popup.
+        bg_chk = s.bar_geometry()
+        if bg_chk.get("h", 0) < 150:
+            sx2, sy2 = s.bar_pos("settings")
+            s.do({"op": "click_screen", "x": sx2, "y": sy2, "after": 0.5})
         s.assert_alive_and_sane("settings toggle calibration")
     details["persisted_toggle"] = toggle_info
     s.do({"op": "esc", "times": 2, "after": 0.6})
