@@ -161,7 +161,7 @@ impl App {
                 }
             }
         } else {
-            self.quitting = false;
+            self.cancel_wait_quit();
             let error = out
                 .outputs
                 .iter()
@@ -256,7 +256,7 @@ impl App {
                 );
             }
             Err(e) => {
-                self.quitting = false;
+                self.cancel_wait_quit();
                 self.error(format!("{e} · {}", v.path.display()));
                 if !elapsed.is_zero() {
                     self.bar.source = Some(v.area);

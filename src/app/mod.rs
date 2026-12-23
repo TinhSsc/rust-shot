@@ -64,9 +64,14 @@ pub struct App {
     setup_update: Option<crate::features::update::PendingUpdate>,
     anchor: Option<((i32, i32), Option<Region>)>,
     quitting: bool,
+    /// Set when an explicit quit starts, so a stuck job cannot block exit forever.
+    quit_since: Option<Instant>,
     pos: Option<(i32, i32)>,
     offset: (f32, f32),
     previous: Option<(i32, i32)>,
+    /// Sticky above/below choice for the current panel lifecycle; prevents the
+    /// NAV from jumping sides when a panel's cached height changes mid-fade.
+    panel_side: Option<bool>,
     last_prefs: Preferences,
     feedback: feedback::Feedback,
     last_status: Option<TrayKey>,
@@ -90,6 +95,21 @@ impl App {
 
     fn can_restore_ui(&self) -> bool {
         lifecycle::can_hide(self.tray_ok, self.hotkey_show_ok)
+    }
+
+    /// Marks an explicit quit and records when it started. Repeated close
+    /// requests while waiting for work must not restart or duplicate the exit.
+    pub(super) fn begin_quit(&mut self) {
+        self.quitting = true;
+        self.quit_since.get_or_insert_with(Instant::now);
+    }
+
+    /// A failed save cancels only an app-initiated `WaitForWork` close; an
+    /// explicit user quit stays in effect so the app remains closable.
+    pub(super) fn cancel_wait_quit(&mut self) {
+        if self.quit_since.is_none() {
+            self.quitting = false;
+        }
     }
 
     fn window_action(&mut self, action: lifecycle::WindowAction) {

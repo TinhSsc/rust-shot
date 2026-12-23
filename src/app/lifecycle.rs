@@ -94,6 +94,25 @@ pub(super) fn close_reply(quitting: bool, busy: bool) -> CloseReply {
     }
 }
 
+/// Guards a repeated `close_requested` while the quit confirmation is already
+/// on screen, and lets an explicit quit finish even when a background job is
+/// stuck. Without this, `CancelClose` keeps the close flag set and every frame
+/// re-runs `request_quit()`, so the app can never close.
+pub(super) fn close_reply_after_confirm(
+    quitting: bool,
+    busy: bool,
+    confirming: bool,
+    timed_out: bool,
+) -> CloseReply {
+    if quitting && (!busy || timed_out) {
+        return CloseReply::Allow;
+    }
+    if confirming {
+        return CloseReply::Wait;
+    }
+    close_reply(quitting, busy)
+}
+
 /// Resolves the visibility state and its intent from the raw flags.
 pub(super) fn resolve_visibility(hidden: bool, tray_hidden: bool, temp_open: bool) -> Visibility {
     if !hidden {
@@ -224,6 +243,34 @@ mod tests {
         assert_eq!(close_reply(false, true), CloseReply::Handle);
         assert_eq!(close_reply(true, true), CloseReply::Wait);
         assert_eq!(close_reply(true, false), CloseReply::Allow);
+    }
+
+    #[test]
+    fn close_reply_after_confirm_does_not_repeat_quit_request_and_respects_timeout() {
+        assert_eq!(
+            close_reply_after_confirm(false, true, true, false),
+            CloseReply::Wait
+        );
+        assert_eq!(
+            close_reply_after_confirm(false, false, true, false),
+            CloseReply::Wait
+        );
+        assert_eq!(
+            close_reply_after_confirm(false, true, false, false),
+            CloseReply::Handle
+        );
+        assert_eq!(
+            close_reply_after_confirm(true, true, false, false),
+            CloseReply::Wait
+        );
+        assert_eq!(
+            close_reply_after_confirm(true, true, false, true),
+            CloseReply::Allow
+        );
+        assert_eq!(
+            close_reply_after_confirm(true, false, false, false),
+            CloseReply::Allow
+        );
     }
 
     #[test]

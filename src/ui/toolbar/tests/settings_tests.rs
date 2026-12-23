@@ -589,3 +589,21 @@ fn icon_visibility_setting_is_searchable_and_translated() {
     assert_eq!(vi.hide_to_tray, "Chạy ẩn");
     assert_eq!(en.hide_to_tray, "Run hidden");
 }
+
+#[test]
+fn settings_search_aligns_with_content_when_sidebar_expanded() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.prefs.sidebar_collapsed = false;
+    s.panel(Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let sidebar = text_rect(&out, "Chung");
+    let search = text_rect(&out, "Tìm cài đặt...");
+    assert!(
+        search.min.x > sidebar.max.x,
+        "search bar must start after the sidebar column"
+    );
+}

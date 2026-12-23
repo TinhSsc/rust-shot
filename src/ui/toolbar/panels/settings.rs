@@ -76,7 +76,14 @@ fn settings_header(
         close_x - 14.
     };
     let search_right = buttons_left - 8.;
-    let search_left_min = r.left() + 78.;
+    // With an expanded sidebar, start the search bar at the content column so
+    // the header lines up with the two-column body instead of straddling the
+    // sidebar separator. When collapsed or narrow, keep the compact title+search row.
+    let search_left_min = if show_sidebar && !collapsed {
+        r.left() + 148. + 12.
+    } else {
+        r.left() + 78.
+    };
     let available = (search_right - search_left_min).max(0.);
     let searching = if available >= 80. {
         let rect = Rect::from_min_size(

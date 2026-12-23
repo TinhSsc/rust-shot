@@ -69,7 +69,7 @@ impl App {
             kind,
             NoticeKind::Error | NoticeKind::Pending | NoticeKind::Decision
         ) {
-            self.quitting = false;
+            self.cancel_wait_quit();
         }
         let now = Instant::now();
         let total = Duration::from_secs(self.bar.prefs.seconds.into());
@@ -143,6 +143,33 @@ impl App {
             None,
         );
         // notice_kind always pushes a warning, so this is the notice just created.
+        if let Some(n) = self.bar.notices.last_mut() {
+            n.shortcuts = true;
+        }
+    }
+    /// Warns once at startup when the saved profile has effectively lost its
+    /// default hotkeys (only zero or one core action still active), so the user
+    /// can restore them in one click instead of assuming the keys are broken.
+    pub(super) fn shortcut_unbound_notice(&mut self) {
+        use crate::core::shortcuts::Id;
+        let active = [Id::Shot, Id::Record, Id::Pause, Id::Show]
+            .into_iter()
+            .filter(|id| {
+                let item = self.bar.prefs.shortcuts.get(*id);
+                item.enabled && self.bar.prefs.shortcuts.binding(*id).is_some()
+            })
+            .count();
+        if active > 1 {
+            return;
+        }
+        let t = self.bar.prefs.lang.text();
+        self.notice_kind(
+            NoticeKind::Warning,
+            t.shortcuts_unbound.to_owned(),
+            t.shortcuts_unbound_desc.to_owned(),
+            None,
+            None,
+        );
         if let Some(n) = self.bar.notices.last_mut() {
             n.shortcuts = true;
         }

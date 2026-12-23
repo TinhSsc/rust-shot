@@ -68,7 +68,7 @@ impl App {
             Command::Exit => {
                 self.stop_video();
                 self.bar.panel = Panel::None;
-                self.quitting = true;
+                self.begin_quit();
             }
             Command::RecoverVideo => {
                 let Some(source) = self.bar.failed_video.clone() else {
@@ -133,6 +133,18 @@ impl App {
                 self.bar.group = crate::ui::toolbar::SHORTCUTS_GROUP;
                 self.bar.section = false;
                 self.bar.notices.retain(|n| !n.shortcuts);
+            }
+            Command::RestoreShortcuts => {
+                let before = self.bar.prefs.shortcuts.clone();
+                let mut change = crate::features::shortcuts::ops::restore_all(&before);
+                for id in crate::core::shortcuts::Id::ALL {
+                    if crate::core::shortcuts::default_text(id).is_some() {
+                        change.after.get_mut(id).enabled = true;
+                    }
+                }
+                self.bar.prefs.shortcuts = change.after;
+                self.bar.notices.retain(|n| !n.shortcuts);
+                crate::logging::event("SHORTCUT", "restore-defaults");
             }
             Command::UninstallApp => {
                 if !crate::platform::open::uri("ms-settings:appsfeatures") {

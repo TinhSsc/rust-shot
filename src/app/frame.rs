@@ -15,8 +15,18 @@ impl eframe::App for App {
             .bus
             .dragging
             .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
+        let timed_out = self
+            .quit_since
+            .is_some_and(|at| at.elapsed() >= Duration::from_secs(5));
+        let quit_ready = self.quitting && (!self.jobs.busy() || timed_out);
         if ctx.input(|i| i.viewport().close_requested()) {
-            match lifecycle::close_reply(self.quitting, self.jobs.busy()) {
+            let confirming = self.bar.panel == Panel::Quit || self.bar.confirm_open();
+            match lifecycle::close_reply_after_confirm(
+                self.quitting,
+                self.jobs.busy(),
+                confirming,
+                timed_out,
+            ) {
                 lifecycle::CloseReply::Allow => return,
                 lifecycle::CloseReply::Wait => {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -37,7 +47,7 @@ impl eframe::App for App {
             }
             self.event(a)
         }
-        if self.quitting && !self.jobs.busy() {
+        if quit_ready {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }

@@ -75,6 +75,7 @@ pub enum Command {
     CheckUpdate,
     OpenUpdatePanel,
     OpenShortcuts,
+    RestoreShortcuts,
     UninstallApp,
     OpenUrl(String),
 }

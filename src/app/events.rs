@@ -408,6 +408,9 @@ impl App {
         }
     }
     pub(super) fn request_quit(&mut self) {
+        if self.quitting || self.bar.panel == Panel::Quit {
+            return;
+        }
         crate::logging::event("EXIT", "quit-requested");
         let pending_photo = self
             .bar
@@ -420,7 +423,7 @@ impl App {
             failed_video: self.bar.failed_video.is_some(),
         });
         match plan {
-            lifecycle::ExitPlan::ExitNow => self.quitting = true,
+            lifecycle::ExitPlan::ExitNow => self.begin_quit(),
             lifecycle::ExitPlan::ConfirmStopAndSave => {
                 self.window_action(lifecycle::WindowAction::ShowWindow);
                 self.bar.panel = Panel::Quit;

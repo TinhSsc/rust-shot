@@ -50,9 +50,14 @@ impl App {
             let below = b.y + b.h - nav.y - height - px(6.);
             let above = nav.y - b.y - px(6.);
             let h = px(h).min(above.max(below)).max(1);
+            // Choose the side once per panel lifecycle. Re-evaluating `below >= h`
+            // on every frame flips the panel across the NAV when its cached height
+            // changes during fade-out, which makes the whole NAV jump.
+            let side = panel_side(below, h, self.panel_side);
+            self.panel_side = Some(side);
             Region {
                 x: (anchor - w / 2).clamp(b.x, b.x + b.w - w),
-                y: if below >= h {
+                y: if side {
                     nav.y + height + px(6.)
                 } else {
                     nav.y - h - px(6.)
@@ -61,6 +66,9 @@ impl App {
                 h,
             }
         });
+        if panel.is_none() {
+            self.panel_side = None;
+        }
         if self.hidden {
             if let Some(out) = self.hidden_panel_layout(b, panel, s) {
                 return out;
@@ -138,5 +146,36 @@ impl App {
                 egui::vec2(r.w as f32 / s, r.h as f32 / s),
             )),
         ))
+    }
+}
+
+/// Decides once whether a panel sits below or above the NAV, then keeps that
+/// side for the whole panel lifecycle. A sticky side keeps the container's top
+/// edge (and therefore the NAV's local position) stable while the cached panel
+/// height changes during fade-in/out, preventing the NAV from jumping.
+fn panel_side(below: i32, h: i32, sticky: Option<bool>) -> bool {
+    sticky.unwrap_or(below >= h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panel_side_stays_fixed_through_panel_height_changes() {
+        let below = 900;
+        let first = panel_side(below, 420, None);
+        assert!(!first, "large panel should open above the NAV");
+        assert_eq!(
+            panel_side(below, 120, Some(first)),
+            first,
+            "shrinking cached height must not flip the panel across the NAV"
+        );
+        assert_eq!(panel_side(below, 1, Some(first)), first);
+    }
+
+    #[test]
+    fn panel_side_prefers_below_when_space_allows() {
+        assert!(panel_side(800, 420, None));
     }
 }

@@ -128,12 +128,14 @@ impl Registry {
     }
 
     pub fn sync(&mut self, set: &Shortcuts) {
+        // Priority bindings use the keyboard hook, so they must stay active
+        // even when RegisterHotKey itself is unavailable.
+        crate::platform::hotkey_override::set_overrides(set.overrides());
         let Some(manager) = self.manager.as_ref() else {
             self.bound.clear();
             self.errors = Default::default();
             return;
         };
-        crate::platform::hotkey_override::set_overrides(set.overrides());
         let want = Self::wanted(set);
         self.errors = Default::default();
         for hotkey in Self::stale(&self.bound, &want) {
@@ -166,6 +168,7 @@ impl Registry {
     /// leaves the currently working shortcuts untouched.
     pub fn apply(&mut self, _before: &Shortcuts, after: &Shortcuts) -> Result<(), Failure> {
         let Some(manager) = self.manager.as_ref() else {
+            crate::platform::hotkey_override::set_overrides(after.overrides());
             return Ok(());
         };
         let want = Self::wanted(after);
