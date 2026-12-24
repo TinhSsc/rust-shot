@@ -54,7 +54,7 @@ pub(crate) fn bg_texture(ui: &Ui, path: &std::path::Path) -> Option<TextureHandl
 
 pub(crate) fn thumbnail(ui: &Ui, a: &Ctx, index: usize, rect: Rect) {
     let (tex, size) = source_texture(ui, a);
-    let (ow, oh, _) = output_size(a, index);
+    let (ow, oh) = output_frame(a, index).known().unwrap_or((1920, 1080));
     let comp = a.prefs.export.draft.outputs[index].comp();
     let rect = editor::canvas_rect(rect, (ow, oh));
     let bg = match &comp.background {
