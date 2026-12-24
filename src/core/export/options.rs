@@ -86,9 +86,6 @@ pub enum Quality {
     Custom,
 }
 impl Quality {
-    pub fn all() -> [Self; 4] {
-        [Self::Saving, Self::Standard, Self::High, Self::VeryHigh]
-    }
     pub fn all_quick() -> [Self; 6] {
         [
             Self::Saving,
