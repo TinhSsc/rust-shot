@@ -304,23 +304,36 @@ mod tests {
         });
         let out = box_blur(&img, 2);
         let r = 2i64;
+        // Naive separable convolution with clamped coordinates, matching the
+        // original two-pass definition (sum then divide by window size per pass).
+        let mut horiz = [[0f32; 3]; 63];
         for y in 0..7i64 {
             for x in 0..9i64 {
-                let mut vert = [0f32; 3];
+                let mut sum = [0f32; 3];
+                for k in -r..=r {
+                    let xx = (x + k).clamp(0, 8);
+                    let p = img.get_pixel(xx as u32, y as u32);
+                    for c in 0..3 {
+                        sum[c] += p[c] as f32;
+                    }
+                }
+                horiz[(y * 9 + x) as usize] = [sum[0] / 5., sum[1] / 5., sum[2] / 5.];
+            }
+        }
+        for y in 0..7i64 {
+            for x in 0..9i64 {
+                let mut sum = [0f32; 3];
                 for k in -r..=r {
                     let yy = (y + k).clamp(0, 6);
-                    for kx in -r..=r {
-                        let xx = (x + kx).clamp(0, 8);
-                        let p = img.get_pixel(xx as u32, yy as u32);
-                        for c in 0..3 {
-                            vert[c] += p[c] as f32 / 5.;
-                        }
+                    let p = horiz[(yy * 9 + x) as usize];
+                    for c in 0..3 {
+                        sum[c] += p[c];
                     }
                 }
                 let expected = [
-                    (vert[0] / 5.) as u8,
-                    (vert[1] / 5.) as u8,
-                    (vert[2] / 5.) as u8,
+                    (sum[0] / 5.) as u8,
+                    (sum[1] / 5.) as u8,
+                    (sum[2] / 5.) as u8,
                 ];
                 let got = out.get_pixel(x as u32, y as u32);
                 assert_eq!([got[0], got[1], got[2]], expected, "pixel ({x},{y})");
