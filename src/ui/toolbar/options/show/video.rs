@@ -14,12 +14,7 @@ pub(super) fn group_2(
     let mut cmd = None;
     anchor(ui, "video.top", |ui| {
         ui.label(RichText::new(t.recording_section).strong().size(13.));
-        ui.horizontal_wrapped(|ui| {
-            ui.add_sized([90., 28.], Label::new(t.source_rate));
-            for f in [30, 60] {
-                ui.selectable_value(&mut p.video.fps, f, format!("{f} FPS"));
-            }
-        });
+        source_rate_row(ui, p, pp, vi);
         if crate::ui::toolbar::panels::toggle_row(ui, pp, None, t.show_pointer, p.video.show_cursor)
         {
             p.video.show_cursor = !p.video.show_cursor;
@@ -291,22 +286,120 @@ fn device_name(
             .unwrap_or_else(|| t.default.to_owned()),
     }
 }
-fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+fn source_rate_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
     use crate::core::export::Quality;
-    let fps = p.video.fps.max(30);
-    let current = p.export.draft.common_quality();
-    ui.horizontal(|ui| {
-        ui.label(crate::i18n::text(vi).quick_quality);
-        for q in Quality::all() {
-            let selected = current == q;
-            if ui.selectable_label(selected, q.label(vi)).clicked() && !selected {
-                p.export.draft.set_quality(None, q, None, fps);
-            }
+    let t = crate::i18n::text(vi);
+    const PRESETS: [u32; 5] = [24, 30, 60, 120, 144];
+    let custom = !PRESETS.contains(&p.video.fps);
+    let selected = if custom {
+        t.source_rate_custom.to_owned()
+    } else {
+        format!("{} FPS", p.video.fps)
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.add_sized([90., 28.], Label::new(t.source_rate));
+        let mut picked: Option<u32> = None;
+        combo("source-rate")
+            .selected_text(selected)
+            .width(120.)
+            .show_ui(ui, |ui| {
+                for f in PRESETS {
+                    if ui
+                        .selectable_label(p.video.fps == f, format!("{f} FPS"))
+                        .clicked()
+                    {
+                        picked = Some(f);
+                    }
+                }
+                if ui.selectable_label(custom, t.source_rate_custom).clicked() {
+                    picked = Some(if custom { p.video.fps } else { 60 });
+                }
+            });
+        if let Some(f) = picked {
+            p.video.fps = f.clamp(1, 240);
+            p.export.draft.set_quality(
+                None,
+                p.export.draft.common_quality(),
+                None,
+                p.video.fps.max(1),
+            );
         }
-        if current == Quality::Custom {
-            ui.label(Quality::Custom.label(vi));
+        if custom {
+            let mut fps = p.video.fps;
+            if ui
+                .add(DragValue::new(&mut fps).range(1..=240).speed(1.))
+                .changed()
+            {
+                p.video.fps = fps;
+            }
+            ui.label("FPS");
         }
     });
+    if p.video.fps > 60 {
+        ui.label(
+            RichText::new(t.source_rate_hint)
+                .size(11.)
+                .color(pp.warning),
+        );
+    }
+}
+
+fn quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    use crate::core::export::Quality;
+    let fps = p.video.fps.max(1);
+    let t = crate::i18n::text(vi);
+    let current = p.export.draft.common_quality();
+    let selected = current.label(vi).to_owned();
+    let mut picked: Option<Quality> = None;
+    ui.horizontal(|ui| {
+        ui.label(t.quick_quality);
+        combo("quick-quality")
+            .selected_text(selected)
+            .width(150.)
+            .show_ui(ui, |ui| {
+                for q in Quality::all_quick() {
+                    if ui.selectable_label(current == q, q.label(vi)).clicked() {
+                        picked = Some(q);
+                    }
+                }
+                if ui
+                    .selectable_label(current == Quality::Custom, Quality::Custom.label(vi))
+                    .clicked()
+                {
+                    picked = Some(Quality::Custom);
+                }
+            });
+    });
+    if let Some(q) = picked {
+        p.export.draft.set_quality(None, q, None, fps);
+    }
+}
+
+fn intermediate_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
+    use crate::core::export::Intermediate;
+    let t = crate::i18n::text(vi);
+    ui.horizontal(|ui| {
+        ui.label(t.intermediate_quality);
+        let mut picked = p.video.intermediate;
+        combo("intermediate")
+            .selected_text(p.video.intermediate.label(vi))
+            .width(140.)
+            .show_ui(ui, |ui| {
+                for i in Intermediate::all() {
+                    ui.selectable_value(&mut picked, i, i.label(vi));
+                }
+            });
+        if picked != p.video.intermediate {
+            p.video.intermediate = picked;
+        }
+    });
+    if p.video.intermediate != Intermediate::Fast {
+        ui.label(
+            RichText::new(t.intermediate_warning)
+                .size(11.)
+                .color(pp.warning),
+        );
+    }
 }
 
 fn keep_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {

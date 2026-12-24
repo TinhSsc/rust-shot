@@ -121,7 +121,7 @@ impl State {
             && self.export.large
     }
     pub fn source_fps(&self) -> u32 {
-        self.prefs.video.fps.max(30)
+        self.prefs.video.fps.max(1)
     }
     pub fn idle(prefs: Preferences) -> Self {
         Self {

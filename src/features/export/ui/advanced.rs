@@ -120,7 +120,7 @@ pub(crate) fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, in
                 row_label(ui, p, a.prefs.lang.text().bitrate);
                 let mut kbps = a.prefs.export.draft.outputs[index].encode.video_kbps;
                 if ui
-                    .add(DragValue::new(&mut kbps).range(100..=100_000).speed(100.))
+                    .add(DragValue::new(&mut kbps).range(100..=200_000).speed(100.))
                     .changed()
                 {
                     let out = &mut a.prefs.export.draft.outputs[index];

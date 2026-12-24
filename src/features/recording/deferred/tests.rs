@@ -58,6 +58,7 @@ fn make_plan(dir: &std::path::Path, suffix: &str, mode: RunMode) -> ResolvedPlan
             source_mode: crate::core::source::SourceMode::Auto,
             merge_layout: crate::core::source::MergeLayout::Grid,
             vi: true,
+            intermediate: crate::core::export::Intermediate::Fast,
         },
     )
     .unwrap()

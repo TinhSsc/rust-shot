@@ -113,7 +113,6 @@ pub(super) fn window_app_group(
             p.startup = !p.startup;
         }
     });
-    None
 }
 
 fn launch_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
@@ -355,15 +354,50 @@ pub(super) fn group_1(
             }
         });
         if p.format != "png" {
-            slider(
-                ui,
-                crate::i18n::text(vi).quality,
-                &mut p.quality,
-                1..=100,
-                "%",
-            );
+            photo_quality_row(ui, p, vi);
         }
     });
     scroll_target(ui, "photo.advanced", resp.header_response.rect);
     None
+}
+
+fn photo_quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
+    let t = crate::i18n::text(vi);
+    const PRESETS: [u8; 4] = [80, 90, 95, 100];
+    let custom = !PRESETS.contains(&p.quality);
+    let selected = if custom {
+        t.custom_quality.to_owned()
+    } else {
+        format!("{}%", p.quality)
+    };
+    ui.horizontal(|ui| {
+        ui.label(t.quality);
+        let mut picked: Option<u8> = None;
+        combo("photo-quality")
+            .selected_text(selected)
+            .width(120.)
+            .show_ui(ui, |ui| {
+                for q in PRESETS {
+                    if ui
+                        .selectable_label(p.quality == q, format!("{q}%"))
+                        .clicked()
+                    {
+                        picked = Some(q);
+                    }
+                }
+                if ui.selectable_label(custom, t.custom_quality).clicked() {
+                    picked = Some(if custom { p.quality } else { 90 });
+                }
+            });
+        if let Some(q) = picked {
+            p.quality = q;
+        }
+        if custom {
+            ui.add(
+                Slider::new(&mut p.quality, 1..=100)
+                    .suffix("%")
+                    .show_value(true),
+            );
+        }
+    });
 }

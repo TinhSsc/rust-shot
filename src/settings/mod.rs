@@ -19,6 +19,8 @@ pub struct Settings {
     pub mic_volume: u8,
     pub system_volume: u8,
     pub split_track: bool,
+    #[serde(default)]
+    pub intermediate: crate::core::export::Intermediate,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -39,6 +41,7 @@ impl Default for Settings {
             mic_volume: 80,
             system_volume: 80,
             split_track: false,
+            intermediate: crate::core::export::Intermediate::Fast,
             extra: Default::default(),
         }
     }

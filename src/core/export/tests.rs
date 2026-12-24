@@ -260,3 +260,93 @@ fn quality_presets_map_crf_and_keep_other_fields() {
     assert_eq!(out.encode.rate, RateControl::Crf(18));
     assert_eq!(Quality::High.crf(Codec::Vp9), Some(28));
 }
+
+fn test_input(dir: &std::path::Path) -> crate::core::export::resolve::PlanInput {
+    crate::core::export::resolve::PlanInput {
+        source: crate::Region {
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        },
+        sources: Vec::new(),
+        source_fps: 30,
+        dir: dir.to_path_buf(),
+        prefix: "rust-shot".into(),
+        session: "20261214-103000-a7".into(),
+        probe: ProbeCache::default(),
+        source_mode: crate::core::source::SourceMode::Auto,
+        merge_layout: crate::core::source::MergeLayout::Grid,
+        vi: true,
+        intermediate: Intermediate::Fast,
+    }
+}
+
+#[test]
+fn quality_extreme_and_lossless_use_crf_without_touching_verified_table() {
+    assert!(Quality::High
+        .verified_kbps(1920, 1080, 30, Codec::H264, "libx264")
+        .is_some());
+    assert_eq!(
+        Quality::Extreme.verified_kbps(1920, 1080, 30, Codec::H264, "libx264"),
+        None
+    );
+    assert_eq!(
+        Quality::Lossless.verified_kbps(1920, 1080, 30, Codec::H264, "libx264"),
+        None
+    );
+    assert_eq!(Quality::Extreme.crf(Codec::H264), Some(12));
+    assert_eq!(Quality::Extreme.crf(Codec::Vp9), Some(17));
+    assert_eq!(Quality::Lossless.crf(Codec::H264), Some(0));
+    assert_eq!(Quality::from_level("extreme"), Quality::Extreme);
+    assert_eq!(Quality::from_level("lossless"), Quality::Lossless);
+    assert_eq!(Quality::Extreme.level(), "extreme");
+    assert_eq!(Quality::Lossless.level(), "lossless");
+    assert_eq!(Quality::all_quick().len(), 6);
+    assert!(Quality::Extreme.kbps(1920, 1080, 30) > Quality::VeryHigh.kbps(1920, 1080, 30));
+}
+
+#[test]
+fn speed_preset_and_encode_fields_reach_ffmpeg_args() {
+    let mut o =
+        crate::core::export::catalog::draft_from_preset("youtube.high", "a", "a", true).unwrap();
+    o.encode.preset = SpeedPreset::Slow;
+    o.encode.tune = Tune::Film;
+    o.encode.pixel_format = PixelFormat::Yuv444p;
+    o.encode.profile = Profile::High444;
+    let dir = std::env::temp_dir().join("rust-shot-args-test");
+    let _ = std::fs::create_dir_all(&dir);
+    let input = test_input(&dir);
+    let mut set = ExportSet::default();
+    set.outputs = vec![o];
+    let plan = crate::core::export::resolve::resolve(&set, &input).unwrap();
+    let args = plan.outputs[0].ffmpeg_args();
+    assert!(args.contains(&"-preset".into()));
+    assert!(args.contains(&"slow".into()));
+    assert!(args.contains(&"-tune".into()));
+    assert!(args.contains(&"film".into()));
+    assert!(args.contains(&"yuv444p".into()));
+    assert!(args.contains(&"-profile:v".into()));
+    assert!(args.contains(&"high444".into()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn lossless_forces_cpu_and_qp_zero() {
+    let mut o =
+        crate::core::export::catalog::draft_from_preset("youtube.high", "a", "a", true).unwrap();
+    o.encode.encoder = Encoder::Gpu;
+    o.encode.lossless = true;
+    o.encode.rate = RateControl::Crf(0);
+    let dir = std::env::temp_dir().join("rust-shot-lossless-test");
+    let _ = std::fs::create_dir_all(&dir);
+    let input = test_input(&dir);
+    let mut set = ExportSet::default();
+    set.outputs = vec![o];
+    let plan = crate::core::export::resolve::resolve(&set, &input).unwrap();
+    let p = &plan.outputs[0];
+    assert_eq!(p.encoder, "libx264");
+    let args = p.ffmpeg_args();
+    assert!(args.contains(&"-qp".into()));
+    let _ = std::fs::remove_dir_all(&dir);
+}

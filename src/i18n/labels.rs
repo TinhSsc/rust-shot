@@ -1,7 +1,10 @@
 use super::Language;
 use crate::core::export::validate::IssueCode;
 use crate::core::export::OutputDraft;
-use crate::core::export::{Background, Encoder, FrameLayout, Quality};
+use crate::core::export::{
+    Background, Encoder, FrameLayout, Intermediate, PixelFormat, Profile, Quality, ScaleFilter,
+    SpeedPreset, Tune,
+};
 use crate::core::shortcuts::Id;
 use crate::core::shortcuts::Problem;
 use crate::settings::preferences::{LoadIssue, MotionLevel};
@@ -16,8 +19,104 @@ pub fn quality(q: Quality, lang: Language) -> &'static str {
         (Quality::High, Language::En) => "High",
         (Quality::VeryHigh, Language::Vi) => "Rất cao",
         (Quality::VeryHigh, Language::En) => "Very high",
+        (Quality::Extreme, Language::Vi) => "Cực cao",
+        (Quality::Extreme, Language::En) => "Extreme",
+        (Quality::Lossless, Language::Vi) => "Tối đa (Lossless)",
+        (Quality::Lossless, Language::En) => "Max (Lossless)",
         (Quality::Custom, Language::Vi) => "Tuỳ chỉnh",
         (Quality::Custom, Language::En) => "Custom",
+    }
+}
+
+pub fn speed_preset(p: SpeedPreset, lang: Language) -> &'static str {
+    use SpeedPreset::*;
+    match (p, lang) {
+        (Auto, Language::Vi) => "Tự động",
+        (Auto, Language::En) => "Automatic",
+        (Ultrafast, _) => "Ultrafast",
+        (Superfast, _) => "Superfast",
+        (Veryfast, _) => "Veryfast",
+        (Faster, _) => "Faster",
+        (Fast, _) => "Fast",
+        (Medium, _) => "Medium",
+        (Slow, _) => "Slow",
+        (Slower, _) => "Slower",
+        (Veryslow, _) => "Veryslow",
+        (P1, _) => "p1",
+        (P2, _) => "p2",
+        (P3, _) => "p3",
+        (P4, _) => "p4",
+        (P5, _) => "p5",
+        (P6, _) => "p6",
+        (P7, _) => "p7",
+        (Realtime, Language::Vi) => "Thời gian thực",
+        (Realtime, Language::En) => "Realtime",
+        (Good, Language::Vi) => "Tốt",
+        (Good, Language::En) => "Good",
+        (Best, Language::Vi) => "Tốt nhất",
+        (Best, Language::En) => "Best",
+    }
+}
+
+pub fn tune(t: Tune, lang: Language) -> &'static str {
+    match (t, lang) {
+        (Tune::None, Language::Vi) => "Không",
+        (Tune::None, Language::En) => "None",
+        (Tune::Film, Language::Vi) => "Phim",
+        (Tune::Film, Language::En) => "Film",
+        (Tune::Animation, Language::Vi) => "Hoạt hình",
+        (Tune::Animation, Language::En) => "Animation",
+        (Tune::Grain, Language::Vi) => "Hạt phim",
+        (Tune::Grain, Language::En) => "Grain",
+        (Tune::StillImage, Language::Vi) => "Tĩnh",
+        (Tune::StillImage, Language::En) => "Still image",
+        (Tune::FastDecode, Language::Vi) => "Mã hóa nhanh",
+        (Tune::FastDecode, Language::En) => "Fast decode",
+    }
+}
+
+pub fn pixel_format(p: PixelFormat, lang: Language) -> &'static str {
+    match (p, lang) {
+        (PixelFormat::Auto, Language::Vi) => "Tự động",
+        (PixelFormat::Auto, Language::En) => "Automatic",
+        (PixelFormat::Yuv420p10le, _) => "yuv420p10le (10-bit)",
+        (PixelFormat::Yuv444p, _) => "yuv444p (4:4:4)",
+        (PixelFormat::Yuva420p, _) => "yuva420p (alpha)",
+        (PixelFormat::Yuv420p, _) => "yuv420p (8-bit)",
+    }
+}
+
+pub fn profile(p: Profile, lang: Language) -> &'static str {
+    match (p, lang) {
+        (Profile::Auto, Language::Vi) => "Tự động",
+        (Profile::Auto, Language::En) => "Automatic",
+        (Profile::High, _) => "High",
+        (Profile::High444, _) => "High 4:4:4",
+        (Profile::Vp90, _) => "Profile 0",
+        (Profile::Vp91, _) => "Profile 1",
+        (Profile::Vp92, _) => "Profile 2",
+        (Profile::Vp93, _) => "Profile 3",
+    }
+}
+
+pub fn scale_filter(s: ScaleFilter, lang: Language) -> &'static str {
+    match (s, lang) {
+        (ScaleFilter::Bicubic, Language::Vi) => "Bicubic (mặc định)",
+        (ScaleFilter::Bicubic, Language::En) => "Bicubic (default)",
+        (ScaleFilter::Lanczos, Language::Vi) => "Lanczos (sắc nét hơn)",
+        (ScaleFilter::Lanczos, Language::En) => "Lanczos (sharper)",
+        (ScaleFilter::Bilinear, _) => "Bilinear",
+    }
+}
+
+pub fn intermediate(i: Intermediate, lang: Language) -> &'static str {
+    match (i, lang) {
+        (Intermediate::Fast, Language::Vi) => "Nhanh",
+        (Intermediate::Fast, Language::En) => "Fast",
+        (Intermediate::High, Language::Vi) => "Chất lượng cao",
+        (Intermediate::High, Language::En) => "High quality",
+        (Intermediate::Lossless, Language::Vi) => "Lossless",
+        (Intermediate::Lossless, Language::En) => "Lossless",
     }
 }
 
@@ -272,16 +371,30 @@ pub fn issue_code(code: IssueCode, lang: Language) -> String {
         (IssueCode::OddSize, Language::En) => "Size must be even".into(),
         (IssueCode::SizeRange, Language::Vi) => "Kích thước ngoài khoảng 16–7680".into(),
         (IssueCode::SizeRange, Language::En) => "Size outside 16–7680".into(),
-        (IssueCode::BadFps, Language::Vi) => "FPS ngoài khoảng 1–120".into(),
-        (IssueCode::BadFps, Language::En) => "FPS outside 1–120".into(),
+        (IssueCode::BadFps, Language::Vi) => "FPS ngoài khoảng 1–240".into(),
+        (IssueCode::BadFps, Language::En) => "FPS outside 1–240".into(),
         (IssueCode::FpsAboveSource(at), Language::Vi) => {
             format!("FPS đích cao hơn nguồn ({at} fps)")
         }
         (IssueCode::FpsAboveSource(at), Language::En) => {
             format!("Target FPS is above the source ({at} fps)")
         }
-        (IssueCode::BadBitrate, Language::Vi) => "Bitrate ngoài khoảng 100–100000 kb/s".into(),
-        (IssueCode::BadBitrate, Language::En) => "Bitrate outside 100–100000 kbps".into(),
+        (IssueCode::PixelFormatUnsupported, Language::Vi) => {
+            "Pixel format không hợp với codec/encoder này".into()
+        }
+        (IssueCode::PixelFormatUnsupported, Language::En) => {
+            "Pixel format is not supported by this codec/encoder".into()
+        }
+        (IssueCode::TuneUnsupported, Language::Vi) => "Tune chỉ dùng cho H.264".into(),
+        (IssueCode::TuneUnsupported, Language::En) => "Tune is H.264 only".into(),
+        (IssueCode::LosslessNeedsCpu, Language::Vi) => {
+            "Lossless dùng CPU tự động; GPU có thể bỏ qua tệp này".into()
+        }
+        (IssueCode::LosslessNeedsCpu, Language::En) => {
+            "Lossless falls back to CPU; GPU may skip this file".into()
+        }
+        (IssueCode::BadBitrate, Language::Vi) => "Bitrate ngoài khoảng 100–200000 kb/s".into(),
+        (IssueCode::BadBitrate, Language::En) => "Bitrate outside 100–200000 kbps".into(),
         (IssueCode::BadCrf(q), Language::Vi) => format!("CRF {q} ngoài khoảng cho phép"),
         (IssueCode::BadCrf(q), Language::En) => format!("CRF {q} is out of range"),
         (IssueCode::BadGop, Language::Vi) => "GOP phải là 0 (tự động) hoặc 1–1200 khung".into(),

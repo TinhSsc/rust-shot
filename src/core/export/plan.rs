@@ -32,6 +32,21 @@ pub struct OutputPlan {
     pub final_path: PathBuf,
     #[serde(default)]
     pub sources: Vec<Region>,
+    #[serde(default)]
+    pub preset: SpeedPreset,
+    #[serde(default = "default_cpu_used")]
+    pub cpu_used: u8,
+    #[serde(default)]
+    pub tune: Tune,
+    #[serde(default)]
+    pub pixel_format: PixelFormat,
+    #[serde(default)]
+    pub profile: Profile,
+    #[serde(default)]
+    pub lossless: bool,
+}
+fn default_cpu_used() -> u8 {
+    8
 }
 
 impl OutputPlan {
@@ -88,25 +103,41 @@ impl OutputPlan {
             "-c:v".into(),
             self.encoder.clone(),
             "-pix_fmt".into(),
-            if self.alpha {
-                "yuva420p".into()
-            } else {
-                "yuv420p".into()
-            },
+            self.pixel_format.resolve(self.alpha).into(),
             "-g".into(),
             self.gop.to_string(),
         ];
-        a.extend(rate_args(self));
+        if self.lossless {
+            a.extend(lossless_args(self));
+        } else {
+            a.extend(rate_args(self));
+        }
+        a.extend(self.preset.ffmpeg_args(&self.encoder, self.cpu_used));
+        if let Some(tune) = self.tune.slug() {
+            if self.encoder == "libx264" && !self.lossless {
+                a.extend(["-tune".into(), tune.into()]);
+            }
+        }
+        if let Some(profile) = self.profile.ffmpeg_value() {
+            let valid = match self.codec {
+                Codec::H264 => matches!(self.profile, Profile::High | Profile::High444),
+                Codec::Vp9 => matches!(
+                    self.profile,
+                    Profile::Vp90 | Profile::Vp91 | Profile::Vp92 | Profile::Vp93
+                ),
+            };
+            if valid {
+                a.extend(["-profile:v".into(), profile.into()]);
+            }
+        }
         match self.encoder.as_str() {
             "libx264" => {
-                a.extend(["-preset", "veryfast"].map(str::to_owned));
-                if self.rate == RateControl::Cbr {
+                if self.rate == RateControl::Cbr && !self.lossless {
                     a.push("-x264-params".into());
                     a.push("nal-hrd=cbr:force-cfr=1".into());
                 }
             }
             "h264_nvenc" => {
-                a.extend(["-preset", "p4"].map(str::to_owned));
                 a.push("-rc".into());
                 a.push(
                     if self.rate == RateControl::Cbr {
@@ -117,15 +148,10 @@ impl OutputPlan {
                     .into(),
                 );
             }
-            "h264_qsv" | "h264_mf" => {
-                a.extend(["-preset", "veryfast"].map(str::to_owned));
-            }
             "libvpx-vp9" => {
-                a.extend(
-                    ["-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1"].map(str::to_owned),
-                );
+                a.extend(["-row-mt".into(), "1".into()]);
                 if self.alpha {
-                    a.extend(["-auto-alt-ref", "0"].map(str::to_owned));
+                    a.extend(["-auto-alt-ref".into(), "0".into()]);
                 }
             }
             _ => {}
@@ -136,6 +162,14 @@ impl OutputPlan {
         a.push("-f".into());
         a.push(self.container.muxer().into());
         a
+    }
+}
+
+fn lossless_args(plan: &OutputPlan) -> Vec<String> {
+    if plan.codec == Codec::Vp9 {
+        vec!["-lossless".into(), "1".into(), "-b:v".into(), "0".into()]
+    } else {
+        vec!["-qp".into(), "0".into()]
     }
 }
 
@@ -200,6 +234,8 @@ pub struct ResolvedPlan {
     pub source: Region,
     #[serde(default)]
     pub sources: Vec<Region>,
+    #[serde(default)]
+    pub intermediate: Intermediate,
     pub capture_fps: u32,
     pub mode: RunMode,
     pub outputs: Vec<OutputPlan>,

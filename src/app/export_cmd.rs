@@ -32,6 +32,7 @@ impl App {
                 source_mode: self.bar.prefs.sources,
                 merge_layout: self.bar.prefs.merge_layout,
                 vi: self.bar.prefs.lang == crate::i18n::Language::Vi,
+                intermediate: self.bar.prefs.video.intermediate,
             },
         )
     }

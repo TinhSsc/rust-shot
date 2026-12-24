@@ -65,6 +65,7 @@ fn plan(dir: &Path, set: ExportSet) -> ResolvedPlan {
             source_mode: crate::core::source::SourceMode::Auto,
             merge_layout: crate::core::source::MergeLayout::Grid,
             vi: true,
+            intermediate: crate::core::export::Intermediate::Fast,
         },
     )
     .unwrap()

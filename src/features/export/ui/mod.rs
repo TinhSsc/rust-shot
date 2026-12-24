@@ -17,8 +17,8 @@ pub(crate) use super::{
     catalog, compose,
     probe::Load,
     validate::{self, Issue, Severity},
-    AudioMode, Background, Codec, Composition, Container, Encoder, OutputDraft, Quality,
-    RateControl, RunMode,
+    AudioMode, Background, Codec, Composition, Container, Encoder, Intermediate, OutputDraft,
+    PixelFormat, Profile, Quality, RateControl, RunMode, ScaleFilter, SpeedPreset, Tune,
 };
 pub(crate) use crate::core::icons::Icon;
 pub(crate) use crate::core::theme;
