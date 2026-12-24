@@ -27,6 +27,7 @@ pub(crate) use crate::ui::toolbar::panels::combo;
 pub(crate) use advanced::*;
 pub(crate) use advanced_fields::*;
 pub(crate) use basic::*;
+pub(crate) use detail::*;
 pub(crate) use editor::page;
 pub(crate) use eframe::egui::*;
 pub(crate) use library::*;
