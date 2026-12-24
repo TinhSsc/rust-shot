@@ -55,7 +55,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             notifications_page(ui, &mut a.prefs, &pp, vi);
             None
         }
-        PAGE_ABOUT => about_page(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
+        PAGE_ABOUT | _ => about_page(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }
 }
 
