@@ -1,5 +1,5 @@
 use super::super::anchor;
-use crate::core::export::{validate, ExportSet, Intermediate, Quality};
+use crate::core::export::{validate, Intermediate, Quality};
 use crate::i18n::labels;
 use crate::ui::toolbar::panels::{combo_row, section_card};
 use crate::ui::toolbar::*;
@@ -8,23 +8,6 @@ pub(super) fn draft_dirty(a: &State) -> bool {
     a.video_draft_base
         .as_ref()
         .is_some_and(|base| *base != a.prefs.export.draft)
-}
-
-pub(super) fn remove_output_draft(
-    draft: &mut ExportSet,
-    editing: &mut usize,
-    index: usize,
-) -> bool {
-    if draft.outputs.len() <= 1 || index >= draft.outputs.len() {
-        return false;
-    }
-    draft.outputs.remove(index);
-    draft.template.clear();
-    if index < *editing {
-        *editing -= 1;
-    }
-    *editing = (*editing).min(draft.outputs.len().saturating_sub(1));
-    true
 }
 
 pub(super) fn summary_text(p: &Preferences, vi: bool) -> String {

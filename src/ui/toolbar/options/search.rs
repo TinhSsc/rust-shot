@@ -15,7 +15,7 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     (
         0,
         |t| t.sec_app,
-        keys::WINDOW_APP,
+        keys::SEARCH_KEYS_GENERAL,
         SettingsSection::None,
         "general.top",
     ),
@@ -99,7 +99,7 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     (
         1,
         |t| t.format,
-        keys::IMAGE_FORMAT,
+        keys::PHOTO,
         SettingsSection::None,
         "photo.format",
     ),
@@ -190,7 +190,7 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     (
         3,
         |t| t.sec_image_folder,
-        keys::IMAGE_FOLDER,
+        keys::STORAGE,
         SettingsSection::None,
         "storage.image_folder",
     ),
@@ -200,6 +200,13 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
         keys::VIDEO_FOLDER,
         SettingsSection::None,
         "storage.video_folder",
+    ),
+    (
+        3,
+        |t| t.sec_file_name,
+        keys::FILE_NAME,
+        SettingsSection::None,
+        "storage.template",
     ),
     (
         3,

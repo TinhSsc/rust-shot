@@ -1,4 +1,4 @@
-use super::super::{anchor, anchor_top, arm_scroll, PAGE_ABOUT, PAGE_NOTIFICATIONS};
+use super::super::{anchor, anchor_top, arm_scroll, PAGE_NOTIFICATIONS};
 use super::{
     about::*, appearance::*, defaults, effects::*, groups::*, misc::*, photo::*, video::*,
 };
@@ -55,7 +55,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             notifications_page(ui, &mut a.prefs, &pp, vi);
             None
         }
-        PAGE_ABOUT | _ => about_page(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
+        _ => about_page(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }
 }
 
@@ -156,7 +156,7 @@ fn notifications_page(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi:
     section_card(
         ui,
         vi,
-        Icon::Sliders,
+        Icon::Volume,
         t.sounds,
         Some("notifications.sounds"),
         false,

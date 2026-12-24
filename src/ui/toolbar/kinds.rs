@@ -186,7 +186,6 @@ pub enum SettingsSection {
     GeneralAdvanced,
     PhotoAdvanced,
     VideoAdvanced,
-    StorageAdvanced,
     AboutAdvanced,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
