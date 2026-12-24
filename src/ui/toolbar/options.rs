@@ -33,7 +33,15 @@ pub(super) fn group_items_cached(ui: &Ui, lang: Language) -> Vec<(Icon, String)>
         (Icon::Bell, t.sec_notifications.into()),
         (Icon::Info, t.about.into()),
     ];
-    ui.data_mut(|d| d.insert_temp(id, GroupItemsCache { lang, items }));
+    ui.data_mut(|d| {
+        d.insert_temp(
+            id,
+            GroupItemsCache {
+                lang,
+                items: items.clone(),
+            },
+        )
+    });
     items
 }
 

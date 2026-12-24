@@ -19,13 +19,8 @@ pub(super) fn block(
     vi: bool,
     cmd: &mut Option<Command>,
 ) {
-    let state = ffmpeg::state();
     let info = ffmpeg::info();
-    ui.label(
-        RichText::new(status_text(&state, info.as_ref(), vi))
-            .size(12.)
-            .color(pp.muted),
-    );
+    ui.label(RichText::new(status_text(vi)).size(12.).color(pp.muted));
     action_rows(
         ui,
         a,

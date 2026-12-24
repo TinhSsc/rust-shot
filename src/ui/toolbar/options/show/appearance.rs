@@ -1,4 +1,5 @@
-use super::super::{anchor, combo_row};
+use super::super::anchor;
+use crate::ui::toolbar::panels::combo_row;
 use crate::ui::toolbar::panels::toggle_row;
 use crate::ui::toolbar::*;
 

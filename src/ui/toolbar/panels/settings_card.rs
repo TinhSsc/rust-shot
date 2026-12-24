@@ -129,14 +129,14 @@ pub(crate) fn section_card<R>(
     out.inner.1
 }
 
-pub(crate) fn collapsible_card<R>(
+pub(crate) fn collapsible_card(
     ui: &mut Ui,
     id_salt: &'static str,
     title: &str,
     anchor: &'static str,
     open: Option<bool>,
-    body: impl FnOnce(&mut Ui) -> R,
-) -> R {
+    body: impl FnOnce(&mut Ui),
+) {
     let p = theme::panels(ui);
     let out = card_body_frame(&p).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.;
@@ -149,7 +149,6 @@ pub(crate) fn collapsible_card<R>(
     });
     super::super::options::scroll_target(ui, anchor, out.inner.header_response.rect);
     ui.add_space(6.);
-    out.inner.inner
 }
 
 pub(crate) fn combo_row<T: Clone + PartialEq>(
