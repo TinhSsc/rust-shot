@@ -210,7 +210,8 @@ foreach ($sc in $selected) {
     Write-Host ('=== ' + $sc.table + ' (' + $sc.id + ') ===')
     Write-Host ('Huong dan: ' + $sc.hint)
 
-    if ($AutoSeconds -gt 0) {
+    $autoStartup = ($sc.id -eq 'startup' -and $null -ne $startupMs)
+    if ($AutoSeconds -gt 0 -or $autoStartup) {
         Write-Host ("Auto mode: sampling " + $secs + "s...")
         $argList += @('-Seconds', "$secs")
         $child = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $err
