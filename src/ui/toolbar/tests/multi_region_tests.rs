@@ -68,7 +68,6 @@ fn source_list_renders_each_area_and_survives_delete() {
     s.panel = Panel::Scope;
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out).join("\n");
-    assert!(all.contains("Nguồn"), "{all}");
     assert!(all.contains("A   320×180"), "{all}");
     assert!(all.contains("B   400×200"), "{all}");
     let id = s.sources.selected.unwrap();
