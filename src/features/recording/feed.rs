@@ -42,6 +42,7 @@ impl Feed {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
+    #[cfg(test)]
     pub(super) fn publish(&self, seq: u64, bytes: Arc<Vec<u8>>) {
         let mut state = self.lock();
         if state.frame.is_some() {
