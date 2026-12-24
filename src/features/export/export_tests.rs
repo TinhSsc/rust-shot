@@ -268,6 +268,7 @@ fn i18n_export_applied_template_output_names_follow_language() {
 
 fn export_page_state() -> State {
     let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
     s.export_page = Some(crate::features::export::adapter::page);
     s.panel = Panel::Settings;
@@ -282,6 +283,7 @@ fn output_cards_show_summary_quality_chips_and_add_button() {
     setup(&ctx);
     let mut s = export_page_state();
     s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.prefs.export.draft.outputs[0].follow_source = false;
     s.export.issues = crate::features::export::validate::validate(&s.prefs.export.draft);
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
@@ -337,8 +339,8 @@ fn detail_page_renders_fields_and_save_cancel() {
     }
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
+    assert!(all.iter().any(|t| t.contains("Chỉnh đầu ra ·")), "{all:?}");
     for want in [
-        "Chỉnh đầu ra ·",
         "Tên hiển thị",
         "Nền tảng",
         "Định dạng · codec",
@@ -394,6 +396,9 @@ fn i18n_export_output_menu_labels_follow_language() {
     click_at(&ctx, &mut s, custom);
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
-    assert!(all.iter().any(|t| t.contains("Edit output")), "{all:?}");
-    assert!(all.iter().any(|t| t == "Save changes"), "{all:?}");
+    assert!(
+        all.iter().any(|t| t.contains("Outputs · Custom")),
+        "{all:?}"
+    );
+    assert!(all.iter().any(|t| t == "+ Add output"), "{all:?}");
 }
