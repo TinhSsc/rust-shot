@@ -1,7 +1,4 @@
-use crate::ui::toolbar::SettingsSection;
-
-use crate::ui::toolbar::SettingsSection;
-
+use crate::ui::toolbar::{options, SettingsSection};
 #[test]
 fn search_hits_theme_entry_carries_group_and_anchor() {
     let hits = options::search_hits("chủ đề", true);
