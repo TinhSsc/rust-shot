@@ -1,6 +1,6 @@
 use std::{
     ffi::c_void,
-    fs::{File, OpenOptions},
+    fs::OpenOptions,
     io::{Seek, SeekFrom, Write},
     path::Path,
     ptr,
