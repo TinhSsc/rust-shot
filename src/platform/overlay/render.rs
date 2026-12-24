@@ -4,7 +4,7 @@ use super::Effects;
 use crate::core::theme::native::{MASK_DIM, MASK_EDGE, MASK_HANDLE, PILL};
 use crate::Region;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(super) struct ActiveLayout {
     pub selection: Option<Region>,
     pub others: Vec<Region>,

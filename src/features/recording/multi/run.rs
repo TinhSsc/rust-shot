@@ -249,7 +249,7 @@ pub fn run_sources(
             for (feed_pos, feed) in feeds.iter().enumerate() {
                 match feed_keys[feed_pos] {
                     StreamKey::Single(i) => {
-                        if let Some(bmp) = bitmaps.get_mut(*i) {
+                        if let Some(bmp) = bitmaps.get_mut(i) {
                             feed.publish_bytes(produced, bmp.bytes());
                         }
                     }

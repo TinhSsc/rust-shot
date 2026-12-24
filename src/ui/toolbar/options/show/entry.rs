@@ -15,9 +15,9 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
         let page = a.shortcuts_page;
         return anchor_top(ui, "shortcuts.top", |ui| page.and_then(|page| page(ui, a)));
     }
-    let p = &mut a.prefs;
     match a.group {
         0 => {
+            let p = &mut a.prefs;
             let cmd = group_0(ui, p, &pp, vi);
             ui.separator();
             anchor_top(ui, "general.appearance", |ui| {
@@ -45,14 +45,20 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             reset_confirm(ui, p, &pp, vi);
             cmd
         }
-        1 => group_1(ui, p, &pp, vi, open(SettingsSection::PhotoAdvanced)),
+        1 => group_1(
+            ui,
+            &mut a.prefs,
+            &pp,
+            vi,
+            open(SettingsSection::PhotoAdvanced),
+        ),
         2 => {
             let recording = a.status.is_some_and(|s| !s.stopped);
             let mut test = std::mem::take(&mut a.audio_test);
             let multi_before = a.prefs.video.multi_source;
             let cmd = group_2(
                 ui,
-                p,
+                &mut a.prefs,
                 &pp,
                 vi,
                 open(SettingsSection::VideoAdvanced),
@@ -65,7 +71,14 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             }
             cmd
         }
-        3 => group_4(ui, p, &pp, vi, t, open(SettingsSection::StorageAdvanced)),
+        3 => group_4(
+            ui,
+            &mut a.prefs,
+            &pp,
+            vi,
+            t,
+            open(SettingsSection::StorageAdvanced),
+        ),
         _ => group_other(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }
 }

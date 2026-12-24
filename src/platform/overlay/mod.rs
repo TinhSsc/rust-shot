@@ -46,6 +46,7 @@ pub struct Effects {
 
 pub(super) struct PublishedActive {
     selection: Option<Region>,
+    others: Vec<Region>,
     dragging: bool,
     phase: usize,
     opacity: u8,
