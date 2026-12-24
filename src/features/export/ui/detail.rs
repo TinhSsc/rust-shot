@@ -57,6 +57,8 @@ pub(crate) fn detail_page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         .max_height((ui.available_height() - 48.).max(120.))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.;
+            let (preview, _) = ui.allocate_exact_size(vec2(56., 56.), Sense::hover());
+            thumbnail(ui, a, index, preview);
             detail_identity(ui, a, &p, index);
             ui.separator();
             detail_video(ui, a, &p, index);

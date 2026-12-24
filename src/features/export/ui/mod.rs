@@ -73,17 +73,6 @@ pub(crate) fn output_frame(a: &Ctx, index: usize) -> crate::core::export::frame:
     crate::core::export::frame::output_size(out, source_dims(a))
 }
 
-pub(crate) fn output_size(a: &Ctx, index: usize) -> (u32, u32, u32) {
-    let out = &a.prefs.export.draft.outputs[index];
-    let (w, h) = output_frame(a, index).known().unwrap_or((1920, 1080));
-    let fps = if out.fps_source {
-        a.source_fps()
-    } else {
-        out.fps.max(1)
-    };
-    (w, h, fps)
-}
-
 pub(crate) fn open_editor(a: &mut Ctx, index: usize) {
     let draft = a.prefs.export.draft.outputs[index].clone();
     let from = a.export.view;
@@ -120,19 +109,24 @@ pub(crate) fn open_detail(a: &mut Ctx, index: usize, adding: bool) {
     a.export.detail_adding = adding;
     if adding {
         let (id, suffix) = free_output_id(&a.prefs.export.draft.outputs);
-        let mut draft = OutputDraft::default();
-        draft.id = id;
-        draft.file.suffix = suffix;
-        draft.name = a.prefs.lang.text().custom.to_owned();
-        draft.preset = "custom".into();
-        draft.level = "custom".into();
-        draft.quality = Quality::Custom;
-        draft.width = 1920;
-        draft.height = 1080;
-        draft.ratio = "16:9".into();
-        draft.follow_source = false;
-        draft.fps = 30;
-        draft.fps_source = false;
+        let draft = OutputDraft {
+            id,
+            file: crate::core::export::FileDraft {
+                suffix,
+                ..Default::default()
+            },
+            name: a.prefs.lang.text().custom.to_owned(),
+            preset: "custom".into(),
+            level: "custom".into(),
+            quality: Quality::Custom,
+            width: 1920,
+            height: 1080,
+            ratio: "16:9".into(),
+            follow_source: false,
+            fps: 30,
+            fps_source: false,
+            ..Default::default()
+        };
         a.prefs.export.draft.outputs.push(draft);
         a.export.detail_index = len;
         a.export.editing = len;

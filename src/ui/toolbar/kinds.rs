@@ -98,6 +98,7 @@ pub enum ExportView {
     Advanced,
     Editor,
     Library,
+    #[allow(dead_code)] // Giữ cho test i18n bảng chọn nền tảng cũ
     Pick,
     Detail,
     Check,

@@ -163,23 +163,6 @@ pub(crate) fn output_summary(a: &Ctx, index: usize) -> String {
     text
 }
 
-pub(crate) fn quality_combo(ui: &mut Ui, a: &mut Ctx, index: usize) {
-    let current = a.prefs.export.draft.outputs[index].quality;
-    let mut picked = current;
-    combo(("export-quality", index))
-        .selected_text(current.label(vi(a)))
-        .width(96.)
-        .show_ui(ui, |ui| {
-            for level in Quality::all() {
-                ui.selectable_value(&mut picked, level, level.label(vi(a)));
-            }
-            ui.selectable_value(&mut picked, Quality::Custom, Quality::Custom.label(vi(a)));
-        });
-    if picked != current {
-        apply_quality(a, index, picked);
-    }
-}
-
 pub(crate) fn apply_quality(a: &mut Ctx, index: usize, q: Quality) {
     let source = source_dims(a);
     let fps = a.source_fps();
