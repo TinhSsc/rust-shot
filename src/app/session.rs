@@ -57,7 +57,7 @@ impl Jobs {
         self.video.is_some() || !self.photos.is_empty() || self.file_ops > 0
     }
 }
-fn hide_when_exclusion_unavailable(excluded: bool, allow_self_capture: bool) -> bool {
+pub(super) fn hide_when_exclusion_unavailable(excluded: bool, allow_self_capture: bool) -> bool {
     !excluded && !allow_self_capture
 }
 
