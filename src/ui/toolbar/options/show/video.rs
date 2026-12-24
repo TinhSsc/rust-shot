@@ -42,6 +42,7 @@ pub(super) fn group_2(
     anchor(ui, "video.quality", |ui| {
         ui.label(RichText::new(t.export_section).strong().size(13.));
         quality_row(ui, p, vi);
+        intermediate_row(ui, p, pp, vi);
     });
     let count = p.export.draft.enabled_count().max(1);
     let mut formats: Vec<&'static str> = Vec::new();

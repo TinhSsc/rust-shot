@@ -620,11 +620,4 @@ impl Intermediate {
             Self::Lossless => 0,
         }
     }
-    pub fn preset(self) -> &'static str {
-        match self {
-            Self::Fast => "veryfast",
-            Self::High => "slow",
-            Self::Lossless => "ultrafast",
-        }
-    }
 }
