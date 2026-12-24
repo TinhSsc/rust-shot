@@ -483,6 +483,7 @@ fn independent_jobs() {
             plan: None,
             statuses: None,
             audio: Arc::new(Mutex::new(None)),
+            audio_syncing: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             audio_session: "t".into(),
         }),
         ..Default::default()
