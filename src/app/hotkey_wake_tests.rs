@@ -2,14 +2,23 @@ use super::*;
 
 #[test]
 fn hidden_hotkey_wakes_window_unless_dragging() {
-    assert!(should_wake_hidden(&shell::Action::Key(34078757), false));
-    assert!(should_wake_hidden(
+    assert!(shell::should_wake_hidden(
+        &shell::Action::Key(34078757),
+        false
+    ));
+    assert!(shell::should_wake_hidden(
         &shell::Action::HotkeyOpen(crate::Mode::Photo),
         false
     ));
-    assert!(should_wake_hidden(&shell::Action::HotkeyVideoKey, false));
-    assert!(!should_wake_hidden(&shell::Action::Key(34078757), true));
-    assert!(!should_wake_hidden(
+    assert!(shell::should_wake_hidden(
+        &shell::Action::HotkeyVideoKey,
+        false
+    ));
+    assert!(!shell::should_wake_hidden(
+        &shell::Action::Key(34078757),
+        true
+    ));
+    assert!(!shell::should_wake_hidden(
         &shell::Action::Captured(1, crate::Region::default()),
         false
     ));
@@ -25,9 +34,18 @@ fn repeated_hotkey_actions_keep_temp_open() {
 
 #[test]
 fn overlay_excluded_needs_request_and_all_hwnds() {
-    assert!(resolved_excluded(true, [true, true, true]));
-    assert!(!resolved_excluded(true, [true, false, true]));
-    assert!(!resolved_excluded(false, [true, true, true]));
+    assert!(crate::platform::overlay::resolved_excluded(
+        true,
+        [true, true, true]
+    ));
+    assert!(!crate::platform::overlay::resolved_excluded(
+        true,
+        [true, false, true]
+    ));
+    assert!(!crate::platform::overlay::resolved_excluded(
+        false,
+        [true, true, true]
+    ));
 }
 
 #[test]
