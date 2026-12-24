@@ -49,6 +49,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
         2 => {
             let recording = a.status.is_some_and(|s| !s.stopped);
             let mut test = std::mem::take(&mut a.audio_test);
+            let multi_before = a.prefs.video.multi_source;
             let cmd = group_2(
                 ui,
                 p,
@@ -59,6 +60,9 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 recording,
             );
             a.audio_test = test;
+            if a.prefs.video.multi_source != multi_before {
+                a.set_multi_region(a.prefs.video.multi_source);
+            }
             cmd
         }
         3 => group_4(ui, p, &pp, vi, t, open(SettingsSection::StorageAdvanced)),

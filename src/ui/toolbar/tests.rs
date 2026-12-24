@@ -139,6 +139,7 @@ pub(crate) fn texts(out: &FullOutput) -> Vec<String> {
 mod anim_skill_tests;
 mod animation_tests;
 mod capture_tests;
+mod multi_region_tests;
 mod nav_tests;
 mod notify_tests;
 mod oracle_explore_tests;

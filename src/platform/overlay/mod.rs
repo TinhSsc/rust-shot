@@ -103,6 +103,7 @@ pub struct Overlay {
     wanted_hint_on: bool,
     wanted_hint_text: String,
     wanted_selection: Option<Region>,
+    wanted_others: Vec<Region>,
     visible: bool,
     published_active: Option<PublishedActive>,
     published_passive: Option<PublishedPassive>,
@@ -148,6 +149,7 @@ impl Overlay {
         self.layout = None;
         self.last = None;
         self.wanted_selection = None;
+        self.wanted_others.clear();
         self.wanted_hint_on = false;
         self.wanted_hint_text.clear();
         self.visible = false;

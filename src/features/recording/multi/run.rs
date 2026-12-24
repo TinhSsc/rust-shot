@@ -1,9 +1,13 @@
+use super::compose::merge_frame;
 use super::{BranchState, BranchStatus, OutputResult, SessionOutcome};
 use crate::core::export::{OutputPlan, ResolvedPlan};
+use crate::core::source::MergeLayout;
 use crate::features::recording::feed::{due_frames, frame_delay, Feed};
 use crate::features::recording::{Control, Text};
 use crate::platform::bitmap::Bitmap;
+use crate::Region;
 use std::{
+    collections::HashMap,
     path::Path,
     process::{Child, Stdio},
     sync::{Arc, Mutex},
@@ -37,6 +41,38 @@ pub fn statuses(plan: &ResolvedPlan) -> Arc<Mutex<Vec<BranchStatus>>> {
     ))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum StreamKey {
+    Single(usize),
+    Merged,
+}
+
+fn normalize(r: Region) -> Region {
+    Region {
+        w: ((r.w.max(1) + 1) & !1).max(2),
+        h: ((r.h.max(1) + 1) & !1).max(2),
+        ..r
+    }
+}
+
+fn stream_keys(plan: &ResolvedPlan, sources: &[Region]) -> Vec<StreamKey> {
+    plan.outputs
+        .iter()
+        .map(|o| {
+            if o.sources.len() > 1 {
+                StreamKey::Merged
+            } else {
+                let want = o.sources.first().copied().map(normalize);
+                let idx = want
+                    .and_then(|w| sources.iter().position(|s| *s == w))
+                    .unwrap_or(0);
+                StreamKey::Single(idx)
+            }
+        })
+        .collect()
+}
+
+/// Single-capture callback variant kept for existing callers/tests.
 pub fn run(
     plan: ResolvedPlan,
     control: Control,
@@ -44,8 +80,26 @@ pub fn run(
     t: Text,
     mut grab: impl FnMut(&mut Bitmap) -> bool,
 ) -> SessionOutcome {
+    run_sources(plan, control, statuses, t, |_, bmp| grab(bmp))
+}
+
+/// Record a resolved plan, grabbing each source area through `capture(index,
+/// bitmap)`. Outputs whose source group has several regions receive a canvas
+/// composed in Rust (grid/horizontal/vertical/PIP); separate outputs receive
+/// their own area frame.
+pub fn run_sources(
+    plan: ResolvedPlan,
+    control: Control,
+    statuses: Arc<Mutex<Vec<BranchStatus>>>,
+    t: Text,
+    mut capture: impl FnMut(usize, &mut Bitmap) -> bool,
+) -> SessionOutcome {
     let started = Instant::now();
-    let (sw, sh) = (plan.source.w.max(2), plan.source.h.max(2));
+    let sources: Vec<Region> = if plan.sources.is_empty() {
+        vec![normalize(plan.source)]
+    } else {
+        plan.sources.iter().map(|r| normalize(*r)).collect()
+    };
     let mut results: Vec<OutputResult> = plan
         .outputs
         .iter()
@@ -60,12 +114,35 @@ pub fn run(
             recoverable: false,
         })
         .collect();
-    let feed = Arc::new(Feed::new());
+    let keys = stream_keys(&plan, &sources);
+    let mut feed_index: HashMap<StreamKey, usize> = HashMap::new();
+    let mut feed_keys: Vec<StreamKey> = Vec::new();
+    let mut feeds: Vec<Arc<Feed>> = Vec::new();
+    let mut output_feeds: Vec<Arc<Feed>> = Vec::with_capacity(keys.len());
+    for key in &keys {
+        let idx = *feed_index.entry(*key).or_insert_with(|| {
+            feeds.push(Arc::new(Feed::new()));
+            feed_keys.push(*key);
+            feeds.len() - 1
+        });
+        output_feeds.push(feeds[idx].clone());
+    }
+    let merged_dims: Option<(usize, usize)> = plan
+        .outputs
+        .iter()
+        .find(|o| o.sources.len() > 1)
+        .map(|o| (o.source_w.max(2) as usize, o.source_h.max(2) as usize));
     let mut branches = Vec::new();
     let mut failed_spawn = false;
     for (index, output) in plan.outputs.iter().enumerate() {
         match spawn(output, &t) {
-            Ok((child, guard)) => branches.push((index, output.clone(), child, guard)),
+            Ok((child, guard)) => branches.push((
+                index,
+                output.clone(),
+                child,
+                guard,
+                output_feeds[index].clone(),
+            )),
             Err(e) => {
                 failed_spawn = true;
                 results[index].error = Some(e);
@@ -74,7 +151,7 @@ pub fn run(
         }
     }
     if failed_spawn || branches.is_empty() {
-        for (_, _, mut child, _guard) in branches {
+        for (_, _, mut child, _guard, _) in branches {
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -83,35 +160,43 @@ pub fn run(
             result.error.get_or_insert_with(|| t.capture_fail.into());
             set_status(&statuses, index, |s| s.state = BranchState::Failed);
         }
+        for feed in &feeds {
+            feed.close();
+        }
         return finish(plan, results, started);
     }
     let handles: Vec<_> = branches
         .into_iter()
-        .map(|(index, output, child, guard)| {
+        .map(|(index, output, child, guard, feed)| {
             let ctl = control.clone();
             let statuses = statuses.clone();
-            let feed = feed.clone();
             let text = t;
             thread::spawn(move || {
                 super::branch::branch(index, output, child, guard, feed, ctl, statuses, text)
             })
         })
         .collect();
-    let mut bitmap = match Bitmap::new(sw, sh) {
-        Ok(b) => b,
-        Err(e) => {
-            for (index, result) in results.iter_mut().enumerate() {
-                result.error = Some(e.to_string());
-                set_status(&statuses, index, |s| s.state = BranchState::Failed);
+    let mut bitmaps: Vec<Bitmap> = Vec::with_capacity(sources.len());
+    for s in &sources {
+        match Bitmap::new(s.w, s.h) {
+            Ok(b) => bitmaps.push(b),
+            Err(e) => {
+                for (index, result) in results.iter_mut().enumerate() {
+                    result.error = Some(e.to_string());
+                    set_status(&statuses, index, |st| st.state = BranchState::Failed);
+                }
+                control.stop();
+                for feed in &feeds {
+                    feed.close();
+                }
+                for h in handles {
+                    let _ = h.join();
+                }
+                return finish(plan, results, started);
             }
-            control.stop();
-            feed.close();
-            for h in handles {
-                let _ = h.join();
-            }
-            return finish(plan, results, started);
         }
-    };
+    }
+    let mut canvas = merged_dims.map(|(w, h)| vec![0u8; w * h * 4]);
     control.begin();
     // Wait for all ffmpeg branches to consume their first frame on a separate
     // thread so the producer never stalls (and drops leading frames) during
@@ -137,6 +222,7 @@ pub fn run(
     });
     let mut produced = 0u64;
     let fps = plan.capture_fps.max(1);
+    let layout: MergeLayout = plan.merge_layout;
     loop {
         let s = control.snapshot();
         if s.stopped {
@@ -144,7 +230,14 @@ pub fn run(
         }
         let due = due_frames(s.elapsed, fps);
         if due > produced {
-            if !grab(&mut bitmap) {
+            let mut ok = true;
+            for (i, bmp) in bitmaps.iter_mut().enumerate() {
+                if !capture(i, bmp) {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
                 for (index, result) in results.iter_mut().enumerate() {
                     result.error = Some(t.read_fail.into());
                     set_status(&statuses, index, |st| st.state = BranchState::Failed);
@@ -153,7 +246,28 @@ pub fn run(
                 break;
             }
             produced = due;
-            feed.publish_bytes(produced, bitmap.bytes());
+            for (feed_pos, feed) in feeds.iter().enumerate() {
+                match feed_keys[feed_pos] {
+                    StreamKey::Single(i) => {
+                        if let Some(bmp) = bitmaps.get_mut(*i) {
+                            feed.publish_bytes(produced, bmp.bytes());
+                        }
+                    }
+                    StreamKey::Merged => {
+                        if let (Some((mw, mh)), Some(buf)) = (merged_dims, canvas.as_mut()) {
+                            let frames: Vec<(&[u8], usize, usize)> = bitmaps
+                                .iter_mut()
+                                .map(|b| {
+                                    let (w, h) = b.size();
+                                    (b.bytes(), w as usize, h as usize)
+                                })
+                                .collect();
+                            merge_frame(buf, mw, mh, &frames, layout);
+                            feed.publish_bytes(produced, buf);
+                        }
+                    }
+                }
+            }
             continue;
         }
         if s.paused {
@@ -167,8 +281,11 @@ pub fn run(
     }
     control.stop();
     let _ = ready_thread.join();
-    feed.close();
-    drop(bitmap);
+    for feed in &feeds {
+        feed.close();
+    }
+    drop(bitmaps);
+    drop(canvas);
     for handle in handles {
         if let Ok(result) = handle.join() {
             if let Some(index) = plan

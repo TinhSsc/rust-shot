@@ -236,6 +236,8 @@ pub struct ResolvedPlan {
     #[serde(default)]
     pub sources: Vec<Region>,
     #[serde(default)]
+    pub merge_layout: crate::core::source::MergeLayout,
+    #[serde(default)]
     pub intermediate: Intermediate,
     pub capture_fps: u32,
     pub mode: RunMode,

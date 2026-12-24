@@ -7,6 +7,7 @@ use crate::Region;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(super) struct ActiveLayout {
     pub selection: Option<Region>,
+    pub others: Vec<Region>,
     pub pill: Option<Region>,
     pub hint: Option<Region>,
     pub bounds: Region,
@@ -70,9 +71,21 @@ pub(super) fn full_local(screen: Region) -> Region {
     }
 }
 
+#[cfg(test)]
 pub(super) fn active_layout(
     screen: Region,
     selection: Option<Region>,
+    scale: f32,
+    pill_extent: Option<(i32, i32)>,
+    hint_extent: Option<(i32, i32)>,
+) -> ActiveLayout {
+    active_layout_multi(screen, selection, &[], scale, pill_extent, hint_extent)
+}
+
+pub(super) fn active_layout_multi(
+    screen: Region,
+    selection: Option<Region>,
+    others_global: &[Region],
     scale: f32,
     pill_extent: Option<(i32, i32)>,
     hint_extent: Option<(i32, i32)>,
@@ -82,8 +95,14 @@ pub(super) fn active_layout(
         return ActiveLayout::default();
     };
     let r = local(screen, global);
+    let others: Vec<Region> = others_global
+        .iter()
+        .map(|o| local(screen, *o))
+        .filter(|o| *o != r && !is_empty(*o))
+        .collect();
     let mut out = ActiveLayout {
         selection: Some(r),
+        others: others.clone(),
         ..Default::default()
     };
     let pad_x = (10. * scale).round() as i32;
@@ -118,6 +137,9 @@ pub(super) fn active_layout(
         });
     }
     let mut bounds = r;
+    for o in &others {
+        bounds = union(bounds, *o);
+    }
     if let Some(p) = out.pill {
         bounds = union(bounds, p);
     }
@@ -158,6 +180,9 @@ pub(super) fn active_pixels(
             }
             mask::outline_clipped(pixels, stride, sel, MASK_EDGE, Some(phase), scale, dirty);
         }
+        for other in &layout.others {
+            mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
+        }
         cut_exclusions(pixels, stride, scale, layout, dirty);
     } else {
         let full = Region {
@@ -171,10 +196,16 @@ pub(super) fn active_pixels(
             if let Some(sel) = layout.selection {
                 mask::outline(pixels, stride, sel, MASK_HANDLE, None, scale);
             }
+            for other in &layout.others {
+                mask::outline(pixels, stride, *other, MASK_EDGE, None, scale);
+            }
         } else {
             mask::draw_clipped(pixels, stride, layout.selection, scale, dirty);
             if let Some(sel) = layout.selection {
                 mask::outline_clipped(pixels, stride, sel, MASK_HANDLE, None, scale, dirty);
+            }
+            for other in &layout.others {
+                mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
             }
         }
         cut_exclusions(pixels, stride, scale, layout, dirty);
@@ -299,5 +330,38 @@ pub(super) fn passive_pixels(
     if let Some((r, color, _, phase)) = &fx.recording {
         let r = local(screen, *r);
         mask::outline_clipped(pixels, stride, r, *color, *phase, scale, clip);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn active_layout_keeps_other_regions_in_bounds() {
+        let screen = Region {
+            x: 0,
+            y: 0,
+            w: 800,
+            h: 600,
+        };
+        let a = Region {
+            x: 50,
+            y: 60,
+            w: 200,
+            h: 100,
+        };
+        let b = Region {
+            x: 500,
+            y: 400,
+            w: 200,
+            h: 120,
+        };
+        let layout = active_layout_multi(screen, Some(a), &[b], 1.0, None, None);
+        assert_eq!(layout.selection, Some(a));
+        assert_eq!(layout.others, vec![b]);
+        assert!(layout.bounds.x <= 50 && layout.bounds.y <= 60);
+        assert!(layout.bounds.x + layout.bounds.w >= 700);
+        assert!(layout.bounds.y + layout.bounds.h >= 520);
     }
 }

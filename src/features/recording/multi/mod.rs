@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 mod branch;
+mod compose;
 #[cfg(test)]
 mod multi_tests;
 mod publish;
 mod run;
 pub use publish::{publish, valid_container};
-pub use run::{run, statuses};
+pub use run::{run, run_sources, statuses};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BranchState {

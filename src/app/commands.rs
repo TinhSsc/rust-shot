@@ -184,20 +184,17 @@ impl App {
                 if self.jobs.video.is_some() {
                     self.bar.set_mode(Mode::Photo)
                 }
+                let video_edit = self.bar.mode == Mode::Video && self.jobs.video.is_none();
+                if video_edit {
+                    let identity = window.map(|id| id.to_string());
+                    let kind = if identity.is_some() {
+                        crate::core::source::SourceKind::Window
+                    } else {
+                        crate::core::source::SourceKind::Region
+                    };
+                    self.bar.add_video_source(kind, r, identity);
+                }
                 if self.bar.accept_region(r) {
-                    if self.bar.mode == Mode::Video && self.jobs.video.is_none() {
-                        let identity = window.map(|id| id.to_string());
-                        let kind = if identity.is_some() {
-                            crate::core::source::SourceKind::Window
-                        } else {
-                            crate::core::source::SourceKind::Region
-                        };
-                        if self.bar.sources.selected().is_some() {
-                            self.bar.sources.update_selected_source(r, identity);
-                        } else {
-                            self.bar.sources.add(kind, r, identity);
-                        }
-                    }
                     self.request(r);
                 }
             }
@@ -266,6 +263,36 @@ impl App {
                             self.bar.selecting = true;
                             self.bar.dragging = false;
                             break;
+                        }
+                        let video_edit = self.bar.mode == Mode::Video && self.jobs.video.is_none();
+                        if video_edit {
+                            let margin = (7. * scale) as i32;
+                            let editing = old.is_some_and(|o| {
+                                start.0 >= o.x - margin
+                                    && start.0 <= o.x + o.w + margin
+                                    && start.1 >= o.y - margin
+                                    && start.1 <= o.y + o.h + margin
+                            });
+                            if !editing {
+                                self.bar.selection_window = None;
+                            }
+                            let identity = self.bar.selection_window.map(|id| id.to_string());
+                            let kind = if identity.is_some() {
+                                crate::core::source::SourceKind::Window
+                            } else {
+                                crate::core::source::SourceKind::Region
+                            };
+                            if self.bar.prefs.video.multi_source && !editing {
+                                self.bar.sources.add(
+                                    crate::core::source::SourceKind::Region,
+                                    r,
+                                    None,
+                                );
+                            } else if self.bar.sources.selected().is_some() {
+                                self.bar.sources.update_selected_source(r, identity);
+                            } else {
+                                self.bar.sources.add(kind, r, identity);
+                            }
                         }
                         if self.bar.accept_region(r) {
                             self.request(r);

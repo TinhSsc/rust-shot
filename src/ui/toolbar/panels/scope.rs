@@ -206,7 +206,99 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
             cmd = Some(Command::Select(r));
         }
     }
+    if a.mode == Mode::Video
+        && scope_desc_row(
+            ui,
+            &p,
+            Icon::Grid,
+            t.multi_region,
+            t.multi_region_hint,
+            a.prefs.video.multi_source,
+            true,
+            t.multi_region,
+        )
+    {
+        a.set_multi_region(!a.prefs.video.multi_source);
+    }
+    if a.mode == Mode::Video && a.prefs.video.multi_source {
+        ui.separator();
+        source_list(ui, a);
+    }
     cmd
+}
+
+fn source_list(ui: &mut Ui, a: &mut State) {
+    let p = theme::panels(ui);
+    let t = a.prefs.lang.text();
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t.sources_list).strong().size(12.));
+        ui.label(
+            RichText::new(a.sources.len().to_string())
+                .size(12.)
+                .color(p.muted),
+        );
+    });
+    let instant = ui.style().animation_time <= 0.;
+    let rows: Vec<(u64, String, Region, bool)> = a
+        .sources
+        .sources
+        .iter()
+        .map(|s| {
+            (
+                s.id,
+                s.label.clone(),
+                s.area,
+                a.sources.selected == Some(s.id),
+            )
+        })
+        .collect();
+    let mut select = None;
+    let mut remove = None;
+    for (id, label, area, selected) in rows {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::hover());
+        let b = interactive_row(ui, &p, r, &label, selected);
+        ui.painter().text(
+            pos2(r.left() + 12., r.center().y),
+            Align2::LEFT_CENTER,
+            format!("{label}   {}×{}   ({}, {})", area.w, area.h, area.x, area.y),
+            FontId::proportional(12.5),
+            if selected { p.text } else { p.muted },
+        );
+        let tr = Rect::from_center_size(pos2(r.right() - 16., r.center().y), vec2(24., 24.));
+        let tb = ui.interact(tr, ui.id().with(("remove-source", id)), Sense::click());
+        Icon::Trash.paint_motion(
+            ui,
+            tb.id,
+            tr.center(),
+            if tb.hovered() { p.text } else { p.muted },
+            13.,
+            tb.hovered(),
+            tb.clicked(),
+            0.,
+            instant,
+        );
+        if tb.clicked() {
+            remove = Some(id);
+        } else if b.clicked() {
+            select = Some(id);
+        }
+    }
+    if let Some(id) = remove {
+        a.sources.remove(id);
+        sync_selected_source(a);
+    } else if let Some(id) = select {
+        if a.sources.select(id) {
+            sync_selected_source(a);
+        }
+    }
+}
+
+fn sync_selected_source(a: &mut State) {
+    let selected = a.sources.selected();
+    a.selection = selected.map(|s| s.area);
+    a.selection_window = selected
+        .and_then(|s| s.identity.as_deref())
+        .and_then(|id| id.parse::<u64>().ok());
 }
 
 fn recent_area(a: &State) -> Option<Region> {

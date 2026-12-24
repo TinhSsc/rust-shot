@@ -9,14 +9,23 @@ use std::path::PathBuf;
 
 pub use super::plan::{OutputPlan, PlanInput, ResolvedPlan};
 
+fn capture_region(r: Region) -> Region {
+    Region {
+        w: ((r.w.max(1) + 1) & !1).max(2),
+        h: ((r.h.max(1) + 1) & !1).max(2),
+        ..r
+    }
+}
+
 pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<validate::Issue>> {
-    let sources = input.all_sources();
-    if sources.is_empty() || sources.iter().any(|s| s.w < 2 || s.h < 2) {
+    let raw_sources = input.all_sources();
+    if raw_sources.is_empty() || raw_sources.iter().any(|s| s.w < 2 || s.h < 2) {
         return Err(vec![validate::Issue {
             output: String::new(),
             code: validate::IssueCode::NoSources,
         }]);
     }
+    let sources: Vec<Region> = raw_sources.iter().map(|s| capture_region(*s)).collect();
     let issues = validate::validate_source(
         set,
         (sources[0].w.max(2) as u32, sources[0].h.max(2) as u32),
@@ -54,14 +63,19 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
         .max()
         .unwrap_or(30)
         .min(input.source_fps.max(1));
-    let mode = match set.mode {
-        RunMode::Auto => decide_auto_mode(input, outputs.len()),
-        other => other,
+    let mode = if sources.len() > 1 {
+        RunMode::Simultaneous
+    } else {
+        match set.mode {
+            RunMode::Auto => decide_auto_mode(input, outputs.len()),
+            other => other,
+        }
     };
     Ok(ResolvedPlan {
         session_id: input.session.clone(),
         source,
         sources,
+        merge_layout: input.merge_layout,
         intermediate: input.intermediate,
         capture_fps,
         mode,
@@ -238,21 +252,14 @@ fn build_plan(
     let composition = draft.comp();
     let alpha = composition.background.is_transparent()
         && compose::alpha_supported(draft.encode.container, draft.encode.codec);
-    let graph = if group.len() > 1 {
-        "[0:v]format=yuv420p[out]".to_string()
-    } else {
-        compose::filter_complex(
-            &composition,
-            (sw, sh),
-            (shape.width, shape.height),
-            shape.fps,
-        )
-    };
-    let bg_inputs = if group.len() > 1 {
-        Vec::new()
-    } else {
-        compose::background_inputs(&composition, (shape.width, shape.height), shape.fps)
-    };
+    let graph = compose::filter_complex(
+        &composition,
+        (sw, sh),
+        (shape.width, shape.height),
+        shape.fps,
+    );
+    let bg_inputs =
+        compose::background_inputs(&composition, (shape.width, shape.height), shape.fps);
     let (final_path, temp) = paths;
     let _ = input;
     OutputPlan {

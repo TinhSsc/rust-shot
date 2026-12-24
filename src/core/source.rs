@@ -178,6 +178,20 @@ impl SourceGroup {
         self.selected = Some(id);
         id
     }
+    pub fn select(&mut self, id: u64) -> bool {
+        if self.sources.iter().any(|s| s.id == id) {
+            self.selected = Some(id);
+            true
+        } else {
+            false
+        }
+    }
+    pub fn clear(&mut self) {
+        self.sources.clear();
+        self.selected = None;
+        self.undo.clear();
+        self.redo.clear();
+    }
     pub fn remove(&mut self, id: u64) -> bool {
         if !self.sources.iter().any(|s| s.id == id) {
             return false;
