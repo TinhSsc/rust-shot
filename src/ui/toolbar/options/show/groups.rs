@@ -113,6 +113,7 @@ pub(super) fn window_app_group(
             p.startup = !p.startup;
         }
     });
+    None
 }
 
 fn launch_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {

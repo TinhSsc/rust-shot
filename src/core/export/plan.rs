@@ -216,6 +216,7 @@ pub struct PlanInput {
     pub source_mode: crate::core::source::SourceMode,
     pub merge_layout: crate::core::source::MergeLayout,
     pub vi: bool,
+    pub intermediate: Intermediate,
 }
 
 impl PlanInput {

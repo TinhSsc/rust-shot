@@ -165,6 +165,7 @@ impl OutputDraft {
             zoom: 1.0,
             background,
             snap: true,
+            ..Default::default()
         };
         c.sanitize();
         self.composition = Some(c);

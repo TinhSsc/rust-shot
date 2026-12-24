@@ -32,6 +32,7 @@ pub fn legacy(video: &Settings, prefix: &str) -> ExportSet {
                 rate: RateControl::Vbr,
                 gop: 0,
                 encoder: Encoder::Auto,
+                ..Default::default()
             },
             audio: AudioDraft {
                 mode: AudioMode::Off,

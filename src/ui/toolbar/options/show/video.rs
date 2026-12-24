@@ -287,7 +287,6 @@ fn device_name(
     }
 }
 fn source_rate_row(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {
-    use crate::core::export::Quality;
     let t = crate::i18n::text(vi);
     const PRESETS: [u32; 5] = [24, 30, 60, 120, 144];
     let custom = !PRESETS.contains(&p.video.fps);

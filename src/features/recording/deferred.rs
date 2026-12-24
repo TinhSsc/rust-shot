@@ -46,6 +46,7 @@ pub fn record_with_keep(
         session_id: plan.session_id.clone(),
         source: plan.source,
         sources: vec![plan.source],
+        intermediate: plan.intermediate,
         capture_fps: plan.capture_fps,
         mode: RunMode::Simultaneous,
         outputs: vec![source_output],
@@ -198,9 +199,11 @@ fn source_output(plan: &ResolvedPlan, dir: &Path, source_path: &Path) -> Option<
         encoder: "libx264".into(),
         rate: RateControl::Crf(plan.intermediate.crf()),
         preset: match plan.intermediate {
-            crate::core::export::Intermediate::Fast => SpeedPreset::Veryfast,
-            crate::core::export::Intermediate::High => SpeedPreset::Slow,
-            crate::core::export::Intermediate::Lossless => SpeedPreset::Ultrafast,
+            crate::core::export::Intermediate::Fast => crate::core::export::SpeedPreset::Veryfast,
+            crate::core::export::Intermediate::High => crate::core::export::SpeedPreset::Slow,
+            crate::core::export::Intermediate::Lossless => {
+                crate::core::export::SpeedPreset::Ultrafast
+            }
         },
         lossless: plan.intermediate == crate::core::export::Intermediate::Lossless,
         gop: plan.capture_fps * 2,
