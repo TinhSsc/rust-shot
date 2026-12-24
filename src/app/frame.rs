@@ -41,9 +41,15 @@ impl eframe::App for App {
             || (self.bar.panel == Panel::Settings
                 && self.bar.group == crate::ui::toolbar::SHORTCUTS_GROUP);
         let capturing = shortcuts_open && self.bar.sc.capture.is_some();
+        let mut seen_keys = std::collections::HashSet::new();
         while let Ok(a) = self.shell.rx.try_recv() {
             if capturing && matches!(a, Action::Key(_)) {
                 continue;
+            }
+            if let Action::Key(id) = a {
+                if !seen_keys.insert(id) {
+                    continue;
+                }
             }
             self.event(a)
         }
@@ -94,8 +100,11 @@ impl eframe::App for App {
         self.feedback_tick();
         self.sync_audio();
         self.sync_tray();
-        if !self.overlay.excluded && self.jobs.video.is_some()
-            || self.hidden && self.bar.notices.is_empty()
+        if hide_nav_during_video(
+            self.overlay.excluded,
+            self.bar.prefs.allow_self_capture,
+            self.jobs.video.is_some(),
+        ) || self.hidden && self.bar.notices.is_empty()
         {
             self.shell.bus.hide();
             self.window_visible = false;
@@ -248,8 +257,7 @@ impl App {
     }
     fn sync_window(&mut self) {
         if !self.hidden && !self.window_visible {
-            self.shell.bus.show_no_activate();
-            self.window_visible = true;
+            self.window_visible = self.shell.bus.show_no_activate();
         }
     }
     fn sync_processing(&mut self, ctx: &egui::Context) {
@@ -551,4 +559,14 @@ mod tests {
             Duration::from_millis(1)
         );
     }
+}
+
+/// Hide the NAV during video only when exclusion is unavailable and the user
+/// disallows self-capture; `allow_self_capture` must keep the NAV visible.
+pub(super) fn hide_nav_during_video(
+    excluded: bool,
+    allow_self_capture: bool,
+    recording: bool,
+) -> bool {
+    recording && session::hide_when_exclusion_unavailable(excluded, allow_self_capture)
 }

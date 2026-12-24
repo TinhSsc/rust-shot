@@ -109,12 +109,20 @@ fn focuses(action: &Action) -> bool {
 fn raises_window(action: &Action, dragging: bool) -> bool {
     focuses(action) && !dragging
 }
-fn show_window_now(hwnd: isize, focus: bool) {
+/// Any global hotkey press must wake a hidden NAV: winit suppresses redraws
+/// while the window is hidden, so `ctx.request_repaint()` alone cannot make
+/// `App::update` drain the action channel.
+pub(super) fn should_wake_hidden(action: &Action, dragging: bool) -> bool {
+    !dragging && (focuses(action) || matches!(action, Action::Key(_) | Action::HotkeyVideoKey))
+}
+/// Synchronous show with a visibility check; returns the real Win32 state so
+/// callers never mark `window_visible = true` on a failed `ShowWindowAsync`.
+fn show_window_now(hwnd: isize, focus: bool) -> bool {
     unsafe {
         let iconic = IsIconic(hwnd as _) != 0;
         if focus && !crate::core::qa::active() {
             let cmd = if iconic { SW_RESTORE } else { SW_SHOW };
-            ShowWindowAsync(hwnd as _, cmd);
+            ShowWindow(hwnd as _, cmd);
             SetForegroundWindow(hwnd as _);
         } else {
             let cmd = if iconic {
@@ -122,8 +130,12 @@ fn show_window_now(hwnd: isize, focus: bool) {
             } else {
                 SW_SHOWNOACTIVATE
             };
-            ShowWindowAsync(hwnd as _, cmd);
+            ShowWindow(hwnd as _, cmd);
         }
+        if IsWindowVisible(hwnd as _) == 0 {
+            ShowWindow(hwnd as _, SW_SHOW);
+        }
+        IsWindowVisible(hwnd as _) != 0
     }
 }
 impl Bus {
@@ -136,20 +148,30 @@ impl Bus {
             self.ctx.request_repaint();
         }
     }
-    pub fn show_no_activate(&self) {
-        show_window_now(self.hwnd, false);
+    /// Global hotkey entry point (off the UI thread): show/focus the window
+    /// before queuing the action, so a hidden NAV wakes and `App::update` runs.
+    pub fn hotkey_pressed(&self, id: u32) {
+        let action = Action::Key(id);
+        if should_wake_hidden(&action, self.dragging.load(Ordering::Relaxed)) {
+            show_window_now(self.hwnd, true);
+        }
+        self.send(action);
+    }
+    pub fn show_no_activate(&self) -> bool {
+        show_window_now(self.hwnd, false)
     }
     /// Shows and activates the NAV when a hidden hotkey brings it back.
-    pub fn show_and_focus(&self) {
-        show_window_now(self.hwnd, true);
+    pub fn show_and_focus(&self) -> bool {
+        show_window_now(self.hwnd, true)
     }
-    pub fn restore(&self) {
-        unsafe {
-            ShowWindowAsync(self.hwnd as _, SW_RESTORE);
-            if !crate::core::qa::active() {
+    pub fn restore(&self) -> bool {
+        let visible = show_window_now(self.hwnd, true);
+        if !crate::core::qa::active() {
+            unsafe {
                 SetForegroundWindow(self.hwnd as _);
             }
         }
+        visible
     }
     pub fn is_minimized(&self) -> bool {
         unsafe { IsIconic(self.hwnd as _) != 0 }
@@ -544,7 +566,7 @@ impl Shell {
             let b = bus.clone();
             GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
                 if event.state == HotKeyState::Pressed {
-                    b.send(Action::Key(event.id))
+                    b.hotkey_pressed(event.id)
                 }
             }));
         }

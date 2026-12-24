@@ -119,10 +119,14 @@ pub struct Overlay {
 }
 
 impl Overlay {
-    pub fn set_capture_excluded(&self, excluded: bool) {
-        win32::set_excluded(self.passive.0, excluded);
-        win32::set_excluded(self.toolbar, excluded);
-        win32::set_excluded(self.input.0, excluded);
+    pub fn set_capture_excluded(&mut self, excluded: bool) -> bool {
+        let results = [
+            win32::set_excluded(self.passive.0, excluded),
+            win32::set_excluded(self.toolbar, excluded),
+            win32::set_excluded(self.input.0, excluded),
+        ];
+        self.excluded = resolved_excluded(excluded, results);
+        self.excluded
     }
     pub fn hide(&mut self) {
         #[cfg(debug_assertions)]
@@ -153,4 +157,9 @@ impl Overlay {
         self.passive_valid = false;
         self.fade_base = None;
     }
+}
+
+/// Overlay is excluded from capture only when requested and all HWNDs applied.
+pub(crate) fn resolved_excluded(requested: bool, results: [bool; 3]) -> bool {
+    requested && results.into_iter().all(|ok| ok)
 }

@@ -9,6 +9,8 @@ mod events;
 mod export_cmd;
 mod ffmpeg_cmd;
 mod frame;
+#[cfg(test)]
+mod hotkey_wake_tests;
 mod input;
 mod layout;
 mod lifecycle;
@@ -146,13 +148,11 @@ impl App {
         match effect {
             lifecycle::ShowEffect::None => {}
             lifecycle::ShowEffect::Focus => {
-                self.shell.bus.show_and_focus();
-                self.window_visible = true;
+                self.window_visible = self.shell.bus.show_and_focus();
             }
             lifecycle::ShowEffect::Restore => {
                 self.minimized = false;
-                self.shell.bus.restore();
-                self.window_visible = true;
+                self.window_visible = self.shell.bus.restore();
             }
         }
     }
@@ -183,9 +183,10 @@ impl App {
             return;
         }
         let was_hidden = self.hidden || self.tray_hidden || self.minimized;
+        let keep_temp = self.temp_open;
         self.window_action(lifecycle::WindowAction::ShowWindow);
         self.bar.pending_update_panel = false;
-        if was_hidden && from_hotkey {
+        if temp_open_after_show(was_hidden, from_hotkey, keep_temp) {
             self.temp_open = true;
         }
         self.bar.switch_mode(mode);
@@ -239,4 +240,10 @@ impl App {
             || self.bar.save_pending
             || self.shell.errors.iter().any(Option::is_some)
     }
+}
+
+/// A hotkey-open keeps `temp_open` when it started hidden or an earlier action
+/// in the same frame already marked it; explicit shows clear it.
+fn temp_open_after_show(was_hidden: bool, from_hotkey: bool, already_temp: bool) -> bool {
+    (was_hidden || already_temp) && from_hotkey
 }
