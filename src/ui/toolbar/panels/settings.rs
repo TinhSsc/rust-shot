@@ -1,3 +1,4 @@
+use super::settings_search::{settings_search_bar, settings_search_results};
 use super::*;
 
 pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
@@ -24,6 +25,9 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.group
     };
     let export_mode = a.group == EXPORT_GROUP;
+    if !export_mode && a.prefs.settings_page != group {
+        a.prefs.settings_page = group;
+    }
     if compact {
         options::combo("settings-section")
             .selected_text(items[group].1.clone())
@@ -127,55 +131,98 @@ fn settings_content(
         ScrollArea::vertical()
             .id_salt(("settings", group))
             .show(ui, |ui| {
-                cmd = options::show(ui, a).or(cmd.take());
+                if group == SHORTCUTS_GROUP {
+                    cmd = options::show(ui, a).or(cmd.take());
+                } else {
+                    Frame::new()
+                        .inner_margin(Margin::symmetric(8, 4))
+                        .show(ui, |ui| {
+                            cmd = options::show(ui, a).or(cmd.take());
+                        });
+                }
             });
     }
     cmd
 }
 
-pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
-    let p = theme::panels(ui);
-    let t = a.prefs.lang.text();
-    let vi = a.prefs.lang == Language::Vi;
-    let mut cmd = None;
-    ui.spacing_mut().item_spacing.y = 3.;
-    if close_row(
-        ui,
-        crate::i18n::text(vi).more_2,
-        crate::i18n::text(vi).close_2,
-    ) {
-        a.panel = Panel::None;
-        return None;
-    }
-    ui.separator();
-    if menu_row(ui, &p, Icon::Settings, t.options, true) {
-        a.panel(Panel::Settings);
-    }
-    if menu_row(ui, &p, Icon::Folder, t.folders, true) {
-        a.panel(Panel::FolderMenu);
-    }
-    if a.narrow
-        && !a.folded
-        && a.status.is_none()
-        && a.countdown.is_none()
-        && menu_row(
-            ui,
-            &p,
-            Icon::ChevronLeft,
-            crate::i18n::text(vi).collapse_2,
-            false,
-        )
-    {
-        a.folded = true;
-        a.panel = Panel::None;
-    }
-    if menu_row(ui, &p, Icon::ChevronDown, t.hide_window, false) {
-        cmd = Some(Command::Hide);
-    }
-    if menu_row(ui, &p, Icon::Close, t.quit, false) {
-        cmd = Some(Command::Quit);
-    }
-    cmd
+fn settings_sidebar(
+    ui: &mut Ui,
+    a: &mut State,
+    p: &theme::Palette,
+    items: &[(Icon, String)],
+    group: usize,
+    export_mode: bool,
+) {
+    let collapsed = a.prefs.sidebar_collapsed;
+    let side_w = if collapsed { 46. } else { 148. };
+    ScrollArea::vertical()
+        .id_salt("settings-sidebar")
+        .max_width(side_w)
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.set_width(side_w);
+                ui.spacing_mut().item_spacing.y = 2.;
+                for (i, (icon, name)) in items.iter().enumerate() {
+                    let sel = i == group && !export_mode;
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
+                    let b = interactive_row(ui, p, r, name, sel);
+                    if sel {
+                        ui.painter().rect_filled(
+                            Rect::from_min_size(r.min + vec2(2., 8.), vec2(3., 14.)),
+                            2.,
+                            p.blue,
+                        );
+                    }
+                    if collapsed {
+                        b.clone().on_hover_text(name.clone());
+                    }
+                    let icon_x = if collapsed {
+                        r.center().x
+                    } else {
+                        r.left() + 14.
+                    };
+                    let instant = ui.style().animation_time <= 0.;
+                    icon.paint_motion(
+                        ui,
+                        b.id,
+                        pos2(icon_x, r.center().y),
+                        if sel { p.blue } else { p.muted },
+                        16.,
+                        b.hovered(),
+                        b.clicked(),
+                        0.,
+                        instant,
+                    );
+                    if !collapsed {
+                        if sel {
+                            ui.painter().text(
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name.clone(),
+                                theme::strong(13.),
+                                p.blue,
+                            );
+                        } else {
+                            label(
+                                ui,
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name,
+                                13.,
+                                p.muted,
+                            );
+                        }
+                    }
+                    if b.clicked() {
+                        a.group = i;
+                        a.settings_search.clear();
+                        a.settings_search_prev = None;
+                        a.settings_jump = None;
+                    }
+                }
+            });
+        });
 }
 
 pub(crate) fn toggle_row(
@@ -223,292 +270,4 @@ pub(crate) fn toggle_row(
     ui.painter()
         .circle_filled(pos2(track.left() + 9.5 + 15. * t, cy), 7., p.toggle_knob);
     b.clicked()
-}
-
-pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
-    let p = theme::panels(ui);
-    let lang = a.prefs.lang;
-    let t = lang.text();
-    ui.spacing_mut().item_spacing.y = 4.;
-    if close_row(ui, t.audio_2, t.close_2) {
-        a.panel = Panel::None;
-        return None;
-    }
-    if !crate::settings::Settings::audio_available() {
-        ui.label(RichText::new(t.audio_not_supported).size(13.).color(p.text));
-        ui.label(
-            RichText::new(
-                t.microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,
-            )
-            .size(12.)
-            .color(p.muted),
-        );
-        return None;
-    }
-    if toggle_row(ui, &p, Some(Icon::Mic), t.microphone, a.prefs.video.mic) {
-        a.prefs.video.mic = !a.prefs.video.mic;
-    }
-    if a.prefs.video.mic {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(t.volume).size(12.).color(p.muted));
-            ui.add(
-                Slider::new(&mut a.prefs.video.mic_volume, 0..=100)
-                    .suffix("%")
-                    .show_value(true),
-            );
-        });
-    }
-    ui.separator();
-    if toggle_row(ui, &p, None, t.system_audio, a.prefs.video.system_audio) {
-        a.prefs.video.system_audio = !a.prefs.video.system_audio;
-    }
-    if a.prefs.video.system_audio {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(t.volume).size(12.).color(p.muted));
-            ui.add(
-                Slider::new(&mut a.prefs.video.system_volume, 0..=100)
-                    .suffix("%")
-                    .show_value(true),
-            );
-        });
-    }
-    ui.separator();
-    if menu_row(ui, &p, Icon::Sliders, t.audio_settings, true) {
-        a.panel = Panel::Settings;
-        a.group = 2;
-        a.section = false;
-        a.settings_jump = Some(SettingsJump {
-            section: SettingsSection::None,
-            anchor: "video.audio",
-        });
-    }
-    None
-}
-fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
-    let lang = a.prefs.lang;
-    let was_empty = a.settings_search.trim().is_empty();
-    let mut clear = false;
-    Frame::new()
-        .fill(p.well)
-        .stroke(Stroke::new(1_f32, p.edge))
-        .corner_radius(8)
-        .inner_margin(Margin::symmetric(10, 4))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let query = &mut a.settings_search;
-                let row_w = ui.available_width();
-                let icon_w = 16.;
-                let spacing = ui.spacing().item_spacing.x;
-                let clear_w = if query.is_empty() { 0. } else { 24. };
-                let reserved = icon_w
-                    + spacing
-                    + if query.is_empty() {
-                        0.
-                    } else {
-                        clear_w + spacing
-                    };
-                let edit_w = (row_w - reserved - 6.).max(60.);
-                let (icon_rect, _) = ui.allocate_exact_size(vec2(icon_w, 24.), Sense::hover());
-                let bar_rect = ui.max_rect();
-                let search_hover = ui
-                    .input(|i| i.pointer.hover_pos())
-                    .is_some_and(|pt| bar_rect.contains(pt));
-                Icon::Search.paint_motion(
-                    ui,
-                    eframe::egui::Id::new(("settings.search.icon", icon_rect.left().to_bits())),
-                    icon_rect.center(),
-                    p.muted,
-                    14.,
-                    search_hover,
-                    false,
-                    0.,
-                    ui.style().animation_time <= 0.,
-                );
-                ui.add_sized(
-                    [edit_w, 24.],
-                    TextEdit::singleline(query)
-                        .frame(false)
-                        .hint_text(lang.text().search_settings)
-                        .desired_width(edit_w)
-                        .margin(Margin::symmetric(0, 2)),
-                );
-                if !query.is_empty() {
-                    let (r, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
-                    let b = interactive_row(ui, p, r, lang.text().clear_search, false);
-                    let instant = ui.style().animation_time <= 0.;
-                    Icon::Close.paint_motion(
-                        ui,
-                        b.id,
-                        r.center(),
-                        if b.hovered() { p.text } else { p.muted },
-                        12.,
-                        b.hovered(),
-                        b.clicked(),
-                        0.,
-                        instant,
-                    );
-                    if b.clicked() {
-                        clear = true;
-                    }
-                }
-            });
-        });
-    if clear {
-        a.settings_search.clear();
-    }
-    let now_empty = a.settings_search.trim().is_empty();
-    if was_empty && !now_empty {
-        a.settings_search_prev = Some(a.group);
-    } else if !was_empty && now_empty {
-        a.settings_jump = None;
-        if let Some(prev) = a.settings_search_prev.take() {
-            a.group = prev;
-        }
-    }
-    !a.settings_search.trim().is_empty()
-}
-
-fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
-    let lang = a.prefs.lang;
-    let hits = options::search_hits_cached(ui, &a.settings_search, lang == Language::Vi);
-    ScrollArea::vertical()
-        .id_salt("settings-search")
-        .show(ui, |ui| {
-            if hits.is_empty() {
-                ui.add_space(24.);
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new(lang.text().no_settings_found)
-                            .font(theme::strong(15.))
-                            .color(p.text),
-                    );
-                    ui.label(
-                        RichText::new(lang.text().try_another_keyword_or_clear_the_search)
-                            .size(12.)
-                            .color(p.muted),
-                    );
-                    if ui.button(lang.text().clear_search).clicked() {
-                        a.settings_search.clear();
-                        a.settings_jump = None;
-                        if let Some(prev) = a.settings_search_prev.take() {
-                            a.group = prev;
-                        }
-                    }
-                });
-            } else {
-                for hit in hits {
-                    let sel = hit.page == a.group;
-                    let (r, _) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 44.), Sense::hover());
-                    let b = interactive_row(ui, p, r, hit.title, sel);
-                    label(
-                        ui,
-                        pos2(r.left() + 12., r.center().y - 8.),
-                        Align2::LEFT_CENTER,
-                        hit.title,
-                        14.,
-                        if sel { p.blue } else { p.text },
-                    );
-                    label(
-                        ui,
-                        pos2(r.left() + 12., r.center().y + 9.),
-                        Align2::LEFT_CENTER,
-                        hit.group,
-                        11.,
-                        p.muted,
-                    );
-                    let instant = ui.style().animation_time <= 0.;
-                    Icon::ChevronRight.paint_motion(
-                        ui,
-                        b.id.with("chevron"),
-                        pos2(r.right() - 14., r.center().y),
-                        p.muted,
-                        12.,
-                        b.hovered(),
-                        b.clicked(),
-                        0.,
-                        instant,
-                    );
-                    if b.clicked() {
-                        a.group = hit.page;
-                        a.settings_jump = Some(SettingsJump {
-                            section: hit.section,
-                            anchor: hit.anchor,
-                        });
-                        a.settings_search.clear();
-                        a.settings_search_prev = None;
-                    }
-                }
-            }
-        });
-}
-
-fn settings_sidebar(
-    ui: &mut Ui,
-    a: &mut State,
-    p: &theme::Palette,
-    items: &[(Icon, String)],
-    group: usize,
-    export_mode: bool,
-) {
-    let collapsed = a.prefs.sidebar_collapsed;
-    let side_w = if collapsed { 46. } else { 148. };
-    ScrollArea::vertical()
-        .id_salt("settings-sidebar")
-        .max_width(side_w)
-        .show(ui, |ui| {
-            ui.vertical(|ui| {
-                ui.set_width(side_w);
-                ui.spacing_mut().item_spacing.y = 2.;
-                for (i, (icon, name)) in items.iter().enumerate() {
-                    let sel = i == group && !export_mode;
-                    let (r, _) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
-                    let b = interactive_row(ui, p, r, name, sel);
-                    let icon_x = if collapsed {
-                        r.center().x
-                    } else {
-                        r.left() + 14.
-                    };
-                    let instant = ui.style().animation_time <= 0.;
-                    icon.paint_motion(
-                        ui,
-                        b.id,
-                        pos2(icon_x, r.center().y),
-                        if sel { p.blue } else { p.muted },
-                        16.,
-                        b.hovered(),
-                        b.clicked(),
-                        0.,
-                        instant,
-                    );
-                    if !collapsed {
-                        if sel {
-                            ui.painter().text(
-                                pos2(r.left() + 30., r.center().y),
-                                Align2::LEFT_CENTER,
-                                name.clone(),
-                                theme::strong(13.),
-                                p.blue,
-                            );
-                        } else {
-                            label(
-                                ui,
-                                pos2(r.left() + 30., r.center().y),
-                                Align2::LEFT_CENTER,
-                                name,
-                                13.,
-                                p.muted,
-                            );
-                        }
-                    }
-                    if b.clicked() {
-                        a.group = i;
-                        a.settings_search.clear();
-                        a.settings_search_prev = None;
-                        a.settings_jump = None;
-                    }
-                }
-            });
-        });
 }

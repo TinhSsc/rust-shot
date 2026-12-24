@@ -10,6 +10,7 @@ use std::{
 mod migrate;
 mod types;
 use migrate::migrate_loaded;
+pub use migrate::remap_legacy_settings_page;
 
 pub use types::*;
 
@@ -80,6 +81,7 @@ pub struct Preferences {
     pub expand_on_error: bool,
     pub show_progress: bool,
     pub settings_page: usize,
+    pub settings_layout: u8,
     pub sidebar_collapsed: bool,
     pub export: crate::core::export::ExportConfig,
     #[serde(flatten)]
@@ -153,6 +155,7 @@ impl Default for Preferences {
             expand_on_error: false,
             show_progress: true,
             settings_page: 0,
+            settings_layout: 2,
             sidebar_collapsed: false,
             export: Default::default(),
             extra: Default::default(),

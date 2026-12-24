@@ -28,6 +28,9 @@ pub enum Command {
     Close,
     Hide,
     OpenExport,
+    OpenExportOutput(usize),
+    AddExportPresetOutput(&'static str),
+    AddExportCustomOutput,
     ExportPersist,
     ExportApply,
     ExportCancel,
@@ -180,6 +183,7 @@ pub enum SettingsSection {
     #[default]
     None,
     Effects,
+    GeneralAdvanced,
     PhotoAdvanced,
     VideoAdvanced,
     StorageAdvanced,

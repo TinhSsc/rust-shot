@@ -1,6 +1,7 @@
 ﻿use super::notice::notice_card;
 use super::scope::scope_menu;
-use super::settings::{audio_panel, more_panel, settings_panel};
+use super::settings::settings_panel;
+use super::settings_misc::{audio_panel, more_panel};
 use super::update::update_panel;
 use super::*;
 

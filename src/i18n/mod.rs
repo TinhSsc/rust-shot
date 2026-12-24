@@ -601,6 +601,23 @@ text! {
     max_quality,
     max_quality_hint,
     custom_quality,
+    sec_photo_format,
+    sec_copy_image,
+    sec_app,
+    sec_memory,
+    sec_effects,
+    sec_cursor,
+    sec_smoothness,
+    sec_notifications,
+    sec_display,
+    sec_image_folder,
+    sec_video_folder,
+    sec_file_name,
+    file_name_preview,
+    export_draft_pending,
+    reset_section,
+    reset_section_confirm,
+    invalid_file_name,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]

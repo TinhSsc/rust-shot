@@ -100,6 +100,7 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
     v.quality = v.quality.min(100);
     v.nav_opacity = v.nav_opacity.clamp(30, 100);
     v.nav_wait = v.nav_wait.clamp(0, 30);
+    migrate_settings_page(&mut v);
     normalize_theme_font(&mut v);
     v.schema_version = SCHEMA_VERSION;
     v
@@ -144,4 +145,22 @@ pub(super) fn migrate_portable_config() {
         return;
     };
     migrate_files_from(&legacy, &current);
+}
+
+pub const fn remap_legacy_settings_page(page: usize) -> usize {
+    match page {
+        5 => 6,
+        0..=6 => page,
+        _ => 0,
+    }
+}
+
+fn migrate_settings_page(v: &mut Preferences) {
+    if v.settings_layout < 2 {
+        v.settings_page = super::remap_legacy_settings_page(v.settings_page);
+        v.settings_layout = 2;
+    }
+    if v.settings_page >= 7 {
+        v.settings_page = 0;
+    }
 }

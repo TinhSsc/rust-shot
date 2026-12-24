@@ -15,7 +15,6 @@ pub enum Icon {
     Stop,
     Sliders,
     Keyboard,
-    #[cfg(test)]
     Bell,
     ChevronRight,
     ChevronLeft,
@@ -28,7 +27,6 @@ pub enum Icon {
     Monitors,
     Loader,
     Mic,
-    #[cfg(test)]
     Volume,
     History,
     Download,
@@ -77,7 +75,6 @@ impl Icon {
             Self::Reset => asset!("nav-reset"),
             Self::Sliders => asset!("sliders-horizontal"),
             Self::Keyboard => asset!("keyboard"),
-            #[cfg(test)]
             Self::Bell => asset!("bell"),
             Self::ChevronRight => asset!("nav-open"),
             Self::ChevronLeft => asset!("nav-fold"),
@@ -90,7 +87,6 @@ impl Icon {
             Self::Monitors => asset!("monitors"),
             Self::Loader => asset!("nav-load"),
             Self::Mic => asset!("nav-mic"),
-            #[cfg(test)]
             Self::Volume => asset!("volume"),
             Self::History => asset!("history"),
             Self::Download => asset!("download"),

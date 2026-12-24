@@ -211,6 +211,7 @@ impl App {
                 self.bar.reset_scope();
                 self.bar.selecting = true;
             }
+            other if self.settings_export_cmd(&other) => {}
             other => self.files(other),
         }
     }
