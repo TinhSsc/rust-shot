@@ -1,6 +1,6 @@
-use super::*;
+use crate::ui::toolbar::SettingsSection;
 
-use super::*;
+use crate::ui::toolbar::SettingsSection;
 
 #[test]
 fn search_hits_theme_entry_carries_group_and_anchor() {
