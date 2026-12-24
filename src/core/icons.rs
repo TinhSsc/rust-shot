@@ -46,7 +46,7 @@ pub enum Icon {
     Plus,
 }
 impl Icon {
-    fn svg(self) -> &'static str {
+    pub(in crate::core) fn svg(self) -> &'static str {
         macro_rules! asset {
             ($file:literal) => {
                 include_str!(concat!("../../assets/icons/", $file, ".svg"))
@@ -141,6 +141,54 @@ impl Icon {
                 ui,
                 Rect::from_center_size(snapped, Vec2::splat(px as f32 / ppp)),
             );
+    }
+    pub(crate) fn paint_morph(
+        ui: &Ui,
+        from: Icon,
+        to: Icon,
+        t: f32,
+        center: Pos2,
+        color: Color32,
+        size: f32,
+    ) {
+        crate::core::icon_morph::paint(ui, from, to, t, center, color, size);
+    }
+    pub(crate) fn paint_state(
+        self,
+        ui: &Ui,
+        id: Id,
+        center: Pos2,
+        color: Color32,
+        size: f32,
+        instant: bool,
+    ) {
+        crate::core::icon_morph::paint_state(ui, id, self, center, color, size, instant);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn paint_turn_once(
+        self,
+        ui: &Ui,
+        id: Id,
+        center: Pos2,
+        color: Color32,
+        size: f32,
+        trigger: bool,
+        instant: bool,
+    ) {
+        crate::core::icon_morph::paint_turn_once(
+            ui, id, self, center, color, size, trigger, instant,
+        );
+    }
+    pub(crate) fn paint_reveal_once(
+        self,
+        ui: &Ui,
+        id: Id,
+        center: Pos2,
+        color: Color32,
+        size: f32,
+        instant: bool,
+    ) {
+        crate::core::icon_morph::paint_reveal_once(ui, id, self, center, color, size, instant);
     }
 }
 fn raster_at(icon: Icon, px: u32) -> ColorImage {
