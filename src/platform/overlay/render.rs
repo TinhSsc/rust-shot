@@ -263,21 +263,21 @@ pub(super) fn passive_pixels(
     if is_empty(clip) {
         return;
     }
+    let dim = fx
+        .fade
+        .map(|(_, opacity)| ((MASK_DIM >> 24) * opacity as u32 / 255) << 24)
+        .unwrap_or(0);
+    let l = clip.x.max(0) as usize;
+    let r = (clip.x + clip.w).clamp(0, stride as i32) as usize;
     if clip == full {
-        pixels.fill(0);
+        pixels.fill(dim);
     } else {
-        let l = clip.x.max(0) as usize;
-        let r = (clip.x + clip.w).clamp(0, stride as i32) as usize;
         for y in clip.y.max(0)..(clip.y + clip.h) {
-            pixels[y as usize * stride + l..y as usize * stride + r].fill(0);
+            pixels[y as usize * stride + l..y as usize * stride + r].fill(dim);
         }
     }
-    if let Some((area, opacity)) = fx.fade {
-        let dim = MASK_DIM;
-        pixels.fill(((dim >> 24) * opacity as u32 / 255) << 24);
-        if let Some(r) = area {
-            mask::flash(pixels, stride, local(screen, r), 0);
-        }
+    if let Some((Some(area), _)) = fx.fade {
+        mask::flash(pixels, stride, local(screen, area), 0);
     }
     if let Some((r, alpha, edge)) = fx.flash {
         let r = local(screen, r);

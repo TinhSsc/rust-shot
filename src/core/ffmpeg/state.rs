@@ -140,6 +140,10 @@ pub fn acquire(timeout: Duration) -> Option<Guard> {
             return None;
         }
         if !g.running && matches!(g.state, State::Checking) {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
             let custom = g.custom.clone();
             drop(g);
             if let Some((pair, source)) = resolve::resolve(custom.as_deref()) {

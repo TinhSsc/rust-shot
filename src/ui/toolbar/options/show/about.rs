@@ -16,22 +16,10 @@ fn logo_texture(ui: &mut Ui, px: u32) -> TextureHandle {
     if let Some(tex) = ui.data(|d| d.get_temp::<TextureHandle>(key)) {
         return tex;
     }
-    use resvg::{tiny_skia, usvg};
-    let tree = usvg::Tree::from_str(
-        include_str!("../../../../../assets/rust-shot-v2.svg"),
-        &Default::default(),
-    )
-    .expect("brand logo SVG");
-    let size = tree.size();
-    let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("logo pixmap");
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(px as f32 / size.width(), px as f32 / size.height()),
-        &mut pixmap.as_mut(),
-    );
+    let rgba = crate::platform::identity::icon_rgba(px);
     let tex = ui.ctx().load_texture(
         "about-logo",
-        ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data()),
+        ColorImage::from_rgba_unmultiplied([px as usize, px as usize], &rgba),
         TextureOptions::LINEAR,
     );
     ui.data_mut(|d| d.insert_temp(key, tex.clone()));
@@ -107,27 +95,30 @@ fn reg_string(
     }
 }
 
-fn windows_version() -> String {
-    use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
-    use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
-    if let Some(display) = reg_string(
-        HKEY_LOCAL_MACHINE,
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-        "DisplayVersion",
-    ) {
-        if !display.is_empty() {
-            return display;
+fn windows_version() -> &'static str {
+    static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VERSION.get_or_init(|| {
+        use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+        use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
+        if let Some(display) = reg_string(
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            "DisplayVersion",
+        ) {
+            if !display.is_empty() {
+                return display;
+            }
         }
-    }
-    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
-    info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
-    if unsafe { GetVersionExW(&mut info) } == 0 {
-        return "?".into();
-    }
-    format!(
-        "{}.{} ({})",
-        info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
-    )
+        let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+        info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
+        if unsafe { GetVersionExW(&mut info) } == 0 {
+            return "?".into();
+        }
+        format!(
+            "{}.{} ({})",
+            info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
+        )
+    })
 }
 
 fn data_path() -> String {

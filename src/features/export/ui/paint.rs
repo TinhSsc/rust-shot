@@ -156,17 +156,15 @@ fn paint_background(
 fn paint_checker(painter: &Painter, rect: Rect) {
     let (a1, a2) = theme::checker(painter.ctx().style().visuals.dark_mode);
     let cell = 9.;
+    painter.rect_filled(rect, 0, a1);
     let mut y = rect.top();
     let mut row = 0;
     while y < rect.bottom() {
-        let mut x = rect.left();
-        let mut col = 0;
+        let mut x = rect.left() + if row % 2 == 0 { cell } else { 0. };
         while x < rect.right() {
-            let c = if (row + col) % 2 == 0 { a1 } else { a2 };
             let cell_rect = Rect::from_min_size(pos2(x, y), vec2(cell, cell)).intersect(rect);
-            painter.rect_filled(cell_rect, 0, c);
-            x += cell;
-            col += 1;
+            painter.rect_filled(cell_rect, 0, a2);
+            x += 2. * cell;
         }
         y += cell;
         row += 1;

@@ -89,11 +89,7 @@ impl App {
         let (origin_x, origin_y) = if moving {
             (left, top)
         } else {
-            let mut actual = unsafe { std::mem::zeroed::<RECT>() };
-            unsafe {
-                GetWindowRect(self.shell.bus.hwnd as _, &mut actual);
-            }
-            (actual.left, actual.top)
+            (current.left, current.top)
         };
         self.feedback
             .tick_snap(select && self.bar.prefs.effects.snap);

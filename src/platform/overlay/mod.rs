@@ -87,6 +87,8 @@ pub struct Overlay {
     input: Layer,
     canvas: super::bitmap::Bitmap,
     passive_canvas: Option<super::bitmap::Bitmap>,
+    fade_canvas: Option<super::bitmap::Bitmap>,
+    fade_base: Option<(Option<Region>, Region)>,
     scale: f32,
     _events: Box<Events>,
     pub rx: Receiver<Drag>,
@@ -149,5 +151,6 @@ impl Overlay {
         self.published_passive = None;
         self.active_valid = false;
         self.passive_valid = false;
+        self.fade_base = None;
     }
 }

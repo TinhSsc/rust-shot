@@ -113,9 +113,30 @@ pub fn run(
         }
     };
     control.begin();
+    // Wait for all ffmpeg branches to consume their first frame on a separate
+    // thread so the producer never stalls (and drops leading frames) during
+    // startup. Audio and UI readiness still wait for `control.ready()`.
+    let ready_control = control.clone();
+    let ready_statuses = statuses.clone();
+    let ready_thread = thread::spawn(move || {
+        let wait = Instant::now();
+        while wait.elapsed() < Duration::from_millis(600) {
+            let ready = ready_statuses
+                .lock()
+                .map(|s| {
+                    s.iter()
+                        .all(|b| b.frames > 0 || b.state == BranchState::Failed)
+                })
+                .unwrap_or(false);
+            if ready || ready_control.snapshot().stopped {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        ready_control.mark_ready();
+    });
     let mut produced = 0u64;
     let fps = plan.capture_fps.max(1);
-    let mut first_ready = false;
     loop {
         let s = control.snapshot();
         if s.stopped {
@@ -132,25 +153,7 @@ pub fn run(
                 break;
             }
             produced = due;
-            feed.publish(produced, Arc::new(bitmap.bytes().to_vec()));
-            if !first_ready {
-                let wait = Instant::now();
-                while wait.elapsed() < Duration::from_millis(600) {
-                    let ready = statuses
-                        .lock()
-                        .map(|s| {
-                            s.iter()
-                                .all(|b| b.frames > 0 || b.state == BranchState::Failed)
-                        })
-                        .unwrap_or(false);
-                    if ready || control.snapshot().stopped {
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(5));
-                }
-                control.mark_ready();
-                first_ready = true;
-            }
+            feed.publish_bytes(produced, bitmap.bytes());
             continue;
         }
         if s.paused {
@@ -163,6 +166,7 @@ pub fn run(
         }
     }
     control.stop();
+    let _ = ready_thread.join();
     feed.close();
     drop(bitmap);
     for handle in handles {

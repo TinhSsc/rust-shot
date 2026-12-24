@@ -83,7 +83,9 @@ fn pump_branch(
         if seq > seen {
             seen = seq;
             if let Some(frame) = latest {
-                last = Some(frame);
+                if let Some(old) = last.replace(frame) {
+                    feed.recycle(old);
+                }
             }
         }
         let s = control.snapshot();

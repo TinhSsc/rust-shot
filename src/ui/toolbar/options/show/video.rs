@@ -160,11 +160,11 @@ fn audio_source(
         } else {
             "audio-sys-device"
         })
-        .selected_text(device_name(source, device.as_deref(), t))
+        .selected_text(device_name(ui, source, device.as_deref(), t))
         .width(150.)
         .show_ui(ui, |ui| {
             ui.selectable_value(device, None, t.default);
-            for d in crate::features::recording::audio::list_devices(source) {
+            for d in cached_devices(ui, source) {
                 ui.selectable_value(device, Some(d.id.clone()), d.name);
             }
         });
@@ -246,14 +246,45 @@ fn audio_source(
         }
     });
 }
+#[derive(Clone)]
+struct CachedDevices {
+    at: std::time::Instant,
+    list: Vec<crate::features::recording::audio::AudioDevice>,
+}
+
+fn cached_devices(
+    ui: &Ui,
+    source: crate::features::recording::audio::Source,
+) -> Vec<crate::features::recording::audio::AudioDevice> {
+    let key = Id::new(("audio-devices", source));
+    let now = std::time::Instant::now();
+    if let Some(c) = ui.data(|d| d.get_temp::<CachedDevices>(key)) {
+        if now.duration_since(c.at) < std::time::Duration::from_secs(3) {
+            return c.list;
+        }
+    }
+    let list = crate::features::recording::audio::list_devices(source);
+    ui.data_mut(|d| {
+        d.insert_temp(
+            key,
+            CachedDevices {
+                at: now,
+                list: list.clone(),
+            },
+        )
+    });
+    list
+}
+
 fn device_name(
+    ui: &Ui,
     source: crate::features::recording::audio::Source,
     id: Option<&str>,
     t: &crate::i18n::Text,
 ) -> String {
     match id {
         None => t.default.to_owned(),
-        Some(id) => crate::features::recording::audio::list_devices(source)
+        Some(id) => cached_devices(ui, source)
             .into_iter()
             .find(|d| d.id == id)
             .map(|d| d.name)

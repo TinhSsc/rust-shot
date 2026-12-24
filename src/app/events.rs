@@ -126,6 +126,7 @@ impl App {
             }
             Action::ExportPreviewed(items) => {
                 self.bar.export.previewing = false;
+                self.bar.export.preview_gen = self.bar.export.preview_gen.wrapping_add(1);
                 self.bar.export.previews = Some(
                     items
                         .into_iter()
@@ -133,6 +134,28 @@ impl App {
                         .collect(),
                 );
             }
+            Action::FileTrashed(path, result) => match result {
+                Ok(()) => {
+                    self.drop_history_entry(&path);
+                    self.bar.permanent = None;
+                }
+                Err(_) => self.bar.permanent = Some(path),
+            },
+            Action::FilePermanent(path, result) => match result {
+                Ok(()) => self.drop_history_entry(&path),
+                Err(e) => self.error(e),
+            },
+            Action::StartupDone(on, result) => {
+                if let Err(e) = result {
+                    if self.bar.prefs.startup == on {
+                        self.bar.prefs.startup = !on;
+                        self.last_prefs.startup = !on;
+                    }
+                    self.shell.bus.send(Action::Error(e));
+                }
+            }
+            Action::SetupApplied(result) => self.setup_applied(result),
+            Action::FfmpegOpDone(op, result) => self.ffmpeg_op_done(op, result),
             Action::ExportImported(result) => self.apply_export_import(result),
             Action::Retried(session, outputs) => {
                 let saved = outputs

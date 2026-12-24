@@ -191,85 +191,71 @@ impl App {
                     State::Installing { done, total } => Some((done, total)),
                     _ => None,
                 };
-                let title = t.ffmpeg_prepare_title.to_owned();
-                let message = t.ffmpeg_prepare_desc.to_owned();
-                if let Some(i) = existing {
-                    let n = &mut self.bar.notices[i];
-                    n.title = title;
-                    n.message = message;
-                    n.progress = progress;
-                    n.error = false;
-                    n.kind = NoticeKind::Pending;
-                    n.collapsed = false;
-                } else {
-                    self.bar.notice_next += 1;
-                    let id = self.bar.notice_next;
-                    let now = Instant::now();
-                    self.bar.notice_at = Some(now);
-                    self.bar.notices.push(Notice {
-                        id,
-                        kind: NoticeKind::Pending,
-                        rows: Vec::new(),
-                        retry: None,
-                        copy_failed: false,
-                        save_failed: false,
-                        progress,
-                        ffmpeg: true,
-                        shortcuts: false,
-                        title,
-                        message,
-                        error: false,
-                        path: None,
-                        image: None,
-                        created: now,
-                        remaining: Duration::from_secs(30),
-                        total: Duration::from_secs(30),
-                        shown: Duration::ZERO,
-                        count: 1,
-                        collapsed: false,
-                    });
-                }
+                self.set_ffmpeg_notice(
+                    existing,
+                    t.ffmpeg_prepare_title.to_owned(),
+                    t.ffmpeg_prepare_desc.to_owned(),
+                    progress,
+                    NoticeKind::Pending,
+                    false,
+                );
             }
             State::Failed(_) => {
-                let title = t.ffmpeg_prepare_title.to_owned();
-                let message = t.ffmpeg_prepare_failed.to_owned();
-                if let Some(i) = existing {
-                    let n = &mut self.bar.notices[i];
-                    n.title = title;
-                    n.message = message;
-                    n.progress = None;
-                    n.error = true;
-                    n.kind = NoticeKind::Error;
-                    n.collapsed = false;
-                } else {
-                    self.bar.notice_next += 1;
-                    let id = self.bar.notice_next;
-                    let now = Instant::now();
-                    self.bar.notice_at = Some(now);
-                    self.bar.notices.push(Notice {
-                        id,
-                        kind: NoticeKind::Error,
-                        rows: Vec::new(),
-                        retry: None,
-                        copy_failed: false,
-                        save_failed: false,
-                        progress: None,
-                        ffmpeg: true,
-                        shortcuts: false,
-                        title,
-                        message,
-                        error: true,
-                        path: None,
-                        image: None,
-                        created: now,
-                        remaining: Duration::from_secs(30),
-                        total: Duration::from_secs(30),
-                        shown: Duration::ZERO,
-                        count: 1,
-                        collapsed: false,
-                    });
-                }
+                self.set_ffmpeg_notice(
+                    existing,
+                    t.ffmpeg_prepare_title.to_owned(),
+                    t.ffmpeg_prepare_failed.to_owned(),
+                    None,
+                    NoticeKind::Error,
+                    true,
+                );
             }
+        }
+    }
+    fn set_ffmpeg_notice(
+        &mut self,
+        existing: Option<usize>,
+        title: String,
+        message: String,
+        progress: Option<(u64, Option<u64>)>,
+        kind: NoticeKind,
+        error: bool,
+    ) {
+        if let Some(i) = existing {
+            let n = &mut self.bar.notices[i];
+            n.title = title;
+            n.message = message;
+            n.progress = progress;
+            n.error = error;
+            n.kind = kind;
+            n.collapsed = false;
+        } else {
+            self.bar.notice_next += 1;
+            let id = self.bar.notice_next;
+            let now = Instant::now();
+            self.bar.notice_at = Some(now);
+            self.bar.notices.push(Notice {
+                id,
+                kind,
+                rows: Vec::new(),
+                retry: None,
+                copy_failed: false,
+                save_failed: false,
+                progress,
+                ffmpeg: true,
+                shortcuts: false,
+                title,
+                message,
+                error,
+                path: None,
+                image: None,
+                created: now,
+                remaining: Duration::from_secs(30),
+                total: Duration::from_secs(30),
+                shown: Duration::ZERO,
+                count: 1,
+                collapsed: false,
+            });
         }
     }
 }

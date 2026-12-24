@@ -29,6 +29,54 @@ pub(super) fn hidden(cmd: Command) -> Command {
     cmd
 }
 
+const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+
+fn output_with_timeout(cmd: &mut Command) -> Option<std::process::Output> {
+    use std::io::Read;
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut out = child.stdout.take();
+    let mut err = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(s) = out.as_mut() {
+            let _ = s.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(s) = err.as_mut() {
+            let _ = s.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(_) => return None,
+        }
+    }
+    let status = child.wait().ok()?;
+    Some(std::process::Output {
+        status,
+        stdout: out_thread.join().unwrap_or_default(),
+        stderr: err_thread.join().unwrap_or_default(),
+    })
+}
+
 fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()?
@@ -59,7 +107,9 @@ pub(super) fn pair_in(dir: &Path) -> Option<Pair> {
 
 fn on_path() -> Option<Pair> {
     let find = |name: &str| -> Option<PathBuf> {
-        let out = hidden(Command::new("where")).arg(name).output().ok()?;
+        let mut cmd = hidden(Command::new("where"));
+        cmd.arg(name);
+        let out = output_with_timeout(&mut cmd)?;
         if !out.status.success() {
             return None;
         }
@@ -74,50 +124,41 @@ fn on_path() -> Option<Pair> {
 }
 
 fn runs(path: &Path) -> bool {
-    hidden(Command::new(path))
-        .arg("-version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+    let mut cmd = hidden(Command::new(path));
+    cmd.arg("-version");
+    output_with_timeout(&mut cmd).is_some_and(|out| out.status.success())
 }
 
 fn encoders(ffmpeg: &Path) -> Option<String> {
-    let out = hidden(Command::new(ffmpeg))
-        .args(["-hide_banner", "-encoders"])
-        .output()
-        .ok()?;
+    let mut cmd = hidden(Command::new(ffmpeg));
+    cmd.args(["-hide_banner", "-encoders"]);
+    let out = output_with_timeout(&mut cmd)?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 fn encode_probe(ffmpeg: &Path) -> bool {
-    hidden(Command::new(ffmpeg))
-        .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-nostdin",
-            "-f",
-            "lavfi",
-            "-i",
-            "color=c=black:s=96x54:r=30:d=0.1",
-            "-an",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:v",
-            "libx264",
-            "-f",
-            "null",
-            "-",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+    let mut cmd = hidden(Command::new(ffmpeg));
+    cmd.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=96x54:r=30:d=0.1",
+        "-an",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:v",
+        "libx264",
+        "-f",
+        "null",
+        "-",
+    ]);
+    output_with_timeout(&mut cmd).is_some_and(|out| out.status.success())
 }
 
 pub(super) fn compatible(pair: &Pair) -> bool {

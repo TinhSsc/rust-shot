@@ -17,6 +17,8 @@ pub(super) struct Frame {
 struct State {
     seq: u64,
     frame: Option<Arc<Vec<u8>>>,
+    /// Recycled allocations from frames no longer referenced by any writer.
+    pool: Vec<Vec<u8>>,
     closed: bool,
     dropped: u64,
 }
@@ -30,6 +32,7 @@ impl Feed {
             state: Mutex::new(State {
                 seq: 0,
                 frame: None,
+                pool: Vec::new(),
                 closed: false,
                 dropped: 0,
             }),
@@ -39,6 +42,7 @@ impl Feed {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
+    #[cfg(test)]
     pub(super) fn publish(&self, seq: u64, bytes: Arc<Vec<u8>>) {
         let mut state = self.lock();
         if state.frame.is_some() {
@@ -48,6 +52,42 @@ impl Feed {
         state.frame = Some(bytes);
         drop(state);
         self.wake.notify_all();
+    }
+    /// Copy `src` into a recycled frame buffer. When all writers have released
+    /// the previous frame, its allocation is returned to the pool instead of
+    /// being freed — amortizing the per-frame 4K allocation under sustained load.
+    pub(super) fn publish_bytes(&self, seq: u64, src: &[u8]) {
+        let mut state = self.lock();
+        if let Some(prev) = state.frame.take() {
+            state.dropped = state.dropped.saturating_add(1);
+            if let Ok(mut buf) = Arc::try_unwrap(prev) {
+                if state.pool.len() < 3 {
+                    buf.clear();
+                    state.pool.push(buf);
+                }
+            }
+        }
+        let mut buf = state
+            .pool
+            .pop()
+            .unwrap_or_else(|| Vec::with_capacity(src.len()));
+        buf.clear();
+        buf.extend_from_slice(src);
+        state.seq = seq;
+        state.frame = Some(Arc::new(buf));
+        drop(state);
+        self.wake.notify_all();
+    }
+    /// Return a writer's retired frame buffer to the pool when no other reader
+    /// still holds a reference to it.
+    pub(super) fn recycle(&self, bytes: Arc<Vec<u8>>) {
+        if let Ok(mut buf) = Arc::try_unwrap(bytes) {
+            let mut state = self.lock();
+            if state.pool.len() < 3 {
+                buf.clear();
+                state.pool.push(buf);
+            }
+        }
     }
     pub(super) fn close(&self) {
         self.lock().closed = true;
@@ -112,6 +152,23 @@ mod tests {
         assert!(!feed.wait_newer(2, Duration::from_millis(5)));
         feed.close();
         assert!(feed.wait_newer(2, Duration::from_millis(5)));
+    }
+    #[test]
+    fn publish_bytes_reuses_allocation_after_writer_releases_frame() {
+        let feed = Feed::new();
+        feed.publish_bytes(1, &[1, 2, 3, 4]);
+        let first = feed.take_latest().unwrap();
+        assert_eq!(first.bytes.as_slice(), &[1, 2, 3, 4]);
+        let first_ptr = first.bytes.as_ptr();
+        feed.recycle(first.bytes);
+        feed.publish_bytes(2, &[9, 8, 7, 6]);
+        let second = feed.take_latest().unwrap();
+        assert_eq!(second.bytes.as_slice(), &[9, 8, 7, 6]);
+        assert_eq!(
+            second.bytes.as_ptr(),
+            first_ptr,
+            "recycled buffer keeps the same allocation"
+        );
     }
     #[test]
     fn frame_delay_uses_elapsed_and_frame_threshold() {

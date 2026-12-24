@@ -19,7 +19,8 @@ pub(super) fn writer(
     let mut written = 0u64;
     let mut failed = false;
     let mut early = None;
-    loop {
+    let catchup = (fps as u64) * 3;
+    'outer: loop {
         if let Ok(Some(status)) = child.try_wait() {
             failed = true;
             early = Some(status);
@@ -29,7 +30,9 @@ pub(super) fn writer(
         if let Some(frame) = feed.take_latest() {
             if frame.seq > last_seq {
                 last_seq = frame.seq;
-                last = Some(frame.bytes);
+                if let Some(old) = last.replace(frame.bytes) {
+                    feed.recycle(old);
+                }
             }
         }
         let s = control.snapshot();
@@ -53,6 +56,17 @@ pub(super) fn writer(
                 continue;
             }
             while written < due {
+                if let Ok(Some(status)) = child.try_wait() {
+                    failed = true;
+                    early = Some(status);
+                    break;
+                }
+                if control.snapshot().stopped {
+                    break 'outer;
+                }
+                if due - written > catchup && written > 0 {
+                    written = due - catchup;
+                }
                 if pipe.write_all(&frame).is_err() {
                     failed = true;
                     break;
@@ -64,6 +78,9 @@ pub(super) fn writer(
             }
             if failed {
                 control.stop();
+                break;
+            }
+            if control.snapshot().stopped && written >= due {
                 break;
             }
             continue;
@@ -107,7 +124,7 @@ pub(super) fn produce(
             }
             *skipped = skipped.saturating_add(due.saturating_sub(produced.saturating_add(1)));
             produced = due;
-            feed.publish(produced, Arc::new(frame.bytes().to_vec()));
+            feed.publish_bytes(produced, frame.bytes());
             continue;
         }
         if s.paused {
@@ -183,5 +200,42 @@ mod tests {
         assert!(failed);
         assert!(control.snapshot().stopped);
         assert!(elapsed < Duration::from_millis(200));
+    }
+    #[test]
+    fn writer_exits_promptly_when_stopped_with_catchup_backlog() {
+        struct SlowPipe;
+        impl Write for SlowPipe {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                thread::sleep(Duration::from_millis(25));
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut child = Command::new("cmd")
+            .args(["/C", "ping", "-n", "2", "127.0.0.1"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let feed = Arc::new(Feed::new());
+        feed.publish_bytes(1, &[1u8; 16]);
+        let control = Control::default();
+        control.begin();
+        let stopper = control.clone();
+        let guard = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(150));
+            stopper.stop();
+        });
+        let started = Instant::now();
+        writer(feed, control.clone(), SlowPipe, child, 60);
+        let elapsed = started.elapsed();
+        guard.join().unwrap();
+        assert!(
+            elapsed < Duration::from_secs(3),
+            "writer must not spin after stop (took {elapsed:?})"
+        );
     }
 }

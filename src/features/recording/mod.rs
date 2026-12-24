@@ -1,5 +1,4 @@
 pub mod audio;
-mod clock;
 pub mod deferred;
 mod desktop;
 mod encode;
@@ -15,8 +14,8 @@ pub mod multi;
 #[cfg(test)]
 mod perf_tests;
 mod recover;
+pub use crate::core::clock::{Control, Snapshot};
 use crate::{i18n::Text, settings::Settings, Region};
-pub use clock::{Control, Snapshot};
 use encode::encode;
 pub use encode::CANCELLED;
 pub use multi::{BranchState, BranchStatus, OutputResult, SessionOutcome};

@@ -29,10 +29,10 @@ pub fn record_with_keep(
     let dir = manifest::session_dir(&plan.session_id);
     let mut manifest = Manifest::from_plan(&plan);
     if let Err(e) = manifest.save() {
-        return all_failed(plan, t, e, started);
+        return all_failed(plan, e, started);
     }
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        return all_failed(plan, t, e.to_string(), started);
+        return all_failed(plan, e.to_string(), started);
     }
     let source_path = dir.join("source.mp4");
     let _ = std::fs::write(
@@ -40,7 +40,7 @@ pub fn record_with_keep(
         serde_json::to_vec_pretty(&plan).unwrap_or_default(),
     );
     let Some(source_output) = source_output(&plan, &dir, &source_path) else {
-        return all_failed(plan, t, "no outputs".into(), started);
+        return all_failed(plan, "no outputs".into(), started);
     };
     let source_plan = ResolvedPlan {
         session_id: plan.session_id.clone(),
@@ -63,7 +63,7 @@ pub fn record_with_keep(
             entry.error = Some(error.clone());
         }
         let _ = manifest.save();
-        return all_failed(plan, t, error, started);
+        return all_failed(plan, error, started);
     }
 
     let mut results = Vec::new();
@@ -275,7 +275,7 @@ fn set(statuses: &Arc<Mutex<Vec<BranchStatus>>>, index: usize, f: impl FnOnce(&m
     }
 }
 
-fn all_failed(plan: ResolvedPlan, t: Text, error: String, started: Instant) -> SessionOutcome {
+fn all_failed(plan: ResolvedPlan, error: String, started: Instant) -> SessionOutcome {
     SessionOutcome {
         outputs: plan
             .outputs
@@ -295,13 +295,6 @@ fn all_failed(plan: ResolvedPlan, t: Text, error: String, started: Instant) -> S
         elapsed_ms: started.elapsed().as_millis() as u64,
         source: None,
         interrupted: true,
-    }
-    .with_text(t)
-}
-
-impl SessionOutcome {
-    fn with_text(self, _t: Text) -> Self {
-        self
     }
 }
 

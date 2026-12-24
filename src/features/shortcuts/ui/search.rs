@@ -22,28 +22,7 @@ pub fn action_icon(id: Id) -> Icon {
     }
 }
 
-pub(crate) fn fold(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars().flat_map(char::to_lowercase) {
-        out.push(match c {
-            'à' | 'á' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ầ' | 'ấ'
-            | 'ẩ' | 'ẫ' | 'ậ' => 'a',
-            'è' | 'é' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' => {
-                'e'
-            }
-            'ì' | 'í' | 'ỉ' | 'ĩ' | 'ị' => 'i',
-            'ò' | 'ó' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ờ' | 'ớ'
-            | 'ở' | 'ỡ' | 'ợ' => 'o',
-            'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' => {
-                'u'
-            }
-            'ỳ' | 'ý' | 'ỷ' | 'ỹ' | 'ỵ' => 'y',
-            'đ' => 'd',
-            other => other,
-        });
-    }
-    out
-}
+pub(crate) use crate::i18n::fold;
 
 pub(crate) fn search_text(id: Id, b: Option<Binding>) -> String {
     let mut text = String::new();
@@ -66,7 +45,6 @@ pub(crate) fn search_text(id: Id, b: Option<Binding>) -> String {
 pub fn visible(a: &Ctx, id: Id) -> bool {
     let s = &a.prefs.shortcuts;
     let item = s.get(id);
-    let conflicting = conflict::conflicting(s);
     if a.sc.filter == ScFilter::Bound && item.key.is_none() {
         return false;
     }
@@ -79,14 +57,14 @@ pub fn visible(a: &Ctx, id: Id) -> bool {
     if a.sc.filter == ScFilter::Error && a.sc_errors[id.index()].is_none() {
         return false;
     }
-    if a.sc.filter == ScFilter::Conflict && !conflicting.contains(&id) {
+    if a.sc.filter == ScFilter::Conflict && !conflict::conflicting(s).contains(&id) {
         return false;
     }
     if a.sc.filter == ScFilter::Changed && s.is_default(id) {
         return false;
     }
-    let query = fold(a.sc.search.trim());
-    query.is_empty() || search_text(id, item.binding()).contains(&query)
+    let raw = a.sc.search.trim();
+    raw.is_empty() || search_text(id, item.binding()).contains(&fold(raw))
 }
 
 pub fn conflict_count(a: &Ctx) -> usize {

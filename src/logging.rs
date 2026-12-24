@@ -87,7 +87,6 @@ impl Logger {
             if writeln!(file, "{line}").is_ok() {
                 self.bytes += line.len() as u64 + 1;
             }
-            let _ = file.flush();
         }
     }
 }

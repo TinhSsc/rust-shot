@@ -42,6 +42,8 @@ impl Overlay {
             passive_on: false,
             canvas,
             passive_canvas: None,
+            fade_canvas: None,
+            fade_base: None,
             scale: 1.,
             _events: events,
             rx,
@@ -108,6 +110,8 @@ impl Overlay {
             self.screen = bounds;
             self.canvas = canvas;
             self.passive_canvas = None;
+            self.fade_canvas = None;
+            self.fade_base = None;
             if self.passive_on {
                 self.passive.hide();
                 self.passive_on = false;
@@ -263,6 +267,9 @@ impl Overlay {
             self.published_active = None;
             self.last = None;
             self.passive_valid = false;
+            self.passive_canvas = None;
+            self.fade_canvas = None;
+            self.fade_base = None;
             self.published_passive = None;
             self.pill_cache = None;
             self.hint_cache = None;

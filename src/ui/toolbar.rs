@@ -12,6 +12,7 @@ mod state;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(debug_assertions)]
+#[cfg(debug_assertions)]
 pub(crate) mod trace;
 #[cfg(test)]
 pub(crate) use crate::core::clock::Snapshot;

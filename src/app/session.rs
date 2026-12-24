@@ -14,6 +14,7 @@ pub struct Video {
     pub plan: Option<resolve::ResolvedPlan>,
     pub statuses: Option<Statuses>,
     pub audio: Arc<Mutex<Option<recording::audio::Live>>>,
+    pub audio_syncing: Arc<std::sync::atomic::AtomicBool>,
     pub audio_session: String,
 }
 #[derive(Default)]
@@ -128,19 +129,34 @@ impl App {
     }
 
     pub(super) fn sync_audio(&mut self) {
+        use std::sync::atomic::Ordering;
         let Some(v) = self.jobs.video.as_ref() else {
             return;
         };
+        // Syncing audio can block on WASAPI device start/stop and join the
+        // capture thread indefinitely. Never do that on the UI thread: dispatch
+        // to a single-flight worker and let the next frame pick up new settings.
+        if v.audio_syncing
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return;
+        }
         let cfg = recording::audio::Config::from_settings(
             &self.bar.prefs.video,
             &v.audio_session,
             &std::env::temp_dir().join("rust-shot-audio"),
         );
-        if let Ok(mut g) = v.audio.lock() {
-            if let Some(live) = g.as_mut() {
-                live.sync(&cfg);
+        let audio = v.audio.clone();
+        let syncing = v.audio_syncing.clone();
+        std::thread::spawn(move || {
+            if let Ok(mut g) = audio.lock() {
+                if let Some(live) = g.as_mut() {
+                    live.sync(&cfg);
+                }
             }
-        }
+            syncing.store(false, Ordering::Release);
+        });
     }
     pub(super) fn request(&mut self, r: Region) {
         let mode = self.bar.mode;
@@ -274,6 +290,7 @@ impl App {
             &std::env::temp_dir().join("rust-shot-audio"),
         );
         let audio_live: Arc<Mutex<Option<recording::audio::Live>>> = Arc::new(Mutex::new(None));
+        let audio_syncing = Arc::new(std::sync::atomic::AtomicBool::new(false));
         if video {
             self.feedback.saved = None;
             let set = p
@@ -303,6 +320,7 @@ impl App {
                 plan: plan.clone(),
                 statuses: statuses.clone(),
                 audio: audio_live.clone(),
+                audio_syncing: audio_syncing.clone(),
                 audio_session: audio_session.clone(),
             });
             self.bar.folded = false;
@@ -465,6 +483,7 @@ fn independent_jobs() {
             plan: None,
             statuses: None,
             audio: Arc::new(Mutex::new(None)),
+            audio_syncing: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             audio_session: "t".into(),
         }),
         ..Default::default()

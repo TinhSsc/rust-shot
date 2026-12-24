@@ -114,50 +114,72 @@ fn cover_crop(source: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
     imageops::resize(&patch, tw.max(2), th.max(2), FilterType::Triangle)
 }
 
+/// Separable box blur with prefix sums: O(W*H) instead of O(W*H*R), preserving
+/// the naive convolution's clamped-coordinate border (`[i-r, i+r]` with every
+/// out-of-range sample clamped to the first/last pixel).
+fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> Vec<[f32; 3]> {
+    let mut dst = vec![[0f32; 3]; w * h];
+    let (len, lines) = if horizontal { (w, h) } else { (h, w) };
+    let idx = |line: usize, i: usize| {
+        if horizontal {
+            line * w + i
+        } else {
+            i * w + line
+        }
+    };
+    let n = (2 * r + 1) as f64;
+    let last = len as i64 - 1;
+    // f64 prefix sums avoid catastrophic cancellation in `b - a` when the
+    // window sits on a large accumulated sum (f32 could land one ULP below an
+    // integer and truncate down in the naive-convolution comparison).
+    let mut prefix = vec![[0f64; 3]; len + 1];
+    for line in 0..lines {
+        prefix[0] = [0.; 3];
+        for i in 0..len {
+            let p = src[idx(line, i)];
+            let prev = prefix[i];
+            prefix[i + 1] = [
+                prev[0] + p[0] as f64,
+                prev[1] + p[1] as f64,
+                prev[2] + p[2] as f64,
+            ];
+        }
+        let first_px = src[idx(line, 0)];
+        let last_px = src[idx(line, len - 1)];
+        for i in 0..len {
+            let i64 = i as i64;
+            let lo = (i64 - r).max(0) as usize;
+            let hi = (i64 + r).min(last) as usize;
+            let a = prefix[lo];
+            let b = prefix[hi + 1];
+            let left_edge = (r - i64).max(0) as f64;
+            let right_edge = (i64 + r - last).max(0) as f64;
+            let out = |c: usize| {
+                ((b[c] - a[c] + left_edge * first_px[c] as f64 + right_edge * last_px[c] as f64)
+                    / n) as f32
+            };
+            dst[idx(line, i)] = [out(0), out(1), out(2)];
+        }
+    }
+    dst
+}
+
 pub fn box_blur(image: &RgbaImage, radius: u32) -> RgbaImage {
     if radius == 0 {
         return image.clone();
     }
     let (w, h) = image.dimensions();
-    let mut src: Vec<[f32; 3]> = image
+    let w = w as usize;
+    let h = h as usize;
+    let src: Vec<[f32; 3]> = image
         .pixels()
         .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
         .collect();
-    let mut dst = src.clone();
     let r = radius as i64;
-    for y in 0..h as i64 {
-        for x in 0..w as i64 {
-            let mut sum = [0f32; 3];
-            let mut n = 0f32;
-            for k in -r..=r {
-                let xx = (x + k).clamp(0, w as i64 - 1);
-                let p = src[(y * w as i64 + xx) as usize];
-                for c in 0..3 {
-                    sum[c] += p[c];
-                }
-                n += 1.;
-            }
-            dst[(y * w as i64 + x) as usize] = [sum[0] / n, sum[1] / n, sum[2] / n];
-        }
-    }
-    src.clone_from(&dst);
-    for x in 0..w as i64 {
-        for y in 0..h as i64 {
-            let mut sum = [0f32; 3];
-            let mut n = 0f32;
-            for k in -r..=r {
-                let yy = (y + k).clamp(0, h as i64 - 1);
-                let p = src[(yy * w as i64 + x) as usize];
-                for c in 0..3 {
-                    sum[c] += p[c];
-                }
-                n += 1.;
-            }
-            dst[(y * w as i64 + x) as usize] = [sum[0] / n, sum[1] / n, sum[2] / n];
-        }
-    }
-    RgbaImage::from_fn(w, h, |x, y| {
-        let p = dst[(y * w + x) as usize];
+    let horiz = blur_pass(&src, w, h, r, true);
+    let dst = blur_pass(&horiz, w, h, r, false);
+    RgbaImage::from_fn(w as u32, h as u32, |x, y| {
+        let p = dst[(y as usize) * w + x as usize];
         Rgba([p[0] as u8, p[1] as u8, p[2] as u8, 255])
     })
 }
@@ -275,6 +297,55 @@ mod tests {
         c.offset = [-3.0, 0.0];
         let out = render(&src, (90, 160), &c, None);
         assert_eq!(out.get_pixel(45, 80), &Rgba([7, 8, 9, 255]));
+    }
+
+    #[test]
+    fn box_blur_matches_naive_clamped_convolution() {
+        let img = RgbaImage::from_fn(9, 7, |x, y| {
+            Rgba([
+                (x * 23 + y * 11) as u8,
+                (x * 7 + y * 31) as u8,
+                (y * 19) as u8,
+                255,
+            ])
+        });
+        let out = box_blur(&img, 2);
+        let r = 2i64;
+        // Naive separable convolution with clamped coordinates, matching the
+        // original two-pass definition (sum then divide by window size per pass).
+        let mut horiz = [[0f32; 3]; 63];
+        for y in 0..7i64 {
+            for x in 0..9i64 {
+                let mut sum = [0f32; 3];
+                for k in -r..=r {
+                    let xx = (x + k).clamp(0, 8);
+                    let p = img.get_pixel(xx as u32, y as u32);
+                    for c in 0..3 {
+                        sum[c] += p[c] as f32;
+                    }
+                }
+                horiz[(y * 9 + x) as usize] = [sum[0] / 5., sum[1] / 5., sum[2] / 5.];
+            }
+        }
+        for y in 0..7i64 {
+            for x in 0..9i64 {
+                let mut sum = [0f32; 3];
+                for k in -r..=r {
+                    let yy = (y + k).clamp(0, 6);
+                    let p = horiz[(yy * 9 + x) as usize];
+                    for c in 0..3 {
+                        sum[c] += p[c];
+                    }
+                }
+                let expected = [
+                    (sum[0] / 5.) as u8,
+                    (sum[1] / 5.) as u8,
+                    (sum[2] / 5.) as u8,
+                ];
+                let got = out.get_pixel(x as u32, y as u32);
+                assert_eq!([got[0], got[1], got[2]], expected, "pixel ({x},{y})");
+            }
+        }
     }
 
     #[test]

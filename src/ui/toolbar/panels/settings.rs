@@ -16,7 +16,7 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.prefs.sidebar_collapsed = !a.prefs.sidebar_collapsed;
     }
     ui.separator();
-    let items = options::group_items(a);
+    let items = options::group_items_cached(ui, a.prefs.lang);
     debug_assert_eq!(items.len(), options::PAGE_COUNT);
     let group = if a.group == EXPORT_GROUP || a.group >= items.len() {
         2
@@ -286,7 +286,7 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
 }
 fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
     let lang = a.prefs.lang;
-    let mut query = a.settings_search.clone();
+    let was_empty = a.settings_search.trim().is_empty();
     let mut clear = false;
     Frame::new()
         .fill(p.well)
@@ -295,6 +295,7 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
         .inner_margin(Margin::symmetric(10, 4))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
+                let query = &mut a.settings_search;
                 let row_w = ui.available_width();
                 let icon_w = 16.;
                 let spacing = ui.spacing().item_spacing.x;
@@ -325,7 +326,7 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
                 );
                 ui.add_sized(
                     [edit_w, 24.],
-                    TextEdit::singleline(&mut query)
+                    TextEdit::singleline(query)
                         .frame(false)
                         .hint_text(lang.text().search_settings)
                         .desired_width(edit_w)
@@ -353,27 +354,23 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
             });
         });
     if clear {
-        query.clear();
+        a.settings_search.clear();
     }
-    let was_empty = a.settings_search.trim().is_empty();
-    let now_empty = query.trim().is_empty();
-    if query != a.settings_search {
-        if was_empty && !now_empty {
-            a.settings_search_prev = Some(a.group);
-        } else if !was_empty && now_empty {
-            a.settings_jump = None;
-            if let Some(prev) = a.settings_search_prev.take() {
-                a.group = prev;
-            }
+    let now_empty = a.settings_search.trim().is_empty();
+    if was_empty && !now_empty {
+        a.settings_search_prev = Some(a.group);
+    } else if !was_empty && now_empty {
+        a.settings_jump = None;
+        if let Some(prev) = a.settings_search_prev.take() {
+            a.group = prev;
         }
-        a.settings_search = query;
     }
     !a.settings_search.trim().is_empty()
 }
 
 fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
     let lang = a.prefs.lang;
-    let hits = options::search_hits(&a.settings_search, lang == Language::Vi);
+    let hits = options::search_hits_cached(ui, &a.settings_search, lang == Language::Vi);
     ScrollArea::vertical()
         .id_salt("settings-search")
         .show(ui, |ui| {
