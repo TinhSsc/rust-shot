@@ -15,7 +15,7 @@ const SEARCH_ENTRIES: &[SearchEntry] = &[
     (
         0,
         |t| t.sec_app,
-        keys::SEARCH_KEYS_GENERAL,
+        crate::i18n::SEARCH_KEYS_GENERAL,
         SettingsSection::None,
         "general.top",
     ),
