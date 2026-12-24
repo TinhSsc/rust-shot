@@ -23,7 +23,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     editor_canvases(ui, a, &mut ed, &p, &stage);
     editor_zoom_row(ui, a, &mut ed);
     editor_layout_row(ui, a, &mut ed, &mut cmd, wide, &stage);
-    editor_detail_panel(ui, a, &mut ed, &mut cmd, &p, stage.src_size, stage.out);
+    editor_detail_panel(ui, a, &mut ed, &mut cmd, &p);
     let commit = editor_footer(ui, a, &mut ed, &p, &stage, &mut keep);
     if ed.view_ratio.is_none() {
         nudge(ui, &mut ed, a);

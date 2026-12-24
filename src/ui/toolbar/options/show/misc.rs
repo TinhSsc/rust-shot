@@ -5,7 +5,7 @@ use crate::ui::toolbar::*;
 pub(super) fn group_4(
     ui: &mut Ui,
     p: &mut Preferences,
-    _pp: &theme::Palette,
+    pp: &theme::Palette,
     vi: bool,
     t: &Text,
     advanced_open: Option<bool>,
@@ -37,7 +37,7 @@ pub(super) fn group_4(
     ui.label(
         RichText::new("{prefix} · {session} · {index} · {suffix} · {ext}")
             .size(11.)
-            .color(_pp.muted),
+            .color(pp.muted),
     );
     collapsing(
         "settings-storage-advanced",
@@ -60,7 +60,7 @@ pub(super) fn group_4(
         ui.label(
             RichText::new(crate::i18n::text(vi).temporary_data_uses_rust_shot_s_session_folder)
                 .size(11.)
-                .color(_pp.muted),
+                .color(pp.muted),
         );
     });
     cmd

@@ -250,7 +250,7 @@ fn editor_layout_bg_row(
             }
         });
     if pick_bg.key() != bg.key() {
-        set_background(ed, pick_bg, a, cmd);
+        set_background(ed, pick_bg, cmd);
     }
     if ui
         .selectable_label(ed.detail, a.prefs.lang.text().detail)
@@ -263,15 +263,12 @@ fn editor_layout_bg_row(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn editor_detail_panel(
     ui: &mut Ui,
     a: &mut Ctx,
     ed: &mut EditorState,
     cmd: &mut Option<Action>,
     p: &theme::Palette,
-    _src_size: (u32, u32),
-    _out: (u32, u32),
 ) {
     if ed.detail {
         ScrollArea::vertical()
