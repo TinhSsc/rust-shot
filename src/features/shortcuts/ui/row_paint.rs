@@ -36,7 +36,17 @@ pub(crate) fn row_label(
     } else {
         p.muted
     };
-    action_icon(id).paint(ui, pos2(r.left() + 10., cy), icon_color, 15.);
+    action_icon(id).paint_motion(
+        ui,
+        eframe::egui::Id::new(("shortcut.row.icon", r.left().to_bits(), r.top().to_bits())),
+        pos2(r.left() + 10., cy),
+        icon_color,
+        15.,
+        hovered,
+        false,
+        0.,
+        ui.style().animation_time <= 0.,
+    );
 
     let dim = |c: Color32| {
         if item.enabled {

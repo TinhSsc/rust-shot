@@ -10,7 +10,17 @@ pub(crate) fn choice(
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.), Sense::hover());
     let b = interactive_row(ui, p, r, title, false);
     let x = r.left() + 38.;
-    icon.paint(ui, pos2(r.left() + 18., r.center().y), p.muted, 16.);
+    icon.paint_motion(
+        ui,
+        b.id,
+        pos2(r.left() + 18., r.center().y),
+        p.muted,
+        16.,
+        b.hovered(),
+        b.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
     let mut job = eframe::egui::text::LayoutJob::simple_singleline(
         title.to_owned(),
         theme::strong(14.),
@@ -54,8 +64,10 @@ pub(crate) fn scope_desc_row(
     };
     let cy = r.center().y;
     let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.5) };
-    icon.paint(
+    let instant = ui.style().animation_time <= 0.;
+    icon.paint_motion(
         ui,
+        b.id,
         pos2(r.left() + 20., cy),
         dim(if b.hovered() && enabled {
             p.blue
@@ -65,6 +77,10 @@ pub(crate) fn scope_desc_row(
             p.muted
         }),
         theme::MENU_ICON,
+        b.hovered() && enabled,
+        enabled && b.clicked(),
+        0.,
+        instant,
     );
     ui.painter().text(
         pos2(r.left() + 38., cy - 9.),
@@ -81,7 +97,17 @@ pub(crate) fn scope_desc_row(
         dim(p.muted),
     );
     if checked {
-        Icon::Check.paint(ui, pos2(r.right() - 18., cy), p.blue, 14.);
+        Icon::Check.paint_motion(
+            ui,
+            b.id.with("check"),
+            pos2(r.right() - 18., cy),
+            p.blue,
+            14.,
+            b.hovered(),
+            b.clicked(),
+            0.,
+            ui.style().animation_time <= 0.,
+        );
     }
     enabled && b.clicked()
 }

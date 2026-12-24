@@ -165,18 +165,29 @@ impl Icon {
         crate::core::icon_morph::paint_state(ui, id, self, center, color, size, instant);
     }
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn paint_turn_once(
+    pub(crate) fn paint_motion(
         self,
         ui: &Ui,
         id: Id,
         center: Pos2,
         color: Color32,
         size: f32,
-        trigger: bool,
+        hovered: bool,
+        clicked: bool,
+        extra_angle: f32,
         instant: bool,
     ) {
-        crate::core::icon_morph::paint_turn_once(
-            ui, id, self, center, color, size, trigger, instant,
+        crate::core::icon_morph::paint_motion(
+            ui,
+            id,
+            self,
+            center,
+            color,
+            size,
+            hovered,
+            clicked,
+            extra_angle,
+            instant,
         );
     }
     pub(crate) fn paint_reveal_once(

@@ -28,7 +28,20 @@ fn page_search(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, vi: bool) {
                 .margin(Margin::symmetric(26, 5))
                 .desired_width(field_w),
         );
-        Icon::Search.paint(ui, pos2(r.left() + 9., r.center().y), p.muted, 13.);
+        let search_hover = ui
+            .input(|i| i.pointer.hover_pos())
+            .is_some_and(|pt| r.contains(pt));
+        Icon::Search.paint_motion(
+            ui,
+            eframe::egui::Id::new("shortcuts.search.icon"),
+            pos2(r.left() + 9., r.center().y),
+            p.muted,
+            13.,
+            search_hover,
+            false,
+            0.,
+            ui.style().animation_time <= 0.,
+        );
         let mut filter = a.sc.filter;
         combo("sc-filter")
             .selected_text(match filter {
@@ -77,7 +90,14 @@ fn page_list(
                 ui.add_space(18.);
                 ui.vertical_centered(|ui| {
                     let (icon_rect, _) = ui.allocate_exact_size(vec2(22., 24.), Sense::hover());
-                    Icon::Search.paint(ui, icon_rect.center(), p.muted, 20.);
+                    Icon::Search.paint_reveal_once(
+                        ui,
+                        eframe::egui::Id::new("shortcuts.empty.search"),
+                        icon_rect.center(),
+                        p.muted,
+                        20.,
+                        ui.style().animation_time <= 0.,
+                    );
                     ui.label(
                         RichText::new(crate::i18n::text(vi).no_shortcut_matches)
                             .size(12.5)

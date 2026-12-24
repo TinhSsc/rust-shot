@@ -191,11 +191,17 @@ pub(crate) fn toggle_row(
     let cy = r.center().y;
     let text_x = match icon {
         Some(icon) => {
-            icon.paint(
+            let instant = ui.style().animation_time <= 0.;
+            icon.paint_motion(
                 ui,
+                b.id,
                 pos2(r.left() + 18., cy),
                 if b.hovered() { p.blue } else { p.muted },
                 theme::MENU_ICON,
+                b.hovered(),
+                b.clicked(),
+                0.,
+                instant,
             );
             36.
         }
@@ -302,7 +308,21 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
                     };
                 let edit_w = (row_w - reserved - 6.).max(60.);
                 let (icon_rect, _) = ui.allocate_exact_size(vec2(icon_w, 24.), Sense::hover());
-                Icon::Search.paint(ui, icon_rect.center(), p.muted, 14.);
+                let bar_rect = ui.max_rect();
+                let search_hover = ui
+                    .input(|i| i.pointer.hover_pos())
+                    .is_some_and(|pt| bar_rect.contains(pt));
+                Icon::Search.paint_motion(
+                    ui,
+                    eframe::egui::Id::new(("settings.search.icon", icon_rect.left().to_bits())),
+                    icon_rect.center(),
+                    p.muted,
+                    14.,
+                    search_hover,
+                    false,
+                    0.,
+                    ui.style().animation_time <= 0.,
+                );
                 ui.add_sized(
                     [edit_w, 24.],
                     TextEdit::singleline(&mut query)
@@ -314,11 +334,17 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
                 if !query.is_empty() {
                     let (r, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
                     let b = interactive_row(ui, p, r, lang.text().clear_search, false);
-                    Icon::Close.paint(
+                    let instant = ui.style().animation_time <= 0.;
+                    Icon::Close.paint_motion(
                         ui,
+                        b.id,
                         r.center(),
                         if b.hovered() { p.text } else { p.muted },
                         12.,
+                        b.hovered(),
+                        b.clicked(),
+                        0.,
+                        instant,
                     );
                     if b.clicked() {
                         clear = true;
@@ -394,7 +420,18 @@ fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
                         11.,
                         p.muted,
                     );
-                    Icon::ChevronRight.paint(ui, pos2(r.right() - 14., r.center().y), p.muted, 12.);
+                    let instant = ui.style().animation_time <= 0.;
+                    Icon::ChevronRight.paint_motion(
+                        ui,
+                        b.id.with("chevron"),
+                        pos2(r.right() - 14., r.center().y),
+                        p.muted,
+                        12.,
+                        b.hovered(),
+                        b.clicked(),
+                        0.,
+                        instant,
+                    );
                     if b.clicked() {
                         a.group = hit.page;
                         a.settings_jump = Some(SettingsJump {
@@ -436,11 +473,17 @@ fn settings_sidebar(
                     } else {
                         r.left() + 14.
                     };
-                    icon.paint(
+                    let instant = ui.style().animation_time <= 0.;
+                    icon.paint_motion(
                         ui,
+                        b.id,
                         pos2(icon_x, r.center().y),
                         if sel { p.blue } else { p.muted },
                         16.,
+                        b.hovered(),
+                        b.clicked(),
+                        0.,
+                        instant,
                     );
                     if !collapsed {
                         if sel {

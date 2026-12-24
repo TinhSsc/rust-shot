@@ -4,6 +4,7 @@ use super::Nav;
 
 pub(super) struct ButtonHit {
     pub(super) clicked: bool,
+    pub(super) hovered: bool,
     pub(super) fg: Color32,
 }
 
@@ -112,7 +113,11 @@ impl Nav<'_> {
             #[cfg(debug_assertions)]
             trace::button(key, res);
         }
-        ButtonHit { clicked, fg }
+        ButtonHit {
+            clicked,
+            hovered,
+            fg,
+        }
     }
     pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
         self.button_visual(
@@ -169,19 +174,18 @@ impl Nav<'_> {
         );
         #[cfg(debug_assertions)]
         trace::tool(icon, on, enabled && self.interactive(r, alpha, enabled));
-        if angle.abs() > 1e-4 {
-            icon.paint_rotated(self.ui, r.center(), hit.fg, 20., angle);
-        } else {
-            let instant = self.static_icons || self.moving || self.reduce;
-            icon.paint_state(
-                self.ui,
-                Id::new(("tool.icon", key)),
-                r.center(),
-                hit.fg,
-                20.,
-                instant,
-            );
-        }
+        let instant = self.static_icons || self.moving || self.reduce;
+        icon.paint_motion(
+            self.ui,
+            Id::new(("tool.icon", key)),
+            r.center(),
+            hit.fg,
+            20.,
+            hit.hovered,
+            hit.clicked,
+            angle,
+            instant,
+        );
         hit.clicked
     }
     pub(crate) fn spinner(&self, x: f32, alpha: f32) {
@@ -228,7 +232,7 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         let open = if a.panel == Panel::Settings { 1. } else { 0. };
         let instant = self.static_icons || self.moving || self.reduce;
-        let gear = motion::tween_to(self.ui.ctx(), Id::new("gear.turn"), open, open, instant)
+        let gear = motion::tween_to(self.ui.ctx(), Id::new("gear.turn"), open, 0., instant)
             * std::f32::consts::FRAC_PI_2;
         for (dx, icon, tip, panel, key) in [
             (0., Icon::Folder, t.folders, Panel::FolderMenu, "folder"),
@@ -239,11 +243,23 @@ impl Nav<'_> {
                 a.panel(panel);
             }
             if panel == Panel::Settings && a.update.has_update() {
-                Icon::Download.paint(
+                let angle = if self.static_icons || self.moving || self.reduce {
+                    0.
+                } else {
+                    crate::ui::repaint::rate(self.ui.ctx(), 30.);
+                    let t = self.ui.input(|i| i.time) as f32;
+                    0.2 * (t * 4.0).sin()
+                };
+                Icon::Download.paint_motion(
                     self.ui,
+                    Id::new("nav.update.badge"),
                     self.at(x + dx + 9.) + vec2(0., -9.),
                     self.p.blue.gamma_multiply(alpha),
                     10.,
+                    false,
+                    false,
+                    angle,
+                    self.static_icons || self.moving || self.reduce,
                 );
             }
         }

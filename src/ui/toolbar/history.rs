@@ -39,7 +39,24 @@ fn paint_fallback(ui: &Ui, rect: Rect, video: bool) {
         return;
     }
     let p = theme::panels(ui);
-    (if video { Icon::Video } else { Icon::Camera }).paint(ui, rect.center(), p.muted, 20.);
+    let hovered = ui
+        .input(|i| i.pointer.hover_pos())
+        .is_some_and(|pt| rect.contains(pt));
+    (if video { Icon::Video } else { Icon::Camera }).paint_motion(
+        ui,
+        Id::new((
+            "history.fallback.icon",
+            rect.left().to_bits(),
+            rect.top().to_bits(),
+        )),
+        rect.center(),
+        p.muted,
+        20.,
+        hovered,
+        false,
+        0.,
+        ui.style().animation_time <= 0.,
+    );
 }
 
 pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {

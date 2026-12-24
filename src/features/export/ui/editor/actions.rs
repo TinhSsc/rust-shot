@@ -92,11 +92,16 @@ pub(crate) fn editor_header(
     let mut keep = true;
     ui.horizontal(|ui| {
         let (r, back) = ui.allocate_exact_size(vec2(26., 26.), Sense::click());
-        Icon::ArrowLeft.paint(
+        Icon::ArrowLeft.paint_motion(
             ui,
+            back.id,
             r.center(),
             if back.hovered() { p.blue } else { p.muted },
             18.,
+            back.hovered(),
+            back.clicked(),
+            0.,
+            ui.style().animation_time <= 0.,
         );
         let back = back.on_hover_text(a.prefs.lang.text().back_2);
         if back.clicked() {

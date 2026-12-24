@@ -157,7 +157,23 @@ impl Nav<'_> {
                     && a.countdown.is_none()
                     && self.interactive(self.slot(x, size), 1., true),
             );
-            icon.paint(self.ui, self.at(x - 23. * expand), c, 20.);
+            let tab_slot = self.slot(x, size);
+            let tab_hovered = self
+                .ui
+                .input(|i| i.pointer.hover_pos())
+                .is_some_and(|pt| tab_slot.contains(pt));
+            let instant_icons = self.static_icons || self.moving || self.reduce;
+            icon.paint_motion(
+                self.ui,
+                Id::new(("nav.mode.icon", key)),
+                self.at(x - 23. * expand),
+                c,
+                20.,
+                tab_hovered,
+                false,
+                0.,
+                instant_icons,
+            );
             let label_t = ((expand - 0.86) / 0.14).clamp(0., 1.);
             if label_t > 0.01 {
                 let slot = self.slot(x, size);
@@ -219,13 +235,29 @@ impl Nav<'_> {
             if !a.starting() && a.countdown.is_none() && hit.clicked {
                 a.panel(Panel::Scope);
             }
-            kind.paint(
+            let instant_icons = self.static_icons || self.moving || self.reduce;
+            kind.paint_motion(
                 self.ui,
+                Id::new("nav.scope.icon"),
                 self.at(x + 25.),
                 if selected { p.blue } else { p.text }.gamma_multiply(alpha),
                 20.,
+                hit.hovered,
+                hit.clicked,
+                0.,
+                instant_icons,
             );
-            Icon::ChevronDown.paint(self.ui, self.at(x + 46.), p.text.gamma_multiply(alpha), 14.);
+            Icon::ChevronDown.paint_motion(
+                self.ui,
+                Id::new("nav.scope.chevron"),
+                self.at(x + 46.),
+                p.text.gamma_multiply(alpha),
+                14.,
+                hit.hovered,
+                false,
+                0.,
+                instant_icons,
+            );
         }
         let reset_alpha = if photo_countdown {
             0.
@@ -350,7 +382,22 @@ impl Nav<'_> {
             let label = format!("{:02}:{:02}", n / 60, n % 60);
             if rect.width() >= 64. {
                 nav.text(cx - 10., &label, 14., p.blue);
-                Icon::Close.paint(nav.ui, nav.at(cx + 26.), p.blue, 16.);
+                let close_rect = Rect::from_center_size(nav.at(cx + 26.), vec2(20., 24.));
+                let hovered = nav
+                    .ui
+                    .input(|i| i.pointer.hover_pos())
+                    .is_some_and(|pt| close_rect.contains(pt));
+                Icon::Close.paint_motion(
+                    nav.ui,
+                    Id::new("nav.countdown.close"),
+                    nav.at(cx + 26.),
+                    p.blue,
+                    16.,
+                    hovered,
+                    false,
+                    0.,
+                    nav.static_icons || nav.moving || nav.reduce,
+                );
             } else {
                 nav.text(cx, &label, 14., p.blue);
             }

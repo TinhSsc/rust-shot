@@ -123,20 +123,28 @@ fn row_clear_reset(
     } else {
         dim(p.muted)
     };
-    Icon::Close.paint(ui, clear_center, clear_color, 14.);
-    let reset_instant = ui.style().animation_time <= 0.;
-    Icon::Reset.paint_turn_once(
+    let instant = ui.style().animation_time <= 0.;
+    Icon::Close.paint_motion(
         ui,
-        eframe::egui::Id::new((
-            "shortcut.reset.icon",
-            reset_center.x.to_bits(),
-            reset_center.y.to_bits(),
-        )),
+        clear.id,
+        clear_center,
+        clear_color,
+        14.,
+        clear.hovered(),
+        clear.clicked(),
+        0.,
+        instant,
+    );
+    Icon::Reset.paint_motion(
+        ui,
+        reset.id,
         reset_center,
         reset_color,
         14.,
+        reset.hovered(),
         reset.clicked(),
-        reset_instant,
+        0.,
+        instant,
     );
 }
 
