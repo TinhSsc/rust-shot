@@ -184,7 +184,7 @@ impl App {
         }
     }
 
-    fn drop_history_entry(&mut self, path: &std::path::Path) {
+    pub(super) fn drop_history_entry(&mut self, path: &std::path::Path) {
         self.bar.history.retain(|p| p != path);
         if self.bar.last_saved.as_deref() == Some(path) {
             self.bar.last_saved = self.bar.history.first().cloned();
@@ -202,7 +202,7 @@ impl App {
         let bus = self.shell.bus.clone();
         std::thread::spawn(move || {
             let result = crate::platform::recycle::trash(&path);
-            bus.send(shell::Action::FileTrashed(path, result));
+            bus.send(Action::FileTrashed(path, result));
         });
     }
     fn forget_file(&mut self, path: std::path::PathBuf) {
@@ -215,7 +215,7 @@ impl App {
         let bus = self.shell.bus.clone();
         std::thread::spawn(move || {
             let result = crate::platform::recycle::permanent(&path);
-            bus.send(shell::Action::FilePermanent(path, result));
+            bus.send(Action::FilePermanent(path, result));
         });
     }
 

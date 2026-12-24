@@ -16,22 +16,10 @@ fn logo_texture(ui: &mut Ui, px: u32) -> TextureHandle {
     if let Some(tex) = ui.data(|d| d.get_temp::<TextureHandle>(key)) {
         return tex;
     }
-    use resvg::{tiny_skia, usvg};
-    let tree = usvg::Tree::from_str(
-        include_str!("../../../../../assets/rust-shot-v2.svg"),
-        &Default::default(),
-    )
-    .expect("brand logo SVG");
-    let size = tree.size();
-    let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("logo pixmap");
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(px as f32 / size.width(), px as f32 / size.height()),
-        &mut pixmap.as_mut(),
-    );
+    let rgba = crate::platform::identity::icon_rgba(px);
     let tex = ui.ctx().load_texture(
         "about-logo",
-        ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data()),
+        ColorImage::from_rgba_unmultiplied([px as usize, px as usize], &rgba),
         TextureOptions::LINEAR,
     );
     ui.data_mut(|d| d.insert_temp(key, tex.clone()));

@@ -89,7 +89,7 @@ pub enum Action {
 }
 #[derive(Clone)]
 pub struct Bus {
-    tx: Sender<Action>,
+    tx: SyncSender<Action>,
     ctx: egui::Context,
     pub hwnd: isize,
     pub dragging: Arc<AtomicBool>,
