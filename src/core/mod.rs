@@ -15,5 +15,6 @@ pub mod session;
 pub mod shortcuts;
 pub mod source;
 pub mod theme;
+#[cfg(debug_assertions)]
 pub mod trace;
 pub mod update;

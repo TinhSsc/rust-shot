@@ -30,7 +30,9 @@ pub(super) fn writer(
         if let Some(frame) = feed.take_latest() {
             if frame.seq > last_seq {
                 last_seq = frame.seq;
-                last = Some(frame.bytes);
+                if let Some(old) = last.replace(frame.bytes) {
+                    feed.recycle(old);
+                }
             }
         }
         let s = control.snapshot();
@@ -122,7 +124,7 @@ pub(super) fn produce(
             }
             *skipped = skipped.saturating_add(due.saturating_sub(produced.saturating_add(1)));
             produced = due;
-            feed.publish(produced, Arc::new(frame.bytes().to_vec()));
+            feed.publish_bytes(produced, frame.bytes());
             continue;
         }
         if s.paused {

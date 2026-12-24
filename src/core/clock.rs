@@ -94,7 +94,7 @@ impl Control {
     pub fn snapshot(&self) -> Snapshot {
         self.lock().snapshot(Instant::now())
     }
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn wait_timeout(&self, timeout: Duration) -> Snapshot {
         let state = self.lock();
         let (state, _) = self

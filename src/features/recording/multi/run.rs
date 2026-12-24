@@ -132,7 +132,7 @@ pub fn run(
                 break;
             }
             produced = due;
-            feed.publish(produced, Arc::new(bitmap.bytes().to_vec()));
+            feed.publish_bytes(produced, bitmap.bytes());
             if !first_ready {
                 let wait = Instant::now();
                 while wait.elapsed() < Duration::from_millis(600) {

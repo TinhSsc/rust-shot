@@ -31,7 +31,7 @@ pub(super) fn hidden(cmd: Command) -> Command {
 
 const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
 
-fn output_with_timeout(mut cmd: Command) -> Option<std::process::Output> {
+fn output_with_timeout(cmd: &mut Command) -> Option<std::process::Output> {
     use std::io::Read;
     let mut child = cmd
         .stdout(Stdio::piped())
@@ -107,7 +107,9 @@ pub(super) fn pair_in(dir: &Path) -> Option<Pair> {
 
 fn on_path() -> Option<Pair> {
     let find = |name: &str| -> Option<PathBuf> {
-        let out = output_with_timeout(hidden(Command::new("where")).arg(name))?;
+        let mut cmd = hidden(Command::new("where"));
+        cmd.arg(name);
+        let out = output_with_timeout(&mut cmd)?;
         if !out.status.success() {
             return None;
         }
@@ -122,20 +124,23 @@ fn on_path() -> Option<Pair> {
 }
 
 fn runs(path: &Path) -> bool {
-    output_with_timeout(hidden(Command::new(path)).arg("-version"))
-        .is_some_and(|out| out.status.success())
+    let mut cmd = hidden(Command::new(path));
+    cmd.arg("-version");
+    output_with_timeout(&mut cmd).is_some_and(|out| out.status.success())
 }
 
 fn encoders(ffmpeg: &Path) -> Option<String> {
-    let out =
-        output_with_timeout(hidden(Command::new(ffmpeg)).args(["-hide_banner", "-encoders"]))?;
+    let mut cmd = hidden(Command::new(ffmpeg));
+    cmd.args(["-hide_banner", "-encoders"]);
+    let out = output_with_timeout(&mut cmd)?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 fn encode_probe(ffmpeg: &Path) -> bool {
-    output_with_timeout(hidden(Command::new(ffmpeg)).args([
+    let mut cmd = hidden(Command::new(ffmpeg));
+    cmd.args([
         "-hide_banner",
         "-loglevel",
         "error",
@@ -152,8 +157,8 @@ fn encode_probe(ffmpeg: &Path) -> bool {
         "-f",
         "null",
         "-",
-    ]))
-    .is_some_and(|out| out.status.success())
+    ]);
+    output_with_timeout(&mut cmd).is_some_and(|out| out.status.success())
 }
 
 pub(super) fn compatible(pair: &Pair) -> bool {
