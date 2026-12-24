@@ -382,6 +382,28 @@ impl Overlay {
             return;
         }
         let full = render::full_local(self.screen);
+        // Opacity is applied via SourceConstantAlpha on publish, so an opacity
+        // change alone needs no pixel redraw — only a full-window re-publish.
+        let opacity_only = self.active_valid
+            && self.published_active.as_ref().is_some_and(|p| {
+                p.opacity != opacity
+                    && p.dragging == dragging
+                    && p.phase == phase
+                    && p.selection == selection
+                    && p.hint_on == hint_on
+                    && (!hint_on || p.hint_text == self.wanted_hint_text)
+            })
+            && !active_geometry_changed(self.published_active.as_ref(), nav, panel);
+        if opacity_only {
+            let layout = self.published_active.as_ref().unwrap().layout;
+            let ok = publish_layered(self.input.0, self.screen, self.canvas.dc, opacity, None);
+            if ok {
+                self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+            } else {
+                self.active_valid = false;
+            }
+            return;
+        }
         let layout = self.build_active_layout(selection, hint_on);
         let (dirty, dirty_full) = self.active_dirty(&layout, dragging, opacity, full);
         if !dirty_full && render::is_empty(dirty) {
@@ -438,6 +460,53 @@ impl Overlay {
             &self.fx,
         ) {
             return;
+        }
+        // Pure fade-out: bake the full-strength dim mask once per (area, screen)
+        // and drive the 180ms fade with SourceConstantAlpha. This avoids two
+        // full-DIB pixel fills on every frame of the animation.
+        if let Some((area, opacity)) = self.fx.fade {
+            if self.fx.flash.is_none() && self.fx.recording.is_none() {
+                if self.fade_canvas.is_none() {
+                    if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
+                        self.fade_canvas = Some(bitmap);
+                        self.fade_base = None;
+                    } else {
+                        return;
+                    }
+                }
+                let key = (area, self.screen);
+                if self.fade_base != Some(key) {
+                    let canvas = self.fade_canvas.as_mut().unwrap();
+                    canvas.pixels().fill(crate::core::theme::native::MASK_DIM);
+                    if let Some(r) = area {
+                        let stride = self.screen.w as usize;
+                        crate::platform::mask::flash(
+                            canvas.pixels(),
+                            stride,
+                            render::local(self.screen, r),
+                            0,
+                        );
+                    }
+                    self.fade_base = Some(key);
+                }
+                let dc = self.fade_canvas.as_ref().unwrap().dc;
+                let ok = publish_layered(self.passive.0, self.screen, dc, opacity, None);
+                if ok {
+                    if !self.passive_on {
+                        self.passive.show(self.toolbar, self.screen);
+                        self.passive_on = true;
+                    }
+                    self.passive_valid = true;
+                    self.published_passive = Some(PublishedPassive {
+                        fx: self.fx.clone(),
+                        bounds: render::full_local(self.screen),
+                    });
+                } else {
+                    self.passive_valid = false;
+                    self.fade_base = None;
+                }
+                return;
+            }
         }
         if self.passive_canvas.is_none() {
             if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {

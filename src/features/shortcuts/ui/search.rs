@@ -66,7 +66,6 @@ pub(crate) fn search_text(id: Id, b: Option<Binding>) -> String {
 pub fn visible(a: &Ctx, id: Id) -> bool {
     let s = &a.prefs.shortcuts;
     let item = s.get(id);
-    let conflicting = conflict::conflicting(s);
     if a.sc.filter == ScFilter::Bound && item.key.is_none() {
         return false;
     }
@@ -79,14 +78,14 @@ pub fn visible(a: &Ctx, id: Id) -> bool {
     if a.sc.filter == ScFilter::Error && a.sc_errors[id.index()].is_none() {
         return false;
     }
-    if a.sc.filter == ScFilter::Conflict && !conflicting.contains(&id) {
+    if a.sc.filter == ScFilter::Conflict && !conflict::conflicting(s).contains(&id) {
         return false;
     }
     if a.sc.filter == ScFilter::Changed && s.is_default(id) {
         return false;
     }
-    let query = fold(a.sc.search.trim());
-    query.is_empty() || search_text(id, item.binding()).contains(&query)
+    let raw = a.sc.search.trim();
+    raw.is_empty() || search_text(id, item.binding()).contains(&fold(raw))
 }
 
 pub fn conflict_count(a: &Ctx) -> usize {

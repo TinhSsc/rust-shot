@@ -466,7 +466,15 @@ impl App {
             return;
         };
         self.bar.update.installing = true;
-        match crate::features::update::apply_setup(channel, &info) {
+        let bus = self.shell.bus.clone();
+        std::thread::spawn(move || {
+            let result = crate::features::update::apply_setup(channel, &info);
+            bus.send(shell::Action::SetupApplied(result));
+        });
+    }
+
+    pub(super) fn setup_applied(&mut self, result: Result<(), crate::core::update::UpdateError>) {
+        match result {
             Ok(()) => {
                 crate::logging::event("UPDATE", "setup-apply");
                 self.request_quit();

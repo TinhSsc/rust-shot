@@ -16,7 +16,7 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.prefs.sidebar_collapsed = !a.prefs.sidebar_collapsed;
     }
     ui.separator();
-    let items = options::group_items(a);
+    let items = options::group_items_cached(ui, a.prefs.lang);
     debug_assert_eq!(items.len(), options::PAGE_COUNT);
     let group = if a.group == EXPORT_GROUP || a.group >= items.len() {
         2
@@ -347,7 +347,7 @@ fn settings_search_bar(ui: &mut Ui, a: &mut State, p: &theme::Palette) -> bool {
 
 fn settings_search_results(ui: &mut Ui, a: &mut State, p: &theme::Palette) {
     let lang = a.prefs.lang;
-    let hits = options::search_hits(&a.settings_search, lang == Language::Vi);
+    let hits = options::search_hits_cached(ui, &a.settings_search, lang == Language::Vi);
     ScrollArea::vertical()
         .id_salt("settings-search")
         .show(ui, |ui| {

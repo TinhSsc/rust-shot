@@ -23,6 +23,13 @@ use tray_icon::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+#[derive(Clone, Debug)]
+pub enum FfmpegOp {
+    Remove,
+    Reinstall,
+    UseCustom,
+}
+
 pub enum Action {
     Show,
     ToggleShow,
@@ -73,7 +80,9 @@ pub enum Action {
         Result<crate::features::update::PortableCheck, crate::core::update::UpdateError>,
     ),
     SetupUpdateDownloaded(Result<(), crate::core::update::UpdateError>),
+    SetupApplied(Result<(), crate::core::update::UpdateError>),
     FfmpegPath(Option<PathBuf>),
+    FfmpegOpDone(FfmpegOp, Result<PathBuf, String>),
     Error(String),
 }
 #[derive(Clone)]

@@ -463,3 +463,36 @@ fn anim_b_overlay_geometry_dpi_anchor() {
     );
     emit_b("overlay.selection.layout", "clipping", 0.0, 0.0, "error");
 }
+
+#[test]
+fn passive_pixels_fade_uses_clip_and_constant_dim_alpha() {
+    let screen = r(0, 0, 160, 120);
+    let dim = crate::core::theme::native::MASK_DIM;
+    let opacity = 128_u8;
+    let expected = ((dim >> 24) * opacity as u32 / 255) << 24;
+    let fx = Effects {
+        opacity: 255,
+        fade: Some((Some(r(20, 20, 40, 40)), opacity)),
+        ..Default::default()
+    };
+    let mut full = vec![0_u32; 160 * 120];
+    let mut clipped = vec![0_u32; 160 * 120];
+    passive_pixels(&mut full, 160, screen, 1.0, &fx, screen);
+    passive_pixels(&mut clipped, 160, screen, 1.0, &fx, r(0, 0, 80, 60));
+    assert_eq!(
+        full[10 * 160 + 10],
+        expected,
+        "dim alpha scales with opacity"
+    );
+    assert_eq!(full[30 * 160 + 30], 0, "fade hole stays clear");
+    for y in 60..120 {
+        for x in 80..160 {
+            assert_eq!(clipped[y * 160 + x], 0, "outside dirty stays untouched");
+        }
+    }
+    for y in 0..60 {
+        for x in 0..80 {
+            assert_eq!(clipped[y * 160 + x], full[y * 160 + x]);
+        }
+    }
+}

@@ -19,6 +19,7 @@ pub(super) fn writer(
     let mut written = 0u64;
     let mut failed = false;
     let mut early = None;
+    let catchup = (fps as u64) * 3;
     loop {
         if let Ok(Some(status)) = child.try_wait() {
             failed = true;
@@ -53,6 +54,17 @@ pub(super) fn writer(
                 continue;
             }
             while written < due {
+                if let Ok(Some(status)) = child.try_wait() {
+                    failed = true;
+                    early = Some(status);
+                    break;
+                }
+                if control.snapshot().stopped {
+                    break;
+                }
+                if due - written > catchup && written > 0 {
+                    written = due - catchup;
+                }
                 if pipe.write_all(&frame).is_err() {
                     failed = true;
                     break;
@@ -64,6 +76,9 @@ pub(super) fn writer(
             }
             if failed {
                 control.stop();
+                break;
+            }
+            if control.snapshot().stopped && written >= due {
                 break;
             }
             continue;

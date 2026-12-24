@@ -156,48 +156,41 @@ fn sample_color(c: &ColorTween, now: f64) -> Color32 {
 
 pub(crate) fn color(ctx: &Context, id: Id, target: Color32, instant: bool) -> Color32 {
     let now = ctx.input(|i| i.time);
-    let gen = generation(ctx);
-    let existing = ctx
-        .data(|d| d.get_temp::<ColorTween>(id))
-        .filter(|c| c.gen == gen);
-    let state = if instant {
-        ColorTween {
-            gen,
-            from: target,
-            to: target,
-            start: now,
-        }
-    } else if let Some(c) = existing {
-        if c.to != target {
-            let current = sample_color(&c, now);
-            if current == target {
+    let (state, needs_repaint) = ctx.data_mut(|d| {
+        let gen = d.get_temp::<u64>(Id::new("nav.motion.gen")).unwrap_or(0);
+        let existing = d.get_temp::<ColorTween>(id).filter(|c| c.gen == gen);
+        let state = if instant {
+            ColorTween {
+                gen,
+                from: target,
+                to: target,
+                start: now,
+            }
+        } else if let Some(c) = existing {
+            if c.to != target {
+                let current = sample_color(&c, now);
                 ColorTween {
                     gen,
-                    from: target,
+                    from: if current == target { target } else { current },
                     to: target,
                     start: now,
                 }
             } else {
-                ColorTween {
-                    gen,
-                    from: current,
-                    to: target,
-                    start: now,
-                }
+                c
             }
         } else {
-            c
-        }
-    } else {
-        ColorTween {
-            gen,
-            from: target,
-            to: target,
-            start: now,
-        }
-    };
-    ctx.data_mut(|d| d.insert_temp(id, state));
-    if state.from != state.to && ((now - state.start) as f32) < FAST {
+            ColorTween {
+                gen,
+                from: target,
+                to: target,
+                start: now,
+            }
+        };
+        let repaint = state.from != state.to && ((now - state.start) as f32) < FAST;
+        d.insert_temp(id, state);
+        (state, repaint)
+    });
+    if needs_repaint {
         crate::ui::repaint::now(ctx);
     }
     sample_color(&state, now)

@@ -249,17 +249,39 @@ pub(crate) struct SearchHit {
     pub anchor: &'static str,
 }
 
-pub(super) fn group_items(a: &State) -> Vec<(Icon, String)> {
-    let t = a.prefs.lang.text();
-    let vi = a.prefs.lang == Language::Vi;
-    vec![
+#[derive(Clone)]
+struct GroupItemsCache {
+    lang: Language,
+    items: Vec<(Icon, String)>,
+}
+
+pub(super) fn group_items_cached(ui: &Ui, lang: Language) -> Vec<(Icon, String)> {
+    let id = Id::new("settings-group-items");
+    if let Some(c) = ui.data(|d| d.get_temp::<GroupItemsCache>(id)) {
+        if c.lang == lang {
+            return c.items;
+        }
+    }
+    let t = lang.text();
+    let vi = lang == Language::Vi;
+    let items = vec![
         (Icon::Sliders, crate::i18n::text(vi).general.into()),
         (Icon::Camera, crate::i18n::text(vi).photo_2.into()),
         (Icon::Video, crate::i18n::text(vi).record_video.into()),
         (Icon::Folder, crate::i18n::text(vi).storage.into()),
         (Icon::Keyboard, t.keys_short.into()),
         (Icon::Info, crate::i18n::text(vi).about.into()),
-    ]
+    ];
+    ui.data_mut(|d| {
+        d.insert_temp(
+            id,
+            GroupItemsCache {
+                lang,
+                items: items.clone(),
+            },
+        )
+    });
+    items
 }
 
 fn group_label(page: usize, vi: bool) -> &'static str {
@@ -294,6 +316,34 @@ pub(crate) fn fold(text: &str) -> String {
         });
     }
     out
+}
+
+#[derive(Clone)]
+struct SearchHitsCache {
+    query: String,
+    vi: bool,
+    hits: Vec<SearchHit>,
+}
+
+pub(crate) fn search_hits_cached(ui: &Ui, query: &str, vi: bool) -> Vec<SearchHit> {
+    let id = Id::new("settings-search-hits");
+    if let Some(c) = ui.data(|d| d.get_temp::<SearchHitsCache>(id)) {
+        if c.vi == vi && c.query == query {
+            return c.hits;
+        }
+    }
+    let hits = search_hits(query, vi);
+    ui.data_mut(|d| {
+        d.insert_temp(
+            id,
+            SearchHitsCache {
+                query: query.to_owned(),
+                vi,
+                hits: hits.clone(),
+            },
+        )
+    });
+    hits
 }
 
 pub(crate) fn search_hits(query: &str, vi: bool) -> Vec<SearchHit> {

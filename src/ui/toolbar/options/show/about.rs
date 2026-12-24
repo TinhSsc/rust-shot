@@ -107,27 +107,30 @@ fn reg_string(
     }
 }
 
-fn windows_version() -> String {
-    use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
-    use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
-    if let Some(display) = reg_string(
-        HKEY_LOCAL_MACHINE,
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-        "DisplayVersion",
-    ) {
-        if !display.is_empty() {
-            return display;
+fn windows_version() -> &'static str {
+    static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VERSION.get_or_init(|| {
+        use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+        use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
+        if let Some(display) = reg_string(
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            "DisplayVersion",
+        ) {
+            if !display.is_empty() {
+                return display;
+            }
         }
-    }
-    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
-    info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
-    if unsafe { GetVersionExW(&mut info) } == 0 {
-        return "?".into();
-    }
-    format!(
-        "{}.{} ({})",
-        info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
-    )
+        let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+        info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
+        if unsafe { GetVersionExW(&mut info) } == 0 {
+            return "?".into();
+        }
+        format!(
+            "{}.{} ({})",
+            info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
+        )
+    })
 }
 
 fn data_path() -> String {

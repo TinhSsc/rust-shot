@@ -163,6 +163,51 @@ pub(crate) fn yes(v: bool) -> &'static str {
     }
 }
 
+#[derive(Default, Clone)]
+struct PreviewTextures {
+    gen: u64,
+    handles: std::collections::HashMap<(String, u32, u32), TextureHandle>,
+}
+impl PreviewTextures {
+    fn get(&self, gen: u64, key: &(String, u32, u32)) -> Option<TextureHandle> {
+        (self.gen == gen)
+            .then(|| self.handles.get(key).cloned())
+            .flatten()
+    }
+    fn insert(&mut self, gen: u64, key: (String, u32, u32), tex: TextureHandle) {
+        if self.gen != gen {
+            self.handles.clear();
+            self.gen = gen;
+        }
+        self.handles.insert(key, tex);
+    }
+}
+
+fn preview_texture(ui: &Ui, gen: u64, name: &str, image: &image::RgbaImage) -> TextureHandle {
+    let id = Id::new("export-preview-textures");
+    let key = (name.to_owned(), image.width(), image.height());
+    if let Some(tex) = ui.data(|d| {
+        d.get_temp::<PreviewTextures>(id)
+            .and_then(|c| c.get(gen, &key))
+    }) {
+        return tex;
+    }
+    let tex = ui.ctx().load_texture(
+        format!("preview-{name}"),
+        ColorImage::from_rgba_unmultiplied(
+            [image.width() as usize, image.height() as usize],
+            image.as_raw(),
+        ),
+        TextureOptions::LINEAR,
+    );
+    ui.data_mut(|d| {
+        let mut c = d.get_temp::<PreviewTextures>(id).unwrap_or_default();
+        c.insert(gen, key, tex.clone());
+        d.insert_temp(id, c);
+    });
+    tex
+}
+
 pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     let p = theme::panels(ui);
     let mut cmd = None;
@@ -181,7 +226,7 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         });
         return None;
     }
-    let previews = a.export.previews.clone().unwrap_or_default();
+    let previews = a.export.previews.as_deref().unwrap_or(&[]);
     let cell = ((ui.available_width() - 16.) / previews.len().max(1) as f32).max(80.);
     ScrollArea::vertical()
         .id_salt("export-preview")
@@ -189,22 +234,13 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
             ui.horizontal(|ui| {
                 for (name, image) in previews {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(&name).size(12.).color(p.text));
+                        ui.label(RichText::new(name).size(12.).color(p.text));
                         let max = vec2(cell - 8., 220.);
                         let scale =
                             (max.x / image.width() as f32).min(max.y / image.height() as f32);
                         let size =
                             vec2(image.width() as f32 * scale, image.height() as f32 * scale);
-                        let key = Id::new(("export-preview", name.as_str()));
-                        let tex = ui.ctx().load_texture(
-                            format!("preview-{name}"),
-                            ColorImage::from_rgba_unmultiplied(
-                                [image.width() as usize, image.height() as usize],
-                                image.as_raw(),
-                            ),
-                            TextureOptions::LINEAR,
-                        );
-                        ui.data_mut(|d| d.insert_temp(key, tex.clone()));
+                        let tex = preview_texture(ui, a.export.preview_gen, name, image);
                         ui.image((tex.id(), size));
                     });
                 }
@@ -217,4 +253,27 @@ pub(crate) fn preview(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         }
     });
     cmd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_texture_cache_reads_same_generation_and_invalidates_on_new_generation() {
+        let ctx = Context::default();
+        let tex = ctx.load_texture(
+            "preview-test",
+            ColorImage::new([2, 2], Color32::WHITE),
+            TextureOptions::LINEAR,
+        );
+        let mut cache = PreviewTextures::default();
+        let key = ("out".to_owned(), 2, 2);
+        assert!(cache.get(1, &key).is_none());
+        cache.insert(1, key.clone(), tex.clone());
+        assert_eq!(cache.get(1, &key).map(|t| t.id()), Some(tex.id()));
+        assert!(cache.get(2, &key).is_none(), "new generation invalidates");
+        cache.insert(2, key.clone(), tex.clone());
+        assert_eq!(cache.get(2, &key).map(|t| t.id()), Some(tex.id()));
+    }
 }
