@@ -1,8 +1,10 @@
 mod advanced;
 mod advanced_fields;
 mod basic;
+mod detail;
 mod editor;
 mod library;
+mod menu;
 mod output;
 mod output_row;
 mod paint;
@@ -15,7 +17,8 @@ pub(crate) use super::{
     catalog, compose,
     probe::Load,
     validate::{self, Issue, Severity},
-    AudioMode, Background, Codec, Composition, Container, Encoder, Quality, RateControl, RunMode,
+    AudioMode, Background, Codec, Composition, Container, Encoder, OutputDraft, Quality,
+    RateControl, RunMode,
 };
 pub(crate) use crate::core::icons::Icon;
 pub(crate) use crate::core::theme;
@@ -38,12 +41,16 @@ pub(crate) fn vi(a: &Ctx) -> bool {
 }
 
 pub(crate) fn render(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
+    if !matches!(a.export.view, ExportView::Detail | ExportView::Editor) {
+        discard_detail(a);
+    }
     match a.export.view {
         ExportView::Basic => basic(ui, a),
         ExportView::Advanced => advanced(ui, a),
         ExportView::Editor => editor::show(ui, a),
         ExportView::Library => library(ui, a),
         ExportView::Pick => pick(ui, a),
+        ExportView::Detail => detail(ui, a),
         ExportView::Check => check(ui, a),
         ExportView::Preview => preview(ui, a),
     }
@@ -77,11 +84,7 @@ pub(crate) fn output_size(a: &Ctx, index: usize) -> (u32, u32, u32) {
 
 pub(crate) fn open_editor(a: &mut Ctx, index: usize) {
     let draft = a.prefs.export.draft.outputs[index].clone();
-    let from = if a.export.view == ExportView::Advanced {
-        ExportView::Advanced
-    } else {
-        ExportView::Basic
-    };
+    let from = a.export.view;
     a.export.staged = a.prefs.export.draft.outputs.clone();
     a.export.editor = Some(EditorState {
         index,
@@ -101,4 +104,71 @@ pub(crate) fn open_advanced(a: &mut Ctx, index: usize) {
     a.export.editing = index;
     a.export.adv = AdvGroup::Encode;
     a.export.view = ExportView::Advanced;
+}
+
+pub(crate) fn open_detail(a: &mut Ctx, index: usize, adding: bool) {
+    let len = a.prefs.export.draft.outputs.len();
+    if adding && len >= crate::features::export::MAX_OUTPUTS {
+        return;
+    }
+    if !adding && index >= len {
+        return;
+    }
+    a.export.detail_backup = Some(a.prefs.export.draft.outputs.clone());
+    a.export.detail_adding = adding;
+    if adding {
+        let (id, suffix) = free_output_id(&a.prefs.export.draft.outputs);
+        let mut draft = OutputDraft::default();
+        draft.id = id;
+        draft.file.suffix = suffix;
+        draft.name = a.prefs.lang.text().custom.to_owned();
+        draft.preset = "custom".into();
+        draft.level = "custom".into();
+        draft.quality = Quality::Custom;
+        draft.width = 1920;
+        draft.height = 1080;
+        draft.ratio = "16:9".into();
+        draft.follow_source = false;
+        draft.fps = 30;
+        draft.fps_source = false;
+        a.prefs.export.draft.outputs.push(draft);
+        a.export.detail_index = len;
+        a.export.editing = len;
+    } else {
+        a.export.detail_index = index;
+        a.export.editing = index;
+    }
+    a.export.view = ExportView::Detail;
+}
+
+pub(crate) fn free_output_id(outputs: &[OutputDraft]) -> (String, String) {
+    let free = (1..)
+        .map(|i| format!("out{i}"))
+        .find(|id| {
+            outputs
+                .iter()
+                .all(|o| o.id != *id && !o.file.suffix.eq_ignore_ascii_case(id))
+        })
+        .unwrap();
+    (free.clone(), free)
+}
+
+pub(crate) fn discard_detail(a: &mut Ctx) {
+    if let Some(backup) = a.export.detail_backup.take() {
+        a.prefs.export.draft.outputs = backup;
+        a.export.detail_adding = false;
+        a.export.issues = validate::validate(&a.prefs.export.draft);
+    }
+}
+
+pub(crate) fn cancel_detail(a: &mut Ctx) {
+    discard_detail(a);
+    a.export.view = ExportView::Basic;
+    clamp_editing(a);
+}
+
+pub(crate) fn save_detail(a: &mut Ctx) {
+    if a.export.detail_backup.take().is_some() {
+        finish_output_change(a);
+    }
 }

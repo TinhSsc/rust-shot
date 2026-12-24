@@ -265,3 +265,132 @@ fn i18n_export_applied_template_output_names_follow_language() {
     crate::features::export::ui::apply_template(&mut a, "Một lần quay · Ba tỷ lệ");
     assert_eq!(s.prefs.export.draft.outputs[2].name, "Square");
 }
+
+fn export_page_state() -> State {
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.export.issues = crate::features::export::validate::validate(&s.prefs.export.draft);
+    s
+}
+
+#[test]
+fn output_cards_show_summary_quality_chips_and_add_button() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = export_page_state();
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    s.export.issues = crate::features::export::validate::validate(&s.prefs.export.draft);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    for want in [
+        "Đầu ra",
+        "+ Thêm đầu ra",
+        "Cao",
+        "Tiêu chuẩn",
+        "Tiết kiệm",
+        "Tối đa 3 đầu ra",
+        "1 tệp · MP4 · 1920×1080 · 30 FPS",
+    ] {
+        assert!(all.iter().any(|t| t == want), "missing {want:?}: {all:?}");
+    }
+}
+
+#[test]
+fn add_menu_lists_presets_and_adds_output() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = export_page_state();
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let add = text_rect(&out, "+ Thêm đầu ra").center();
+    let (out, _) = click_at(&ctx, &mut s, add);
+    let all = texts(&out);
+    for want in ["Cấu hình sẵn", "YouTube 16:9", "Tùy chỉnh…"] {
+        assert!(all.iter().any(|t| t == want), "missing {want:?}: {all:?}");
+    }
+    let pick = text_rect(&out, "YouTube 16:9").center();
+    click_at(&ctx, &mut s, pick);
+    assert_eq!(s.prefs.export.draft.outputs.len(), 2);
+    assert_eq!(s.prefs.export.draft.outputs[1].name, "YouTube 16:9");
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(!texts(&out).iter().any(|t| t == "Cấu hình sẵn"));
+}
+
+#[test]
+fn detail_page_renders_fields_and_save_cancel() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = export_page_state();
+    {
+        let source_fps = s.source_fps();
+        let bar_source = s.bar_source();
+        let mut a = crate::features::export::ui::Ctx {
+            prefs: &mut s.prefs,
+            export: &mut s.export,
+            source_fps,
+            bar_source,
+        };
+        crate::features::export::ui::open_detail(&mut a, 0, false);
+    }
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    for want in [
+        "Chỉnh đầu ra",
+        "Tên hiển thị",
+        "Nền tảng",
+        "Định dạng · codec",
+        "Tỷ lệ khung",
+        "Kích thước · FPS",
+        "Lưu thay đổi",
+        "Hủy",
+    ] {
+        assert!(all.iter().any(|t| t == want), "missing {want:?}: {all:?}");
+    }
+    let cancel = text_rect(&out, "Hủy").center();
+    click_at(&ctx, &mut s, cancel);
+    assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Basic);
+}
+
+#[test]
+fn custom_menu_adds_then_cancel_restores_draft() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = export_page_state();
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let add = text_rect(&out, "+ Thêm đầu ra").center();
+    let (out, _) = click_at(&ctx, &mut s, add);
+    let custom = text_rect(&out, "Tùy chỉnh…").center();
+    click_at(&ctx, &mut s, custom);
+    assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Detail);
+    assert_eq!(s.prefs.export.draft.outputs.len(), 2);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let cancel = text_rect(&out, "Hủy").center();
+    click_at(&ctx, &mut s, cancel);
+    assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Basic);
+    assert_eq!(s.prefs.export.draft.outputs.len(), 1);
+}
+
+#[test]
+fn i18n_export_output_menu_labels_follow_language() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = export_page_state();
+    s.prefs.lang = crate::i18n::Language::En;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "+ Add output"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Outputs"), "{all:?}");
+    let add = text_rect(&out, "+ Add output").center();
+    let (out, _) = click_at(&ctx, &mut s, add);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Presets"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Custom…"), "{all:?}");
+    let custom = text_rect(&out, "Custom…").center();
+    click_at(&ctx, &mut s, custom);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(all.iter().any(|t| t == "Edit output"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Save changes"), "{all:?}");
+}

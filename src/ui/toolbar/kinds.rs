@@ -99,6 +99,7 @@ pub enum ExportView {
     Editor,
     Library,
     Pick,
+    Detail,
     Check,
     Preview,
 }
@@ -140,6 +141,9 @@ pub struct ExportUi {
     pub source_error: Option<String>,
     pub picking_source: bool,
     pub picking_bg: bool,
+    pub detail_index: usize,
+    pub detail_backup: Option<Vec<crate::core::export::OutputDraft>>,
+    pub detail_adding: bool,
 }
 impl Default for ExportUi {
     fn default() -> Self {
@@ -164,6 +168,9 @@ impl Default for ExportUi {
             source_error: None,
             picking_source: false,
             picking_bg: false,
+            detail_index: 0,
+            detail_backup: None,
+            detail_adding: false,
         }
     }
 }

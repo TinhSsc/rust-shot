@@ -18,6 +18,7 @@ pub(crate) fn title_tabs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
                 view = ExportView::Basic;
             }
             if view != a.export.view {
+                discard_detail(a);
                 a.export.view = view;
                 if view != ExportView::Editor {
                     a.export.editor = None;
@@ -107,25 +108,16 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
 fn basic_outputs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.add_space(6.);
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(a.prefs.lang.text().where_it_goes_and_size)
-                .size(12.)
-                .color(p.muted),
-        );
+        ui.label(RichText::new(a.prefs.lang.text().outputs).font(theme::strong(15.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_space(83.);
-            ui.label(
-                RichText::new(a.prefs.lang.text().quality)
-                    .size(12.)
-                    .color(p.muted),
-            );
+            add_menu(ui, a, p);
         });
     });
-
+    ui.add_space(4.);
     let count = a.prefs.export.draft.outputs.len();
     ScrollArea::vertical()
         .id_salt("export-basic-list")
-        .max_height(190.)
+        .max_height(230.)
         .show(ui, |ui| {
             for index in 0..count {
                 if output_row(ui, a, p, index) {
@@ -134,18 +126,15 @@ fn basic_outputs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
                 }
             }
         });
-    if count < crate::features::export::MAX_OUTPUTS {
-        ui.horizontal(|ui| {
-            if ui
-                .button(a.prefs.lang.text().add_file)
-                .on_hover_text(a.prefs.lang.text().pick_a_platform)
-                .clicked()
-            {
-                a.export.editing = count;
-                a.export.view = ExportView::Pick;
-            }
-        });
-    }
+    ui.horizontal(|ui| {
+        let (icon, _) = ui.allocate_exact_size(vec2(14., 16.), Sense::hover());
+        Icon::Info.paint(ui, icon.center(), p.muted, 13.);
+        ui.label(
+            RichText::new(a.prefs.lang.text().tip_outputs)
+                .size(11.)
+                .color(p.muted),
+        );
+    });
     if let Some(e) = &a.export.source_error {
         ui.label(RichText::new(e).size(11.).color(p.warning));
     }
