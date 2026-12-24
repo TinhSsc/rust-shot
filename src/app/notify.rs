@@ -217,7 +217,7 @@ impl App {
         existing: Option<usize>,
         title: String,
         message: String,
-        progress: Option<(u64, u64)>,
+        progress: Option<(u64, Option<u64>)>,
         kind: NoticeKind,
         error: bool,
     ) {

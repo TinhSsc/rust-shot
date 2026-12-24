@@ -85,6 +85,7 @@ pub enum Action {
     FfmpegOpDone(FfmpegOp, Result<PathBuf, String>),
     FileTrashed(PathBuf, Result<(), String>),
     FilePermanent(PathBuf, Result<(), String>),
+    StartupDone(bool, Result<(), String>),
     Error(String),
 }
 #[derive(Clone)]

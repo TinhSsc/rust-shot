@@ -28,10 +28,12 @@ impl App {
             super::startup::apply_topmost(self.shell.bus.hwnd, p.always_on_top);
         }
         if p.startup != self.last_prefs.startup {
-            if let Err(e) = storage::startup(p.startup) {
-                p.startup = !p.startup;
-                self.shell.bus.send(Action::Error(e));
-            }
+            let on = p.startup;
+            let bus = self.shell.bus.clone();
+            std::thread::spawn(move || {
+                let result = storage::startup(on);
+                bus.send(Action::StartupDone(on, result));
+            });
         }
         let sc_before = self.last_prefs.shortcuts.clone();
         let sc_after = p.shortcuts.clone();
