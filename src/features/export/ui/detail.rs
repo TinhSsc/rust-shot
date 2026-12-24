@@ -26,6 +26,7 @@ pub(crate) fn detail_page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     } else {
         format!("{} · {}", t.edit_output, name)
     };
+    let mut closed = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new(title).font(theme::strong(18.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -44,12 +45,17 @@ pub(crate) fn detail_page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
                 .clicked()
             {
                 save_detail(a);
+                closed = true;
             }
             if ui.button(t.cancel_2).clicked() {
                 cancel_detail(a);
+                closed = true;
             }
         });
     });
+    if closed {
+        return None;
+    }
     ui.add_space(4.);
     let mut cmd = None;
     ScrollArea::vertical()
