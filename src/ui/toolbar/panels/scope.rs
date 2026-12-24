@@ -220,7 +220,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     {
         a.set_multi_region(!a.prefs.video.multi_source);
     }
-    if a.mode == Mode::Video && a.prefs.video.multi_source {
+    if a.multi_region() {
         ui.separator();
         source_list(ui, a);
     }
@@ -256,7 +256,7 @@ fn source_list(ui: &mut Ui, a: &mut State) {
     let mut remove = None;
     for (id, label, area, selected) in rows {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::hover());
-        let b = interactive_row(ui, &p, r, &label, selected);
+        let b = interactive_row(ui, &p, r, t.remove_source, selected);
         ui.painter().text(
             pos2(r.left() + 12., r.center().y),
             Align2::LEFT_CENTER,

@@ -30,15 +30,11 @@ pub(super) fn merge_frame(
         }
         return;
     }
-    let (cols, rows) = match layout {
-        MergeLayout::Horizontal => (n, 1),
-        MergeLayout::Vertical => (1, n),
-        MergeLayout::Grid | MergeLayout::Pip => {
-            let cols = (n as f64).sqrt().ceil().max(1.0) as usize;
-            (cols, (n + cols - 1) / cols)
-        }
+    let cols = match layout {
+        MergeLayout::Horizontal => n,
+        MergeLayout::Vertical => 1,
+        MergeLayout::Grid | MergeLayout::Pip => (n as f64).sqrt().ceil().max(1.0) as usize,
     };
-    let _ = rows;
     for (i, &(src, fw, fh)) in frames.iter().enumerate() {
         let col = i % cols;
         let row = i / cols;
@@ -50,6 +46,7 @@ pub(super) fn merge_frame(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn blit(
     out: &mut [u8],
     ow: usize,

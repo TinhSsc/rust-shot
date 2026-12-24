@@ -95,18 +95,17 @@ impl App {
             .tick_snap(select && self.bar.prefs.effects.snap);
         self.paint_effects(ctx, select);
         if select {
-            let others: Vec<Region> =
-                if self.bar.mode == Mode::Video && self.bar.prefs.video.multi_source {
-                    self.bar
-                        .sources
-                        .sources
-                        .iter()
-                        .filter(|s| Some(s.id) != self.bar.sources.selected)
-                        .map(|s| s.area)
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+            let others: Vec<Region> = if self.bar.multi_region() {
+                self.bar
+                    .sources
+                    .sources
+                    .iter()
+                    .filter(|s| Some(s.id) != self.bar.sources.selected)
+                    .map(|s| s.area)
+                    .collect()
+            } else {
+                Vec::new()
+            };
             self.overlay.selections(self.bar.selection, &others);
         }
         self.overlay.hint(
