@@ -209,6 +209,7 @@ mod tests {
             zoom,
             background: Background::Solid { color: [0, 0, 0] },
             snap: true,
+            ..Default::default()
         }
     }
 

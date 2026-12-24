@@ -315,6 +315,7 @@ fn real_export_three_compositions_including_off_canvas() {
             b: [251, 113, 133],
         },
         snap: true,
+        ..Default::default()
     });
     let plan = plan(&dir, items);
     let out = run_for(plan, 1200);
