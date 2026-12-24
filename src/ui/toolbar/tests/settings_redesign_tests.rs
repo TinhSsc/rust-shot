@@ -212,7 +212,7 @@ fn video_draft_bar_cancel_restores_baseline_without_applying() {
     let cmd = click_at(&ctx, &mut s, cancel);
     assert_eq!(
         s.prefs.export.draft.outputs[0].width, 1920,
-        "cancel cmd={cmd:?}, draft={:?}, base={:?}",
+        "cancel cmd_some={}, draft={:?}, base={:?}",
         s.prefs.export.draft, s.video_draft_base
     );
 }
