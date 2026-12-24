@@ -456,6 +456,7 @@ pub static TEXT: Text = Text {
     update_last_success: "Kiểm tra lần cuối",
     update_last_attempt: "Lần thử gần nhất",
     update_blocked_busy: "Không thể cập nhật khi đang quay, lưu hoặc khôi phục video.",
+    update_software: "Cập nhật phần mềm",
     update_software_desc: "Kiểm tra và quản lý phiên bản",
     about_support: "Thông tin và hỗ trợ",
     about_user_guide: "Hướng dẫn sử dụng",

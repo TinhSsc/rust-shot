@@ -3,7 +3,6 @@ use crate::ui::toolbar::*;
 
 fn card_body_frame(p: &theme::Palette) -> Frame {
     Frame::new()
-        .fill(p.well)
         .stroke(Stroke::new(1_f32, p.edge))
         .corner_radius(10.)
         .inner_margin(Margin {

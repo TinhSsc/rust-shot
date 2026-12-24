@@ -139,7 +139,7 @@ pub(super) fn about_page(
         ui,
         vi,
         Icon::Download,
-        t.update,
+        t.update_software,
         Some("about.updates"),
         false,
         false,

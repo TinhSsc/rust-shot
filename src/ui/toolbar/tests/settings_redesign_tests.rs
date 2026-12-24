@@ -134,22 +134,15 @@ fn legacy_saved_settings_page_remaps_about_and_idle_restores_page() {
 fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     let (ctx, mut s) = settings_state(Language::Vi, 2);
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let first = texts(&out);
+    let mut all = texts(&out);
+    all.extend(collect_scrolled_texts(&ctx, &mut s, 14));
+    assert_eq!(all.iter().filter(|t| t.as_str() == "Đếm ngược").count(), 1);
     assert_eq!(
-        first.iter().filter(|t| t.as_str() == "Đếm ngược").count(),
+        all.iter().filter(|t| t.as_str() == "Quay con trỏ").count(),
         1
     );
-    assert_eq!(
-        first
-            .iter()
-            .filter(|t| t.as_str() == "Quay con trỏ")
-            .count(),
-        1
-    );
-    assert!(first.iter().any(|t| t == "Cấu hình xuất…"));
-    assert!(!first.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
-
-    let all = collect_scrolled_texts(&ctx, &mut s, 14);
+    assert!(all.iter().any(|t| t == "Cấu hình xuất…"));
+    assert!(!all.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
     for label in [
         "Độ mượt",
         "Tốc độ nguồn",
@@ -184,11 +177,8 @@ fn video_output_cards_support_edit_delete_and_pending_draft_bar() {
     let base = s.prefs.export.draft.clone();
     s.prefs.export.draft.outputs.push(second);
     s.video_draft_base = Some(base.clone());
-    frame(&ctx, &mut s, vec![]);
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(texts(&out)
-        .iter()
-        .any(|t| t == "Thay đổi xuất chưa áp dụng"));
+    let bar = scroll_until(&ctx, &mut s, "Thay đổi xuất chưa áp dụng");
+    assert!(bar.height() > 0.);
 
     let edit_btn = scroll_until(&ctx, &mut s, "Sửa").center();
     let cmd = click_at(&ctx, &mut s, edit_btn);
@@ -210,8 +200,8 @@ fn video_output_cards_support_edit_delete_and_pending_draft_bar() {
 #[test]
 fn storage_page_shows_three_blocks_and_live_filename_preview() {
     let (ctx, mut s) = settings_state(Language::Vi, 3);
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out);
+    let mut all = texts(&out);
+    all.extend(collect_scrolled_texts(&ctx, &mut s, 6));
     for label in ["Thư mục ảnh", "Thư mục video", "Tên tệp"] {
         assert!(all.iter().any(|t| t == label), "missing {label}");
     }

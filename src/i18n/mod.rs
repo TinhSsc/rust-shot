@@ -581,6 +581,7 @@ text! {
     max_quality,
     max_quality_hint,
     custom_quality,
+    update_software,
     update_software_desc,
     about_ffmpeg_license,
     about_ffmpeg_source,

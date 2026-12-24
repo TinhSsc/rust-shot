@@ -456,6 +456,7 @@ pub static TEXT: Text = Text {
     update_last_success: "Last checked",
     update_last_attempt: "Last attempt",
     update_blocked_busy: "Cannot update while recording, saving or recovering video.",
+    update_software: "Software update",
     update_software_desc: "Check and manage the version",
     about_support: "Information and support",
     about_user_guide: "User guide",
