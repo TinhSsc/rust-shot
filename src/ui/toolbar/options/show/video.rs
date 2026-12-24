@@ -180,6 +180,7 @@ fn audio_device_row(ui: &mut Ui, vi: bool, p: &mut Preferences, mic: bool) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn audio_test_area(
     ui: &mut Ui,
     pp: &theme::Palette,

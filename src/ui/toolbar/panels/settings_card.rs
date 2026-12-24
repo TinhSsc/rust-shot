@@ -91,6 +91,7 @@ fn reset_confirm_row(ui: &mut Ui, vi: bool, reset_id: Id) -> bool {
     confirmed
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn section_card<R>(
     ui: &mut Ui,
     vi: bool,
