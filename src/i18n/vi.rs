@@ -577,7 +577,7 @@ pub static TEXT: Text = Text {
     source_rate_hint: "Màn 60 Hz: 120/144 FPS chỉ lặp khung; muốn thật cần màn ≥120/144 Hz.",
     intermediate_warning: "Lossless/chất lượng cao tạo tệp rất lớn (vài GB/phút ở 4K).",
     resolution: "Độ phân giải",
-    ratio: "Tỷ lệ",
+    ratio: "Tỷ lệ khung",
     scale_filter: "Bộ lọc scale",
     speed_preset: "Preset tốc độ",
     tune: "Tune",

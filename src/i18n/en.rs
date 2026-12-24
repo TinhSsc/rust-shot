@@ -577,7 +577,7 @@ pub static TEXT: Text = Text {
     source_rate_hint: "On a 60 Hz display, 120/144 FPS only repeats frames; real 120/144 FPS needs a matching display.",
     intermediate_warning: "Lossless/high quality creates very large files (several GB/min at 4K).",
     resolution: "Resolution",
-    ratio: "Ratio",
+    ratio: "Frame ratio",
     scale_filter: "Scale filter",
     speed_preset: "Speed preset",
     tune: "Tune",
