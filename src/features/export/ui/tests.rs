@@ -138,3 +138,101 @@ fn unknown_source_shows_pending_frame_instead_of_assumed_size() {
     let c = ctx(&mut a);
     assert_eq!(output_frame(&c, 0).known(), None);
 }
+
+#[test]
+fn add_output_from_menu_applies_presets_without_touching_applied() {
+    let mut a = ui_with_vertical();
+    a.prefs.export.applied = Some(a.prefs.export.draft.clone());
+    let base = a.prefs.export.draft.outputs[0].id.clone();
+
+    assert!(add_output_from_menu(&mut ctx(&mut a), "yt16"));
+    assert!(add_output_from_menu(&mut ctx(&mut a), "tt9"));
+    assert_eq!(a.prefs.export.draft.outputs.len(), 3);
+    assert_eq!(a.prefs.export.draft.outputs[0].id, base);
+    assert_eq!(a.prefs.export.applied_outputs(), 1);
+
+    let yt = &a.prefs.export.draft.outputs[1];
+    assert_eq!((yt.width, yt.height, yt.fps), (1920, 1080, 30));
+    assert_eq!(yt.encode.container, Container::Mp4);
+    assert_eq!(yt.quality, Quality::High);
+    let tt = &a.prefs.export.draft.outputs[2];
+    assert_eq!((tt.width, tt.height, tt.fps), (1080, 1920, 30));
+}
+
+#[test]
+fn add_output_from_menu_blocks_at_max_outputs() {
+    let mut a = ui_with_vertical();
+    assert!(add_output_from_menu(&mut ctx(&mut a), "yt16"));
+    assert!(add_output_from_menu(&mut ctx(&mut a), "tt9"));
+    assert_eq!(a.prefs.export.draft.outputs.len(), 3);
+    assert!(!add_output_from_menu(&mut ctx(&mut a), "ig45"));
+    assert_eq!(a.prefs.export.draft.outputs.len(), 3);
+}
+
+#[test]
+fn add_output_from_menu_duplicate_name_gets_suffix() {
+    let mut a = ui_with_vertical();
+    assert!(add_output_from_menu(&mut ctx(&mut a), "yt16"));
+    assert!(add_output_from_menu(&mut ctx(&mut a), "yt16"));
+    let names: Vec<&str> = a
+        .prefs
+        .export
+        .draft
+        .outputs
+        .iter()
+        .map(|o| o.name.as_str())
+        .collect();
+    assert_eq!(names[1], "YouTube 16:9");
+    assert_eq!(names[2], "YouTube 16:9 (2)");
+    assert_ne!(
+        a.prefs.export.draft.outputs[1].id,
+        a.prefs.export.draft.outputs[2].id
+    );
+}
+
+#[test]
+fn detail_cancel_restores_output_and_save_commits_changes() {
+    let mut a = ui_with_vertical();
+    let before = a.prefs.export.draft.outputs[0].clone();
+    open_detail(&mut ctx(&mut a), 0, false);
+    assert_eq!(a.export.view, ExportView::Detail);
+    a.prefs.export.draft.outputs[0].name = "Changed".into();
+    cancel_detail(&mut ctx(&mut a));
+    assert_eq!(a.export.view, ExportView::Basic);
+    assert_eq!(a.prefs.export.draft.outputs[0].name, before.name);
+
+    open_detail(&mut ctx(&mut a), 0, false);
+    a.prefs.export.draft.outputs[0].name = "Changed".into();
+    save_detail(&mut ctx(&mut a));
+    assert_eq!(a.export.view, ExportView::Basic);
+    assert_eq!(a.prefs.export.draft.outputs[0].name, "Changed");
+    assert!(a.export.detail_backup.is_none());
+}
+
+#[test]
+fn detail_custom_cancel_drops_draft_and_save_adds_one() {
+    let mut a = ui_with_vertical();
+    open_detail(&mut ctx(&mut a), 0, true);
+    assert_eq!(a.prefs.export.draft.outputs.len(), 2);
+    cancel_detail(&mut ctx(&mut a));
+    assert_eq!(a.prefs.export.draft.outputs.len(), 1);
+
+    open_detail(&mut ctx(&mut a), 0, true);
+    assert_eq!(a.export.detail_index, 1);
+    save_detail(&mut ctx(&mut a));
+    assert_eq!(a.prefs.export.draft.outputs.len(), 2);
+    assert_ne!(
+        a.prefs.export.draft.outputs[0].id,
+        a.prefs.export.draft.outputs[1].id
+    );
+}
+
+#[test]
+fn detail_custom_blocked_at_max_outputs() {
+    let mut a = ui_with_vertical();
+    assert!(add_output_from_menu(&mut ctx(&mut a), "yt16"));
+    assert!(add_output_from_menu(&mut ctx(&mut a), "tt9"));
+    open_detail(&mut ctx(&mut a), 0, true);
+    assert_eq!(a.export.view, ExportView::Basic);
+    assert_eq!(a.prefs.export.draft.outputs.len(), 3);
+}

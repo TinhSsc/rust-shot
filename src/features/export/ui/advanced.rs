@@ -34,9 +34,9 @@ pub(crate) fn advanced(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         .id_salt("export-adv")
         .max_height((ui.available_height() - 45.).max(80.))
         .show(ui, |ui| match a.export.adv {
-            AdvGroup::Encode => encode_fields(ui, a, &p),
-            AdvGroup::Audio => audio_fields(ui, a, &p),
-            AdvGroup::File => cmd = file_fields(ui, a, &p).or(cmd.take()),
+            AdvGroup::Encode => encode_fields(ui, a, &p, a.export.editing),
+            AdvGroup::Audio => audio_fields(ui, a, &p, a.export.editing),
+            AdvGroup::File => cmd = file_fields(ui, a, &p, a.export.editing).or(cmd.take()),
         });
     issues(ui, a, &p);
     footer(ui, a, &p, cmd)
@@ -53,10 +53,9 @@ pub(crate) fn row_label(ui: &mut Ui, p: &theme::Palette, text: &str) {
     );
 }
 
-pub(crate) fn encode_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
-    let index = a.export.editing;
-    encode_format_row(ui, a, p);
-    encode_fps_row(ui, a, p);
+pub(crate) fn encode_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    encode_format_row(ui, a, p, index);
+    encode_fps_row(ui, a, p, index);
     encode_rate_mode(ui, a, p, index);
     encode_rate_value(ui, a, p, index);
     encode_key_row(ui, a, p, index);
@@ -64,7 +63,7 @@ pub(crate) fn encode_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
-fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+pub(crate) fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().quality);
         let mut rate = a.prefs.export.draft.outputs[index].encode.rate;
@@ -94,7 +93,7 @@ fn encode_rate_mode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) 
     });
 }
 
-fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+pub(crate) fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     match a.prefs.export.draft.outputs[index].encode.rate {
         RateControl::Crf(default) => {
             let mut q = a.prefs.export.draft.outputs[index]
@@ -134,7 +133,7 @@ fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize)
     }
 }
 
-fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+pub(crate) fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().keyframes);
         let mut gop = a.prefs.export.draft.outputs[index].encode.gop;
@@ -155,7 +154,7 @@ fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     });
 }
 
-fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+pub(crate) fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().encoder);
         let mut encoder = a.prefs.export.draft.outputs[index].encode.encoder;
@@ -175,8 +174,7 @@ fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize
     });
 }
 
-fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
-    let index = a.export.editing;
+fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().format);
         let mut container = a.prefs.export.draft.outputs[index].encode.container;
@@ -207,8 +205,7 @@ fn encode_format_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     });
 }
 
-fn encode_fps_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
-    let index = a.export.editing;
+fn encode_fps_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().frame_rate);
         let mut fps = a.prefs.export.draft.outputs[index].fps.max(1);

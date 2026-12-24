@@ -2,146 +2,165 @@ use super::*;
 
 pub(crate) fn output_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) -> bool {
     let name = a.prefs.export.draft.outputs[index].name.clone();
-    let out = &a.prefs.export.draft.outputs[index];
-    let format = out.encode.container.label();
-    let ratio = crate::i18n::labels::ratio_text(out, crate::i18n::Language::from_vi(vi(a)));
-    let spec = match output_frame(a, index).known() {
-        Some((w, h)) => format!("{w} × {h} · {ratio} · {format}"),
-        None => format!("{} · {ratio} · {format}", a.prefs.lang.text().source_frame),
-    };
     let mut remove = false;
-    ui.horizontal(|ui| {
-        output_row_leading(ui, a, p, index, &name, &spec);
-        remove = output_row_trailing(ui, a, p, index, &name);
-    });
-    ui.painter().hline(
-        ui.max_rect().x_range(),
-        ui.cursor().top(),
-        Stroke::new(1_f32, p.edge),
-    );
+    Frame::new()
+        .fill(p.well)
+        .corner_radius(10.)
+        .inner_margin(Margin {
+            left: 12,
+            right: 12,
+            top: 10,
+            bottom: 10,
+        })
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let (logo, _) = ui.allocate_exact_size(vec2(28., 28.), Sense::hover());
+                brand(
+                    ui,
+                    p,
+                    Rect::from_center_size(logo.center(), vec2(26., 26.)),
+                    &name,
+                );
+                ui.add_space(6.);
+                ui.label(
+                    RichText::new(if name.trim().is_empty() {
+                        a.prefs.lang.text().output
+                    } else {
+                        &name
+                    })
+                    .font(theme::strong(14.)),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let allowed = a.prefs.export.draft.outputs.len() > 1;
+                    remove = output_row_actions(ui, a, p, index, &name, allowed);
+                });
+            });
+            ui.add_space(6.);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(a.prefs.lang.text().quality)
+                        .size(12.)
+                        .color(p.muted),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    output_quality_chips(ui, a, index);
+                });
+            });
+            ui.add_space(4.);
+            ui.label(
+                RichText::new(output_summary(a, index))
+                    .size(12.)
+                    .color(p.muted),
+            );
+        });
+    ui.add_space(8.);
     remove
 }
 
-fn output_row_leading(
+fn output_row_actions(
     ui: &mut Ui,
     a: &mut Ctx,
     p: &theme::Palette,
     index: usize,
     name: &str,
-    spec: &str,
-) {
-    let (logo, _) = ui.allocate_exact_size(vec2(30., 46.), Sense::hover());
-    let tile = Rect::from_center_size(logo.center(), vec2(27., 27.));
-    brand(ui, p, tile, name);
-    let dest_w = (ui.available_width() - 196. - 5. * ui.spacing().item_spacing.x).max(70.);
-    let (dest, resp) = ui.allocate_exact_size(vec2(dest_w, 46.), Sense::click());
-    ui.painter().with_clip_rect(dest).text(
-        pos2(dest.left(), dest.center().y - 9.),
-        Align2::LEFT_CENTER,
-        if name.trim().is_empty() {
-            a.prefs.lang.text().output
-        } else {
-            name
-        },
-        theme::strong(14.),
-        p.text,
-    );
-    ui.painter().with_clip_rect(dest).text(
-        pos2(dest.left(), dest.center().y + 10.),
-        Align2::LEFT_CENTER,
-        spec,
-        FontId::proportional(12.),
-        p.muted,
-    );
-    if resp.clicked() {
-        a.export.editing = index;
-        a.export.view = ExportView::Pick;
-    }
-}
-
-fn output_row_trailing(
-    ui: &mut Ui,
-    a: &mut Ctx,
-    p: &theme::Palette,
-    index: usize,
-    name: &str,
+    allowed: bool,
 ) -> bool {
-    let (thumb, tresp) = ui.allocate_exact_size(vec2(52., 46.), Sense::click());
-    let inner = Rect::from_center_size(thumb.center(), vec2(46., 40.));
-    thumbnail(ui, a, index, inner);
-    if tresp.clicked() {
-        open_editor(a, index);
-    }
-    tresp.on_hover_text(a.prefs.lang.text().edit_frame);
-    quality_combo(ui, a, index);
-    let (chev, chresp) = ui.allocate_exact_size(vec2(22., 46.), Sense::click());
-    Icon::ChevronRight.paint_motion(
-        ui,
-        chresp.id,
-        chev.center(),
-        if chresp.hovered() { p.blue } else { p.muted },
-        15.,
-        chresp.hovered(),
-        chresp.clicked(),
-        0.,
-        ui.style().animation_time <= 0.,
-    );
-    if chresp.clicked() {
-        open_advanced(a, index);
-    }
-    let allowed = a.prefs.export.draft.outputs.len() > 1;
-    let (rect, resp) = ui.allocate_exact_size(
-        vec2(26., 30.),
+    let (trash_rect, trash_resp) = ui.allocate_exact_size(
+        vec2(26., 26.),
         if allowed {
             Sense::click()
         } else {
             Sense::hover()
         },
     );
-    if allowed && resp.hovered() {
-        ui.painter().rect_filled(rect, 6, p.tab_active);
+    if allowed && trash_resp.hovered() {
+        ui.painter().rect_filled(trash_rect, 6, p.tab_active);
     }
-    Icon::Close.paint_motion(
+    Icon::Trash.paint_motion(
         ui,
-        resp.id,
-        rect.center(),
+        trash_resp.id,
+        trash_rect.center(),
         if !allowed {
             p.edge
-        } else if resp.hovered() {
+        } else if trash_resp.hovered() {
             p.danger
         } else {
             p.muted
         },
-        17.,
-        allowed && resp.hovered(),
-        allowed && resp.clicked(),
+        15.,
+        allowed && trash_resp.hovered(),
+        allowed && trash_resp.clicked(),
         0.,
         ui.style().animation_time <= 0.,
     );
-    let remove = allowed && resp.clicked();
-    resp.on_hover_text(if allowed {
+    let trash_clicked = allowed && trash_resp.clicked();
+    trash_resp.on_hover_text(if allowed {
         format!("{} {name}", a.prefs.lang.text().remove_output)
     } else {
         a.prefs.lang.text().keep_at_least_one_output.to_owned()
     });
-    remove
+    let (edit_rect, edit_resp) = ui.allocate_exact_size(vec2(26., 26.), Sense::click());
+    if edit_resp.hovered() {
+        ui.painter().rect_filled(edit_rect, 6, p.tab_active);
+    }
+    Icon::Pencil.paint_motion(
+        ui,
+        edit_resp.id,
+        edit_rect.center(),
+        if edit_resp.hovered() { p.blue } else { p.muted },
+        15.,
+        edit_resp.hovered(),
+        edit_resp.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    let edit_clicked = edit_resp.clicked();
+    edit_resp.on_hover_text(a.prefs.lang.text().edit_output);
+    if edit_clicked {
+        open_detail(a, index, false);
+    }
+    trash_clicked
 }
 
-pub(crate) fn quality_combo(ui: &mut Ui, a: &mut Ctx, index: usize) {
+fn output_quality_chips(ui: &mut Ui, a: &mut Ctx, index: usize) {
     let current = a.prefs.export.draft.outputs[index].quality;
     let mut picked = current;
-    combo(("export-quality", index))
-        .selected_text(current.label(vi(a)))
-        .width(96.)
-        .show_ui(ui, |ui| {
-            for level in Quality::all() {
-                ui.selectable_value(&mut picked, level, level.label(vi(a)));
-            }
-            ui.selectable_value(&mut picked, Quality::Custom, Quality::Custom.label(vi(a)));
-        });
+    for q in [Quality::Saving, Quality::Standard, Quality::High] {
+        if ui.selectable_label(current == q, q.label(vi(a))).clicked() {
+            picked = q;
+        }
+    }
+    if !matches!(current, Quality::High | Quality::Standard | Quality::Saving) {
+        ui.label(RichText::new(current.label(vi(a))).size(12.));
+    }
     if picked != current {
         apply_quality(a, index, picked);
     }
+}
+
+pub(crate) fn output_summary(a: &Ctx, index: usize) -> String {
+    let out = &a.prefs.export.draft.outputs[index];
+    let dims = match output_frame(a, index).known() {
+        Some((w, h)) => format!("{w}×{h}"),
+        None => a.prefs.lang.text().source_frame.to_owned(),
+    };
+    let fps = if out.fps_source {
+        a.source_fps()
+    } else {
+        out.fps.max(1)
+    };
+    let mut text = format!(
+        "1 {} · {} · {} · {} FPS",
+        a.prefs.lang.text().files,
+        out.encode.container.label(),
+        dims,
+        fps
+    );
+    if out.audio.mode == AudioMode::Off {
+        text.push_str(" · ");
+        text.push_str(a.prefs.lang.text().no_audio_short);
+    }
+    text
 }
 
 pub(crate) fn apply_quality(a: &mut Ctx, index: usize, q: Quality) {

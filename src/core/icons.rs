@@ -44,6 +44,8 @@ pub enum Icon {
     Grid,
     Search,
     Plus,
+    Pencil,
+    Trash,
 }
 impl Icon {
     pub(in crate::core) fn svg(self) -> &'static str {
@@ -96,6 +98,8 @@ impl Icon {
             Self::Grid => asset!("grid"),
             Self::Search => asset!("search"),
             Self::Plus => asset!("plus"),
+            Self::Pencil => asset!("pencil"),
+            Self::Trash => asset!("trash"),
         }
     }
     fn texture(self, ctx: &Context, px: u32) -> TextureHandle {
@@ -255,6 +259,8 @@ mod tests {
             Grid,
             Search,
             Plus,
+            Pencil,
+            Trash,
         ] {
             for px in [13, 15, 19, 23] {
                 assert!(raster_at(i, px).pixels.iter().any(|p| p.a() > 200));

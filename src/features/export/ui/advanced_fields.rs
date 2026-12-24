@@ -1,7 +1,6 @@
 use super::*;
 
-pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
-    let index = a.export.editing;
+pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().audio_2);
         let mut mode = a.prefs.export.draft.outputs[index].audio.mode;
@@ -63,9 +62,13 @@ pub(crate) fn audio_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
-pub(crate) fn file_fields(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) -> Option<Action> {
+pub(crate) fn file_fields(
+    ui: &mut Ui,
+    a: &mut Ctx,
+    p: &theme::Palette,
+    index: usize,
+) -> Option<Action> {
     let mut cmd = None;
-    let index = a.export.editing;
     let dir = a.prefs.export.draft.outputs[index]
         .file
         .dir
