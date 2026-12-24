@@ -431,7 +431,7 @@ impl Overlay {
             })
             && !active_geometry_changed(self.published_active.as_ref(), nav, panel);
         if opacity_only {
-            let layout = self.published_active.as_ref().unwrap().layout.clone();
+            let layout = self.published_active.as_ref().unwrap().layout;
             let ok = publish_layered(self.input.0, self.screen, self.canvas.dc, opacity, None);
             if ok {
                 self.record_active(selection, dragging, phase, opacity, hint_on, layout);
