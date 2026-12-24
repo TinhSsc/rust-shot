@@ -19,7 +19,6 @@ fn settings_menu_drills_in_and_back() {
     let (out, _) = frame(&ctx, &mut s, vec![]);
     assert!(texts(&out).iter().any(|t| t.contains("Tự lưu")));
 }
-
 #[test]
 fn settings_header_title_omits_app_name() {
     let ctx = Context::default();
@@ -33,7 +32,6 @@ fn settings_header_title_omits_app_name() {
     assert!(all.iter().any(|t| t == "Cài đặt"));
     assert!(!all.iter().any(|t| t.contains("Cài đặt rust-shot")));
 }
-
 #[test]
 fn settings_search_keeps_sidebar_visible() {
     let ctx = Context::default();
@@ -49,7 +47,6 @@ fn settings_search_keeps_sidebar_visible() {
     assert!(all.iter().any(|t| t == "Chủ đề"));
     assert!(all.iter().any(|t| t == "Chung"));
 }
-
 #[test]
 fn settings_menu_order_matches_spec5() {
     let ctx = Context::default();
@@ -59,14 +56,21 @@ fn settings_menu_order_matches_spec5() {
     s.prefs.reduce_motion = true;
     s.panel(Panel::Settings);
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let general = text_rect(&out, "Chung");
-    let photo = text_rect(&out, "Chụp ảnh");
-    let video = text_rect(&out, "Quay video");
-    let about = text_rect(&out, "Giới thiệu");
-    assert!(general.min.y < photo.min.y);
-    assert!(photo.min.y < video.min.y);
-    assert!(video.min.y < about.min.y);
-    assert!(!texts(&out).iter().any(|t| t == "Giao diện"));
+    let labels = [
+        "Chung",
+        "Chụp ảnh",
+        "Quay video",
+        "Nơi lưu",
+        "Phím tắt",
+        "Thông báo",
+        "Giới thiệu",
+    ];
+    for pair in labels.windows(2) {
+        let a = text_rect(&out, pair[0]);
+        let b = text_rect(&out, pair[1]);
+        assert!(a.min.y < b.min.y, "{} must be above {}", pair[0], pair[1]);
+    }
+    assert!(texts(&out).iter().any(|t| t == "Giao diện"));
 }
 
 fn texts_after_scroll(ctx: &Context, s: &mut State) -> Vec<String> {
@@ -86,7 +90,6 @@ fn texts_after_scroll(ctx: &Context, s: &mut State) -> Vec<String> {
     }
     all
 }
-
 #[test]
 fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
     for lang in [Language::Vi, Language::En] {
@@ -106,7 +109,7 @@ fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
                 "Loại chữ",
                 "Tự thu gọn",
                 "Ghim mở rộng",
-                "Báo hoàn tất",
+                "Khi đóng cửa sổ",
             ]
         } else {
             &[
@@ -114,7 +117,7 @@ fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
                 "Font",
                 "Auto collapse",
                 "Keep expanded",
-                "Success notifications",
+                "When closing",
             ]
         };
         for label in labels {
@@ -123,17 +126,15 @@ fn merged_general_keeps_basic_nav_toggles_without_nav_size() {
         assert!(!all.iter().any(|t| t == "Kích thước NAV" || t == "NAV size"));
     }
 }
-
 #[test]
 fn shortcuts_capture_group_is_shortcuts_page_not_about() {
     let hits = options::search_hits("phim tat", true);
     assert!(hits
         .iter()
         .any(|hit| hit.page == SHORTCUTS_GROUP && hit.title == "Phím tắt"));
-    assert_eq!(options::PAGE_COUNT, 6);
+    assert_eq!(options::PAGE_COUNT, 7);
     assert_ne!(SHORTCUTS_GROUP, options::PAGE_COUNT - 1);
 }
-
 #[test]
 fn selection_scope_states_match_spec2() {
     let ctx = Context::default();
@@ -174,7 +175,6 @@ fn selection_scope_states_match_spec2() {
     assert!(matches!(cmd, Some(Command::Select(_))));
     assert_eq!(s.scope_kind, ScopeKind::Screen);
 }
-
 #[test]
 fn recent_scope_row_selects_last_area() {
     let ctx = Context::default();
@@ -200,7 +200,6 @@ fn recent_scope_row_selects_last_area() {
     assert!(cmd.is_none());
     assert_eq!(s2.panel, Panel::Scope);
 }
-
 #[test]
 fn remember_flag_migrates_to_split_switches() {
     let dir = std::env::temp_dir().join(format!("rust-shot-recall-{}", std::process::id()));
@@ -214,7 +213,6 @@ fn remember_flag_migrates_to_split_switches() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!p.remember_position && !p.remember_area);
 }
-
 #[test]
 fn more_keeps_last_command_inside_panel_in_both_languages() {
     for lang in [Language::Vi, Language::En] {
@@ -240,7 +238,6 @@ fn more_keeps_last_command_inside_panel_in_both_languages() {
         }
     }
 }
-
 #[test]
 fn window_list_preserves_scope_until_commit_and_handles_empty() {
     let ctx = Context::default();
@@ -288,7 +285,7 @@ fn about_shows_installed_version_channel_and_opens_update_panel() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 6;
     s.update = UpdateUi {
         channel: Some(crate::core::update::ChannelKind::Beta),
         installed: Some(PackageIdentity {
@@ -321,7 +318,7 @@ fn about_shows_check_error_and_has_no_hide_or_quit_buttons() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 6;
     s.update = UpdateUi {
         status: UpdateStatus::Failed(UpdateError::Network),
         ..Default::default()
@@ -348,7 +345,7 @@ fn about_lists_support_links_and_license() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 6;
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let mut all = texts(&out);
     all.extend(texts_after_scroll(&ctx, &mut s));
@@ -376,7 +373,7 @@ fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::Vi;
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 6;
     s.settings_jump = Some(SettingsJump {
         section: SettingsSection::AboutAdvanced,
         anchor: "about.advanced",
@@ -407,7 +404,7 @@ fn about_copy_diagnostics_emits_copy_text_command() {
     s.prefs.reduce_motion = true;
     s.prefs.lang = Language::En;
     s.panel = Panel::Settings;
-    s.group = 5;
+    s.group = 6;
     s.settings_jump = Some(SettingsJump {
         section: SettingsSection::AboutAdvanced,
         anchor: "about.advanced",
@@ -449,6 +446,7 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
             "Thư mục, mẫu tên tệp và dữ liệu tạm.",
             "Bật/tắt và đổi phím tắt toàn cục.",
             "Thông tin về ứng dụng.",
+            "Thông báo và âm báo hệ thống.",
         ];
         for group in 0..options::PAGE_COUNT {
             a.group = group;
@@ -463,7 +461,7 @@ fn settings_groups_and_keyboard_fields_follow_both_themes() {
                 assert!(!all.iter().any(|t| t == "Cài đặt chung"));
                 let mut all = all;
                 all.extend(texts_after_scroll(&ctx, &mut a));
-                for label in ["Chủ đề", "Loại chữ", "Ghim mở rộng", "Báo hoàn tất"]
+                for label in ["Chủ đề", "Loại chữ", "Ghim mở rộng", "Khi đóng cửa sổ"]
                 {
                     assert!(
                         all.iter().any(|t| t == label),

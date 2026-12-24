@@ -1,5 +1,7 @@
 use super::super::{anchor_top, collapsing, scroll_target};
+use super::about_diag::{data_path, diagnostics_text, windows_version};
 use crate::core::update::UpdateStatus;
+use crate::ui::toolbar::panels::{card_frame, section_card};
 use crate::ui::toolbar::*;
 
 const USER_GUIDE_URL: &str = "https://tinhssc.github.io/rust-shot/user-guide";
@@ -55,107 +57,20 @@ fn status_summary(a: &State, vi: bool, pp: &theme::Palette) -> (String, Color32)
     (text, color)
 }
 
-fn reg_string(
-    root: windows_sys::Win32::System::Registry::HKEY,
-    sub: &str,
-    name: &str,
-) -> Option<String> {
-    use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, KEY_READ, REG_SZ,
-    };
-    let sub: Vec<u16> = sub.encode_utf16().chain(std::iter::once(0)).collect();
-    let name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-    let mut key = std::ptr::null_mut();
-    unsafe {
-        if RegOpenKeyExW(root, sub.as_ptr(), 0, KEY_READ, &mut key) != 0 {
-            return None;
-        }
-        let mut data = [0u16; 128];
-        let mut len = (data.len() * 2) as u32;
-        let mut kind = 0u32;
-        let ok = RegQueryValueExW(
-            key,
-            name.as_ptr(),
-            std::ptr::null(),
-            &mut kind,
-            data.as_mut_ptr() as *mut u8,
-            &mut len,
-        ) == 0
-            && kind == REG_SZ;
-        RegCloseKey(key);
-        if !ok {
-            return None;
-        }
-        let chars = (len as usize / 2).min(data.len());
-        Some(
-            String::from_utf16_lossy(&data[..chars])
-                .trim_end_matches('\0')
-                .to_owned(),
-        )
-    }
-}
-
-fn windows_version() -> &'static str {
-    static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    VERSION.get_or_init(|| {
-        use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
-        use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
-        if let Some(display) = reg_string(
-            HKEY_LOCAL_MACHINE,
-            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-            "DisplayVersion",
-        ) {
-            if !display.is_empty() {
-                return display;
-            }
-        }
-        let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
-        info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
-        if unsafe { GetVersionExW(&mut info) } == 0 {
-            return "?".into();
-        }
-        format!(
-            "{}.{} ({})",
-            info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
-        )
-    })
-}
-
-fn data_path() -> String {
-    crate::settings::preferences::config()
-        .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "?".into())
-}
-
-fn diagnostics_text(version: &str, vi: bool) -> String {
-    let t = crate::i18n::text(vi);
-    format!(
-        "rust-shot v{version}\n{}: {}\n{}: {}\n{}: {}",
-        t.windows_version,
-        windows_version(),
-        t.architecture,
-        std::env::consts::ARCH,
-        t.data_path,
-        data_path(),
-    )
-}
-
 fn link_row(ui: &mut Ui, label: &str, url: &str, cmd: &mut Option<Command>) {
-    ui.horizontal(|ui| {
-        if ui.link(label).clicked() {
-            *cmd = Some(Command::OpenUrl(url.to_owned()));
-        }
-    });
+    if ui.link(label).clicked() {
+        *cmd = Some(Command::OpenUrl(url.to_owned()));
+    }
 }
 
 fn identity_block(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool) {
     let t = crate::i18n::text(vi);
     let lang = Language::from_vi(vi);
     ui.horizontal(|ui| {
-        let tex = logo_texture(ui, 56);
-        ui.add(Image::new(&tex).fit_to_exact_size(vec2(56., 56.)));
+        let tex = logo_texture(ui, 52);
+        ui.add(Image::new(&tex).fit_to_exact_size(vec2(52., 52.)));
         ui.vertical(|ui| {
-            ui.label(RichText::new("Rust Shot").size(18.).strong().color(pp.text));
+            ui.label(RichText::new("Rust Shot").size(17.).strong().color(pp.text));
             let channel = a.update.channel.map(|c| {
                 crate::i18n::labels::update_channel(
                     c == crate::core::update::ChannelKind::Tag,
@@ -169,29 +84,23 @@ fn identity_block(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool) {
             ui.label(RichText::new(version).size(12.).color(pp.muted));
             ui.label(
                 RichText::new(t.screenshot_and_video_capture_app_for_windows)
-                    .size(12.)
+                    .size(11.5)
                     .color(pp.muted),
             );
         });
     });
 }
 
-fn update_block(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
+fn update_body(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
     let t = crate::i18n::text(vi);
-    ui.label(
-        RichText::new(t.update_software)
-            .size(13.)
-            .strong()
-            .color(pp.text),
-    );
     let (summary, color) = status_summary(a, vi, pp);
-    ui.label(RichText::new(summary).size(12.).color(color));
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(t.update_software_desc)
-                .size(11.)
-                .color(pp.muted),
-        );
+    ui.label(RichText::new(summary).size(12.5).color(color));
+    ui.label(
+        RichText::new(t.update_software_desc)
+            .size(11.)
+            .color(pp.muted),
+    );
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if ui.button(t.update_title).clicked() {
             a.pending_update_panel = false;
             a.panel = Panel::Update;
@@ -202,12 +111,6 @@ fn update_block(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
 
 fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Command>) {
     let t = crate::i18n::text(vi);
-    ui.label(
-        RichText::new(t.about_support)
-            .size(13.)
-            .strong()
-            .color(pp.text),
-    );
     link_row(ui, t.about_user_guide, USER_GUIDE_URL, cmd);
     link_row(ui, t.about_source_code, SOURCE_URL, cmd);
     link_row(ui, t.about_release_history, RELEASES_URL, cmd);
@@ -218,15 +121,69 @@ fn support_block(ui: &mut Ui, pp: &theme::Palette, vi: bool, cmd: &mut Option<Co
             .size(11.)
             .color(pp.muted),
     );
-    ui.label(
-        RichText::new(t.about_ffmpeg)
-            .size(13.)
-            .strong()
-            .color(pp.text),
+}
+
+pub(super) fn about_page(
+    ui: &mut Ui,
+    a: &mut State,
+    pp: &theme::Palette,
+    vi: bool,
+    open_advanced: Option<bool>,
+) -> Option<Command> {
+    let t = crate::i18n::text(vi);
+    let mut cmd = None;
+    anchor_top(ui, "about.top", |ui| {
+        card_frame(ui, |ui| identity_block(ui, a, pp, vi));
+    });
+    section_card(
+        ui,
+        vi,
+        Icon::Download,
+        t.update_software,
+        Some("about.updates"),
+        false,
+        false,
+        |ui| {
+            update_body(ui, a, pp, vi);
+        },
     );
-    link_row(ui, t.about_ffmpeg_license, FFMPEG_LICENSE_URL, cmd);
-    link_row(ui, t.about_ffmpeg_source, FFMPEG_SOURCE_URL, cmd);
-    ui.label(RichText::new(t.about_ffmpeg_note).size(11.).color(pp.muted));
+    section_card(
+        ui,
+        vi,
+        Icon::Settings,
+        t.ffmpeg_section,
+        Some("about.ffmpeg"),
+        false,
+        false,
+        |ui| {
+            super::ffmpeg::block(ui, a, pp, vi, &mut cmd);
+            ui.horizontal_wrapped(|ui| {
+                link_row(ui, t.about_ffmpeg_license, FFMPEG_LICENSE_URL, &mut cmd);
+                link_row(ui, t.about_ffmpeg_source, FFMPEG_SOURCE_URL, &mut cmd);
+            });
+        },
+    );
+    section_card(
+        ui,
+        vi,
+        Icon::Info,
+        t.about_support,
+        Some("about.support"),
+        false,
+        false,
+        |ui| {
+            support_block(ui, pp, vi, &mut cmd);
+            let resp = collapsing("settings-about-advanced", t.technical_info, open_advanced).show(
+                ui,
+                |ui| {
+                    technical_block(ui, a, pp, vi, &mut cmd);
+                    link_row(ui, t.about_support_kofi, KOFI_URL, &mut cmd);
+                },
+            );
+            scroll_target(ui, "about.advanced", resp.header_response.rect);
+        },
+    );
+    cmd
 }
 
 fn technical_block(
@@ -272,34 +229,4 @@ fn technical_block(
             .color(pp.muted)
             .size(11.),
     );
-}
-
-pub(super) fn group_other(
-    ui: &mut Ui,
-    a: &mut State,
-    pp: &theme::Palette,
-    vi: bool,
-    open_advanced: Option<bool>,
-) -> Option<Command> {
-    let t = crate::i18n::text(vi);
-    let mut cmd = None;
-    anchor_top(ui, "about.top", |ui| identity_block(ui, a, pp, vi));
-    ui.separator();
-    anchor_top(ui, "about.updates", |ui| update_block(ui, a, pp, vi));
-    ui.separator();
-    anchor_top(ui, "about.ffmpeg", |ui| {
-        super::ffmpeg::block(ui, a, pp, vi, &mut cmd)
-    });
-    ui.separator();
-    anchor_top(ui, "about.support", |ui| {
-        support_block(ui, pp, vi, &mut cmd)
-    });
-    ui.separator();
-    let resp =
-        collapsing("settings-about-advanced", t.technical_info, open_advanced).show(ui, |ui| {
-            technical_block(ui, a, pp, vi, &mut cmd);
-            link_row(ui, t.about_support_kofi, KOFI_URL, &mut cmd);
-        });
-    scroll_target(ui, "about.advanced", resp.header_response.rect);
-    cmd
 }

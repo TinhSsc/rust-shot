@@ -23,6 +23,7 @@ mod prefs;
 pub mod region;
 mod session;
 mod session_done;
+mod settings_export_cmd;
 pub mod shell;
 #[cfg(test)]
 mod shortcut_matrix_tests;

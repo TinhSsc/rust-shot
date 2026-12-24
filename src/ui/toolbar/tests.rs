@@ -144,5 +144,7 @@ mod nav_tests;
 mod notify_tests;
 mod oracle_explore_tests;
 mod recording_tests;
+mod settings_redesign_tests;
+mod settings_search_tests;
 mod settings_tests;
 mod update_panel_tests;

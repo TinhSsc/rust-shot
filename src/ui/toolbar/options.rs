@@ -1,253 +1,14 @@
 pub(crate) use super::panels::{collapsing, combo};
 use super::*;
 
-type SearchLabel = fn(&crate::i18n::Text) -> &'static str;
-type SearchEntry = (
-    usize,
-    SearchLabel,
-    &'static str,
-    SettingsSection,
-    &'static str,
-);
-const SEARCH_ENTRIES: &[SearchEntry] = &[
-    (
-        0,
-        |t| t.search_general,
-        crate::i18n::SEARCH_KEYS_GENERAL,
-        SettingsSection::None,
-        "general.top",
-    ),
-    (
-        0,
-        |t| t.search_start_with_windows,
-        crate::i18n::search_keys::START_WITH_WINDOWS,
-        SettingsSection::None,
-        "general.startup",
-    ),
-    (
-        0,
-        |t| t.search_icon_visibility,
-        crate::i18n::search_keys::ICON_VISIBILITY,
-        SettingsSection::None,
-        "general.icons",
-    ),
-    (
-        0,
-        |t| t.search_when_closing,
-        crate::i18n::search_keys::WHEN_CLOSING,
-        SettingsSection::None,
-        "general.close",
-    ),
-    (
-        0,
-        |t| t.search_always_on_top,
-        crate::i18n::search_keys::ALWAYS_ON_TOP,
-        SettingsSection::None,
-        "general.topmost",
-    ),
-    (
-        0,
-        |t| t.search_self_capture,
-        crate::i18n::search_keys::SELF_CAPTURE,
-        SettingsSection::None,
-        "general.self_capture",
-    ),
-    (
-        0,
-        |t| t.search_window_app,
-        crate::i18n::search_keys::WINDOW_APP,
-        SettingsSection::None,
-        "general.window",
-    ),
-    (
-        0,
-        |t| t.search_appearance,
-        crate::i18n::search_keys::APPEARANCE,
-        SettingsSection::None,
-        "general.appearance",
-    ),
-    (
-        0,
-        |t| t.search_theme,
-        crate::i18n::search_keys::THEME,
-        SettingsSection::None,
-        "general.theme",
-    ),
-    (
-        0,
-        |t| t.search_font,
-        crate::i18n::search_keys::FONT,
-        SettingsSection::None,
-        "general.font",
-    ),
-    (
-        0,
-        |t| t.search_notifications,
-        crate::i18n::search_keys::NOTIFICATIONS,
-        SettingsSection::None,
-        "general.notices",
-    ),
-    (
-        0,
-        |t| t.search_sounds,
-        crate::i18n::search_keys::SOUNDS,
-        SettingsSection::Effects,
-        "general.effects",
-    ),
-    (
-        0,
-        |t| t.search_motion,
-        crate::i18n::search_keys::MOTION,
-        SettingsSection::None,
-        "general.motion",
-    ),
-    (
-        0,
-        |t| t.search_effects_and_sounds,
-        crate::i18n::search_keys::EFFECTS_AND_SOUNDS,
-        SettingsSection::Effects,
-        "general.effects",
-    ),
-    (
-        1,
-        |t| t.search_photo,
-        crate::i18n::search_keys::PHOTO,
-        SettingsSection::None,
-        "photo.top",
-    ),
-    (
-        1,
-        |t| t.search_capture_on_release,
-        crate::i18n::search_keys::CAPTURE_ON_RELEASE,
-        SettingsSection::PhotoAdvanced,
-        "photo.release",
-    ),
-    (
-        1,
-        |t| t.search_image_quality,
-        crate::i18n::search_keys::IMAGE_QUALITY,
-        SettingsSection::PhotoAdvanced,
-        "photo.advanced",
-    ),
-    (
-        1,
-        |t| t.search_clipboard_protection,
-        crate::i18n::search_keys::CLIPBOARD_PROTECTION,
-        SettingsSection::PhotoAdvanced,
-        "photo.clipboard",
-    ),
-    (
-        1,
-        |t| t.search_snap_to_windows,
-        crate::i18n::search_keys::SNAP_TO_WINDOWS,
-        SettingsSection::PhotoAdvanced,
-        "photo.snap",
-    ),
-    (
-        2,
-        |t| t.search_record_video,
-        crate::i18n::search_keys::RECORD_VIDEO,
-        SettingsSection::None,
-        "video.top",
-    ),
-    (
-        2,
-        |t| t.search_audio,
-        crate::i18n::search_keys::AUDIO,
-        SettingsSection::None,
-        "video.audio",
-    ),
-    (
-        2,
-        |t| t.search_export_configuration,
-        crate::i18n::search_keys::EXPORT_CONFIGURATION,
-        SettingsSection::None,
-        "video.export",
-    ),
-    (
-        2,
-        |t| t.search_quick_quality,
-        crate::i18n::search_keys::QUICK_QUALITY,
-        SettingsSection::None,
-        "video.quality",
-    ),
-    (
-        2,
-        |t| t.search_keep_source_after_export,
-        crate::i18n::search_keys::KEEP_SOURCE_AFTER_EXPORT,
-        SettingsSection::VideoAdvanced,
-        "video.keep",
-    ),
-    (
-        3,
-        |t| t.search_storage,
-        crate::i18n::search_keys::STORAGE,
-        SettingsSection::None,
-        "storage.top",
-    ),
-    (
-        3,
-        |t| t.search_name_template,
-        crate::i18n::search_keys::NAME_TEMPLATE,
-        SettingsSection::None,
-        "storage.template",
-    ),
-    (
-        4,
-        |t| t.search_shortcuts_2,
-        crate::i18n::search_keys::SHORTCUTS_2,
-        SettingsSection::None,
-        "shortcuts.top",
-    ),
-    (
-        5,
-        |t| t.search_about,
-        crate::i18n::search_keys::ABOUT,
-        SettingsSection::None,
-        "about.top",
-    ),
-    (
-        5,
-        |t| t.update,
-        crate::i18n::search_keys::ABOUT_UPDATE,
-        SettingsSection::None,
-        "about.updates",
-    ),
-    (
-        5,
-        |t| t.logs_folder,
-        crate::i18n::search_keys::ABOUT_LOGS,
-        SettingsSection::AboutAdvanced,
-        "about.advanced",
-    ),
-    (
-        5,
-        |t| t.copy_diagnostics,
-        crate::i18n::search_keys::ABOUT_DIAGNOSTICS,
-        SettingsSection::AboutAdvanced,
-        "about.advanced",
-    ),
-    (
-        5,
-        |t| t.technical_info,
-        crate::i18n::search_keys::ABOUT_TECHNICAL,
-        SettingsSection::AboutAdvanced,
-        "about.advanced",
-    ),
-];
-
+mod search;
 mod show;
+pub(crate) use search::{search_hits, search_hits_cached};
 pub(super) use show::show;
-pub const PAGE_COUNT: usize = 6;
 
-#[derive(Clone, Copy)]
-pub(crate) struct SearchHit {
-    pub page: usize,
-    pub group: &'static str,
-    pub title: &'static str,
-    pub section: SettingsSection,
-    pub anchor: &'static str,
-}
+pub const PAGE_COUNT: usize = 7;
+pub const PAGE_NOTIFICATIONS: usize = 5;
+pub const PAGE_ABOUT: usize = 6;
 
 #[derive(Clone)]
 struct GroupItemsCache {
@@ -263,14 +24,14 @@ pub(super) fn group_items_cached(ui: &Ui, lang: Language) -> Vec<(Icon, String)>
         }
     }
     let t = lang.text();
-    let vi = lang == Language::Vi;
     let items = vec![
-        (Icon::Sliders, crate::i18n::text(vi).general.into()),
-        (Icon::Camera, crate::i18n::text(vi).photo_2.into()),
-        (Icon::Video, crate::i18n::text(vi).record_video.into()),
-        (Icon::Folder, crate::i18n::text(vi).storage.into()),
+        (Icon::Sliders, t.general.into()),
+        (Icon::Camera, t.photo_2.into()),
+        (Icon::Video, t.record_video.into()),
+        (Icon::Folder, t.storage.into()),
         (Icon::Keyboard, t.keys_short.into()),
-        (Icon::Info, crate::i18n::text(vi).about.into()),
+        (Icon::Bell, t.sec_notifications.into()),
+        (Icon::Info, t.about.into()),
     ];
     ui.data_mut(|d| {
         d.insert_temp(
@@ -284,74 +45,21 @@ pub(super) fn group_items_cached(ui: &Ui, lang: Language) -> Vec<(Icon, String)>
     items
 }
 
-fn group_label(page: usize, vi: bool) -> &'static str {
+pub(super) fn group_label(page: usize, vi: bool) -> &'static str {
+    let t = crate::i18n::text(vi);
     match page {
-        0 => crate::i18n::text(vi).general,
-        1 => crate::i18n::text(vi).photo_2,
-        2 => crate::i18n::text(vi).record_video,
-        3 => crate::i18n::text(vi).storage,
-        4 => crate::i18n::text(vi).shortcuts,
-        _ => crate::i18n::text(vi).about,
+        0 => t.general,
+        1 => t.photo_2,
+        2 => t.record_video,
+        3 => t.storage,
+        4 => t.shortcuts,
+        PAGE_NOTIFICATIONS => t.sec_notifications,
+        PAGE_ABOUT => t.about,
+        _ => t.general,
     }
 }
 
 pub(crate) use crate::i18n::fold;
-
-#[derive(Clone)]
-struct SearchHitsCache {
-    query: String,
-    vi: bool,
-    hits: Vec<SearchHit>,
-}
-
-pub(crate) fn search_hits_cached(ui: &Ui, query: &str, vi: bool) -> Vec<SearchHit> {
-    let id = Id::new("settings-search-hits");
-    if let Some(c) = ui.data(|d| d.get_temp::<SearchHitsCache>(id)) {
-        if c.vi == vi && c.query == query {
-            return c.hits;
-        }
-    }
-    let hits = search_hits(query, vi);
-    ui.data_mut(|d| {
-        d.insert_temp(
-            id,
-            SearchHitsCache {
-                query: query.to_owned(),
-                vi,
-                hits: hits.clone(),
-            },
-        )
-    });
-    hits
-}
-
-pub(crate) fn search_hits(query: &str, vi: bool) -> Vec<SearchHit> {
-    let q = fold(query.trim());
-    if q.is_empty() {
-        return Vec::new();
-    }
-    let mut hits: Vec<(SearchHit, bool)> = Vec::new();
-    for (page, label, keys, section, anchor) in SEARCH_ENTRIES {
-        let name = label(Language::from_vi(vi).text());
-        let folded_name = fold(name);
-        let folded_keys = fold(keys);
-        let hit = SearchHit {
-            page: *page,
-            group: group_label(*page, vi),
-            title: name,
-            section: *section,
-            anchor,
-        };
-        if folded_name.starts_with(&q) || folded_keys.split_whitespace().any(|w| w.starts_with(&q))
-        {
-            hits.push((hit, true));
-        } else if folded_name.contains(&q) || folded_keys.contains(&q) {
-            hits.push((hit, false));
-        }
-    }
-    hits.sort_by_key(|(hit, starts)| (!*starts, hit.page));
-    hits.into_iter().map(|(hit, _)| hit).collect()
-}
 
 const SCROLL_ID: &str = "settings-scroll-anchor";
 
@@ -412,101 +120,10 @@ pub(super) fn slider<T: emath::Numeric>(
     range: std::ops::RangeInclusive<T>,
     unit: &str,
 ) {
-    ui.horizontal_wrapped(|ui| {
+    ui.horizontal(|ui| {
         ui.label(name);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(Slider::new(value, range).suffix(unit));
+            ui.add(Slider::new(value, range).suffix(unit).show_value(true));
         });
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn search_hits_theme_entry_carries_group_and_anchor() {
-        let hits = search_hits("chủ đề", true);
-        let hit = hits.iter().find(|hit| hit.title == "Chủ đề").unwrap();
-        assert_eq!(hit.group, "Chung");
-        assert_eq!(hit.anchor, "general.theme");
-        assert_eq!(hit.section, SettingsSection::None);
-    }
-
-    #[test]
-    fn search_hits_effects_entry_opens_effects_section() {
-        let hits = search_hits("hieu ung", true);
-        assert!(hits.iter().any(|hit| {
-            hit.title == "Hiệu ứng và âm báo"
-                && hit.section == SettingsSection::Effects
-                && hit.anchor == "general.effects"
-        }));
-    }
-
-    #[test]
-    fn search_hits_photo_advanced_entry_opens_advanced_section() {
-        let hits = search_hits("chat luong", true);
-        assert!(hits.iter().any(|hit| {
-            hit.title == "Chất lượng ảnh"
-                && hit.section == SettingsSection::PhotoAdvanced
-                && hit.anchor == "photo.advanced"
-        }));
-    }
-
-    #[test]
-    fn search_hits_about_update_entry_carries_update_anchor() {
-        let vi = search_hits("cap nhat", true);
-        assert!(vi.iter().any(|hit| {
-            hit.title == "Cập nhật"
-                && hit.group == "Giới thiệu"
-                && hit.section == SettingsSection::None
-                && hit.anchor == "about.updates"
-        }));
-        let en = search_hits("update", false);
-        assert!(en.iter().any(|hit| {
-            hit.title == "Update"
-                && hit.group == "About"
-                && hit.section == SettingsSection::None
-                && hit.anchor == "about.updates"
-        }));
-    }
-
-    #[test]
-    fn search_hits_about_advanced_entries_open_about_advanced_section() {
-        let vi = search_hits("chuan doan", true);
-        assert!(vi.iter().any(|hit| {
-            hit.title == "Sao chép thông tin chẩn đoán"
-                && hit.group == "Giới thiệu"
-                && hit.section == SettingsSection::AboutAdvanced
-                && hit.anchor == "about.advanced"
-        }));
-        let en = search_hits("diagnostics", false);
-        assert!(en.iter().any(|hit| {
-            hit.title == "Copy diagnostics"
-                && hit.group == "About"
-                && hit.section == SettingsSection::AboutAdvanced
-                && hit.anchor == "about.advanced"
-        }));
-    }
-
-    #[test]
-    fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
-        let hits = search_hits("chat luong", true);
-        assert!(hits.iter().any(|hit| {
-            hit.title == "Chất lượng nhanh"
-                && hit.group == "Quay video"
-                && hit.section == SettingsSection::None
-                && hit.anchor == "video.quality"
-        }));
-        assert!(!hits.iter().any(|hit| {
-            hit.title == "Chất lượng nhanh" && hit.section == SettingsSection::VideoAdvanced
-        }));
-        let en = search_hits("quality", false);
-        assert!(en.iter().any(|hit| {
-            hit.title == "Quick quality"
-                && hit.group == "Record video"
-                && hit.section == SettingsSection::None
-                && hit.anchor == "video.quality"
-        }));
-    }
 }

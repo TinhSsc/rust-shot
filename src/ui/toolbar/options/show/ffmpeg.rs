@@ -19,16 +19,23 @@ pub(super) fn block(
     vi: bool,
     cmd: &mut Option<Command>,
 ) {
-    let t = crate::i18n::text(vi);
-    ui.label(
-        RichText::new(t.ffmpeg_section)
-            .size(13.)
-            .strong()
-            .color(pp.text),
+    let info = ffmpeg::info();
+    ui.label(RichText::new(status_text(vi)).size(12.).color(pp.muted));
+    action_rows(
+        ui,
+        a,
+        vi,
+        cmd,
+        info.as_ref().is_some_and(|i| i.source == Source::Installed),
     );
+    custom_rows(ui, a, pp, vi, cmd);
+}
+
+fn status_text(vi: bool) -> String {
+    let t = crate::i18n::text(vi);
     let state = ffmpeg::state();
     let info = ffmpeg::info();
-    let status = match (&state, &info) {
+    match (&state, &info) {
         (FfmpegState::Ready, Some(info)) => {
             format!("{} · {}", source_label(info.source, vi), info.dir.display())
         }
@@ -95,11 +102,11 @@ pub(super) fn block(
                 },
             }
         }
-    };
-    ui.label(RichText::new(status).size(12.).color(pp.muted));
+    }
+}
 
-    let installed = info.as_ref().is_some_and(|i| i.source == Source::Installed);
-    let custom = ffmpeg::custom_path();
+fn action_rows(ui: &mut Ui, a: &mut State, vi: bool, cmd: &mut Option<Command>, installed: bool) {
+    let t = crate::i18n::text(vi);
     ui.horizontal(|ui| {
         if installed && ui.button(t.ffmpeg_remove).clicked() {
             a.ffmpeg_confirm = Some(1);
@@ -107,7 +114,7 @@ pub(super) fn block(
         if ui.button(t.ffmpeg_reinstall).clicked() {
             a.ffmpeg_confirm = Some(2);
         }
-        if custom.is_some() && ui.button(t.ffmpeg_clear_custom).clicked() {
+        if ffmpeg::custom_path().is_some() && ui.button(t.ffmpeg_clear_custom).clicked() {
             *cmd = Some(Command::FfmpegClearCustom);
         }
     });
@@ -117,7 +124,11 @@ pub(super) fn block(
         } else {
             (t.ffmpeg_confirm_reinstall, Command::FfmpegReinstall)
         };
-        ui.label(RichText::new(question).size(12.).color(pp.warning));
+        ui.label(
+            RichText::new(question)
+                .size(12.)
+                .color(theme::panels(ui).warning),
+        );
         ui.horizontal(|ui| {
             if ui.button(t.ffmpeg_confirm_yes).clicked() {
                 a.ffmpeg_confirm = None;
@@ -128,28 +139,41 @@ pub(super) fn block(
             }
         });
     }
-    ui.separator();
+}
+
+fn custom_rows(
+    ui: &mut Ui,
+    a: &mut State,
+    pp: &theme::Palette,
+    vi: bool,
+    cmd: &mut Option<Command>,
+) {
+    let t = crate::i18n::text(vi);
+    ui.add_space(2.);
     ui.label(
         RichText::new(t.ffmpeg_custom_hint)
-            .size(12.)
+            .size(11.5)
             .color(pp.muted),
     );
     ui.horizontal(|ui| {
-        ui.add(
-            TextEdit::singleline(&mut a.ffmpeg_path)
-                .hint_text(t.ffmpeg_custom_placeholder)
-                .desired_width(ui.available_width() - 96.)
-                .margin(Margin::symmetric(9, 6)),
+        let browse_w = 72.;
+        let edit_w = (ui.available_width() - browse_w - 6.).max(80.);
+        ui.add_sized(
+            [edit_w, 28.],
+            TextEdit::singleline(&mut a.ffmpeg_path).hint_text(t.ffmpeg_custom_placeholder),
         );
-        if ui.button(t.ffmpeg_browse).clicked() {
+        if ui
+            .add_sized([browse_w, 28.], Button::new(t.ffmpeg_browse))
+            .clicked()
+        {
             *cmd = Some(Command::FfmpegPickPath);
         }
     });
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui.button(t.ffmpeg_use_custom).clicked() {
             *cmd = Some(Command::FfmpegUseCustom);
         }
-        if let Some(path) = custom {
+        if let Some(path) = ffmpeg::custom_path() {
             ui.label(
                 RichText::new(format!("{}: {}", t.ffmpeg_custom_active, path.display()))
                     .size(11.)

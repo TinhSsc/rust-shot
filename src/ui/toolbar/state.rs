@@ -75,6 +75,7 @@ pub struct State {
     pub settings_search: String,
     pub settings_search_prev: Option<usize>,
     pub settings_jump: Option<SettingsJump>,
+    pub video_draft_base: Option<crate::core::export::ExportSet>,
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
@@ -124,8 +125,12 @@ impl State {
         self.prefs.video.fps.max(1)
     }
     pub fn idle(prefs: Preferences) -> Self {
+        let group = prefs
+            .settings_page
+            .min(super::options::PAGE_COUNT.saturating_sub(1));
         Self {
             mode: prefs.mode,
+            group,
             selecting: true,
             prefs,
             ..Default::default()
