@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn search_hits_theme_entry_carries_group_and_anchor() {
-    let hits = search_hits("chủ đề", true);
+    let hits = options::search_hits("chủ đề", true);
     let hit = hits.iter().find(|hit| hit.title == "Chủ đề").unwrap();
     assert_eq!(hit.group, "Chung");
     assert_eq!(hit.anchor, "general.theme");
@@ -13,7 +13,7 @@ fn search_hits_theme_entry_carries_group_and_anchor() {
 
 #[test]
 fn search_hits_effects_entry_opens_effects_section() {
-    let hits = search_hits("hieu ung", true);
+    let hits = options::search_hits("hieu ung", true);
     assert!(hits.iter().any(|hit| {
         hit.title == "Hiệu ứng"
             && hit.section == SettingsSection::Effects
@@ -23,7 +23,7 @@ fn search_hits_effects_entry_opens_effects_section() {
 
 #[test]
 fn search_hits_photo_quality_points_to_format_card() {
-    let hits = search_hits("chat luong", true);
+    let hits = options::search_hits("chat luong", true);
     assert!(hits.iter().any(|hit| {
         hit.title == "Chất lượng ảnh"
             && hit.section == SettingsSection::None
@@ -33,14 +33,14 @@ fn search_hits_photo_quality_points_to_format_card() {
 
 #[test]
 fn search_hits_about_update_entry_carries_update_anchor() {
-    let vi = search_hits("cap nhat", true);
+    let vi = options::search_hits("cap nhat", true);
     assert!(vi.iter().any(|hit| {
         hit.title == "Cập nhật"
             && hit.group == "Giới thiệu"
             && hit.section == SettingsSection::None
             && hit.anchor == "about.updates"
     }));
-    let en = search_hits("update", false);
+    let en = options::search_hits("update", false);
     assert!(en.iter().any(|hit| {
         hit.title == "Update"
             && hit.group == "About"
@@ -51,14 +51,14 @@ fn search_hits_about_update_entry_carries_update_anchor() {
 
 #[test]
 fn search_hits_about_advanced_entries_open_about_advanced_section() {
-    let vi = search_hits("chuan doan", true);
+    let vi = options::search_hits("chuan doan", true);
     assert!(vi.iter().any(|hit| {
         hit.title == "Sao chép thông tin chẩn đoán"
             && hit.group == "Giới thiệu"
             && hit.section == SettingsSection::AboutAdvanced
             && hit.anchor == "about.advanced"
     }));
-    let en = search_hits("diagnostics", false);
+    let en = options::search_hits("diagnostics", false);
     assert!(en.iter().any(|hit| {
         hit.title == "Copy diagnostics"
             && hit.group == "About"
@@ -69,7 +69,7 @@ fn search_hits_about_advanced_entries_open_about_advanced_section() {
 
 #[test]
 fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
-    let hits = search_hits("chat luong", true);
+    let hits = options::search_hits("chat luong", true);
     assert!(hits.iter().any(|hit| {
         hit.title == "Chất lượng nhanh"
             && hit.group == "Quay video"
@@ -79,7 +79,7 @@ fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
     assert!(!hits.iter().any(|hit| {
         hit.title == "Chất lượng nhanh" && hit.section == SettingsSection::VideoAdvanced
     }));
-    let en = search_hits("quality", false);
+    let en = options::search_hits("quality", false);
     assert!(en.iter().any(|hit| {
         hit.title == "Quick quality"
             && hit.group == "Record video"
@@ -90,15 +90,15 @@ fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
 
 #[test]
 fn search_hits_notifications_and_outputs_target_new_pages() {
-    let sound = search_hits("am bao", true);
+    let sound = options::search_hits("am bao", true);
     assert!(sound.iter().any(|hit| {
         hit.title == "Âm báo" && hit.page == 5 && hit.anchor == "notifications.sounds"
     }));
-    let out = search_hits("dau ra", true);
+    let out = options::search_hits("dau ra", true);
     assert!(out
         .iter()
         .any(|hit| { hit.title == "Đầu ra" && hit.page == 2 && hit.anchor == "video.outputs" }));
-    let noti = search_hits("thong bao", true);
+    let noti = options::search_hits("thong bao", true);
     assert!(noti
         .iter()
         .any(|hit| { hit.title == "Thông báo" && hit.group == "Thông báo" && hit.page == 5 }));
