@@ -131,12 +131,19 @@ pub(crate) fn add_output_from_menu(a: &mut Ctx, key: &str) -> bool {
 pub(crate) fn add_menu(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let full = a.prefs.export.draft.outputs.len() >= crate::features::export::MAX_OUTPUTS;
     let t = a.prefs.lang.text();
-    let button = Button::new(RichText::new(t.add_output).color(p.on_accent))
-        .fill(p.blue)
-        .enabled(!full);
+    let button = Button::new(RichText::new(t.add_output).color(p.on_accent)).fill(p.blue);
+    if full {
+        ui.add_enabled(false, button);
+        ui.label(
+            RichText::new(t.max_outputs_reached)
+                .size(11.)
+                .color(p.muted),
+        );
+        return;
+    }
     let mut picked: Option<&'static str> = None;
     let mut custom = false;
-    egui::menu::menu_custom_button(ui, button, |ui| {
+    eframe::egui::menu::menu_custom_button(ui, button, |ui| {
         ui.spacing_mut().item_spacing.y = 2.;
         ui.label(RichText::new(t.presets_group).size(11.).color(p.muted));
         let (id, suffix) = free_output_id(&a.prefs.export.draft.outputs);

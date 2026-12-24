@@ -8,7 +8,7 @@ const RATIOS: [(&str, u32, u32); 5] = [
     ("21:9", 2560, 1080),
 ];
 
-pub(crate) fn detail(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
+pub(crate) fn detail_page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     let p = theme::panels(ui);
     let t = a.prefs.lang.text();
     let index = a
@@ -22,7 +22,7 @@ pub(crate) fn detail(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
     }
     let name = a.prefs.export.draft.outputs[index].name.clone();
     let title = if a.export.detail_adding {
-        format!("{} · {}", t.outputs, t.custom)
+        format!("{} · {}", t.outputs_title, t.custom)
     } else {
         format!("{} · {}", t.edit_output, name)
     };

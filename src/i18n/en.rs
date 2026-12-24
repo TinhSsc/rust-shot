@@ -557,7 +557,7 @@ pub static TEXT: Text = Text {
     ffmpeg_custom_empty: "Enter a path to FFmpeg first.",
     ffmpeg_remove_failed: "Could not remove FFmpeg",
     ffmpeg_reinstall_failed: "Could not reinstall FFmpeg",
-    outputs: "Outputs",
+    outputs_title: "Outputs",
     add_output: "+ Add output",
     presets_group: "Presets",
     custom_ellipsis: "Custom…",

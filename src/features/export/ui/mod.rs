@@ -30,6 +30,7 @@ pub(crate) use basic::*;
 pub(crate) use editor::page;
 pub(crate) use eframe::egui::*;
 pub(crate) use library::*;
+pub(crate) use menu::*;
 pub(crate) use output::*;
 pub(crate) use output_row::*;
 pub(crate) use paint::*;
@@ -50,7 +51,7 @@ pub(crate) fn render(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
         ExportView::Editor => editor::show(ui, a),
         ExportView::Library => library(ui, a),
         ExportView::Pick => pick(ui, a),
-        ExportView::Detail => detail(ui, a),
+        ExportView::Detail => detail_page(ui, a),
         ExportView::Check => check(ui, a),
         ExportView::Preview => preview(ui, a),
     }

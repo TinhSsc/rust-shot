@@ -154,7 +154,7 @@ pub(crate) fn encode_key_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index
     });
 }
 
-fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+pub(crate) fn encode_encoder_row(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     ui.horizontal(|ui| {
         row_label(ui, p, a.prefs.lang.text().encoder);
         let mut encoder = a.prefs.export.draft.outputs[index].encode.encoder;

@@ -557,7 +557,7 @@ pub static TEXT: Text = Text {
     ffmpeg_custom_empty: "Hãy nhập đường dẫn tới FFmpeg.",
     ffmpeg_remove_failed: "Không gỡ được FFmpeg",
     ffmpeg_reinstall_failed: "Không cài lại được FFmpeg",
-    outputs: "Đầu ra",
+    outputs_title: "Đầu ra",
     add_output: "+ Thêm đầu ra",
     presets_group: "Cấu hình sẵn",
     custom_ellipsis: "Tùy chỉnh…",

@@ -93,6 +93,7 @@ fn output_row_actions(
         0.,
         ui.style().animation_time <= 0.,
     );
+    let trash_clicked = allowed && trash_resp.clicked();
     trash_resp.on_hover_text(if allowed {
         format!("{} {name}", a.prefs.lang.text().remove_output)
     } else {
@@ -113,11 +114,12 @@ fn output_row_actions(
         0.,
         ui.style().animation_time <= 0.,
     );
+    let edit_clicked = edit_resp.clicked();
     edit_resp.on_hover_text(a.prefs.lang.text().edit_output);
-    if edit_resp.clicked() {
+    if edit_clicked {
         open_detail(a, index, false);
     }
-    allowed && trash_resp.clicked()
+    trash_clicked
 }
 
 fn output_quality_chips(ui: &mut Ui, a: &mut Ctx, index: usize) {

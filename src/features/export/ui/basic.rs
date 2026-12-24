@@ -108,7 +108,7 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
 fn basic_outputs(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     ui.add_space(6.);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(a.prefs.lang.text().outputs).font(theme::strong(15.)));
+        ui.label(RichText::new(a.prefs.lang.text().outputs_title).font(theme::strong(15.)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             add_menu(ui, a, p);
         });

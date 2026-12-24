@@ -571,7 +571,7 @@ text! {
     ffmpeg_custom_empty,
     ffmpeg_remove_failed,
     ffmpeg_reinstall_failed,
-    outputs,
+    outputs_title,
     add_output,
     presets_group,
     custom_ellipsis,

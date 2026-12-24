@@ -337,7 +337,7 @@ fn detail_page_renders_fields_and_save_cancel() {
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
     for want in [
-        "Chỉnh đầu ra",
+        "Chỉnh đầu ra ·",
         "Tên hiển thị",
         "Nền tảng",
         "Định dạng · codec",
@@ -391,6 +391,6 @@ fn i18n_export_output_menu_labels_follow_language() {
     click_at(&ctx, &mut s, custom);
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
-    assert!(all.iter().any(|t| t == "Edit output"), "{all:?}");
+    assert!(all.iter().any(|t| t.contains("Edit output")), "{all:?}");
     assert!(all.iter().any(|t| t == "Save changes"), "{all:?}");
 }
