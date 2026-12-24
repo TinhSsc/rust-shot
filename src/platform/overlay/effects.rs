@@ -186,14 +186,7 @@ pub(super) fn active_unchanged(
     hint_text: &str,
 ) -> bool {
     active_unchanged_multi(
-        published,
-        selection,
-        &[],
-        dragging,
-        phase,
-        opacity,
-        hint_on,
-        hint_text,
+        published, selection, &[None; 8], dragging, phase, opacity, hint_on, hint_text,
     )
 }
 
