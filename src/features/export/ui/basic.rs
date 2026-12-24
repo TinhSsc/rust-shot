@@ -46,7 +46,17 @@ pub(crate) fn basic(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
 fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
     let (card, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.), Sense::click());
     ui.painter().rect_filled(card, 10, p.well);
-    Icon::Grid.paint(ui, pos2(card.left() + 20., card.center().y), p.blue, 18.);
+    Icon::Grid.paint_motion(
+        ui,
+        resp.id.with("grid"),
+        pos2(card.left() + 20., card.center().y),
+        p.blue,
+        18.,
+        resp.hovered(),
+        resp.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
     let stored = a.prefs.export.draft.template.clone();
     let name = if stored.trim().is_empty() {
         a.prefs.lang.text().custom_set.to_owned()
@@ -78,7 +88,17 @@ fn basic_template_card(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
         theme::strong(13.),
         p.blue,
     );
-    Icon::ChevronRight.paint(ui, pos2(card.right() - 12., card.center().y), p.blue, 14.);
+    Icon::ChevronRight.paint_motion(
+        ui,
+        resp.id.with("chevron"),
+        pos2(card.right() - 12., card.center().y),
+        p.blue,
+        14.,
+        resp.hovered(),
+        resp.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
     if resp.clicked() {
         a.export.view = ExportView::Library;
     }
@@ -145,7 +165,24 @@ pub(crate) fn brand(ui: &Ui, p: &theme::Palette, tile: Rect, name: &str) {
     };
     ui.painter()
         .rect_filled(tile, 6, theme::platform_brand(name));
-    icon.paint(ui, tile.center(), p.on_accent, tile.width() * 0.72);
+    let tile_hovered = ui
+        .input(|i| i.pointer.hover_pos())
+        .is_some_and(|pt| tile.contains(pt));
+    icon.paint_motion(
+        ui,
+        eframe::egui::Id::new((
+            "export.brand.icon",
+            tile.left().to_bits(),
+            tile.top().to_bits(),
+        )),
+        tile.center(),
+        p.on_accent,
+        tile.width() * 0.72,
+        tile_hovered,
+        false,
+        0.,
+        ui.style().animation_time <= 0.,
+    );
 }
 pub(crate) fn chips(ui: &mut Ui, a: &Ctx, selected: usize) -> Option<usize> {
     let mut clicked = None;

@@ -191,13 +191,15 @@ fn paint_state_headless_draws_transitions_and_snaps() {
                     Color32::WHITE,
                     20.0,
                 );
-                Icon::Reset.paint_turn_once(
+                Icon::Reset.paint_motion(
                     ui,
                     Id::new("t.turn"),
                     center,
                     Color32::WHITE,
                     14.0,
+                    frame % 2 == 0,
                     frame == 5,
+                    0.0,
                     false,
                 );
                 Icon::Check.paint_reveal_once(

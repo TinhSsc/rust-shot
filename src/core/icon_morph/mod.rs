@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 pub(crate) use geometry::{is_convex, span};
-pub(crate) use render::{paint, paint_reveal_once, paint_state, paint_turn_once};
+pub(crate) use render::{paint, paint_motion, paint_reveal_once, paint_state};
 
 pub(crate) const SAMPLES: usize = 64;
 

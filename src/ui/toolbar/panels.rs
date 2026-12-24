@@ -56,11 +56,17 @@ pub(crate) fn menu_row(
     let (r, _) = ui.allocate_exact_size(vec2(w, 32.), Sense::hover());
     let b = interactive_row(ui, p, r, text, false);
     let cy = r.center().y;
-    icon.paint(
+    let instant = ui.style().animation_time <= 0.;
+    icon.paint_motion(
         ui,
+        b.id,
         pos2(r.left() + 18., cy),
         if b.hovered() { p.blue } else { p.muted },
         theme::MENU_ICON,
+        b.hovered(),
+        b.clicked(),
+        0.,
+        instant,
     );
     label(
         ui,
@@ -71,7 +77,17 @@ pub(crate) fn menu_row(
         p.text,
     );
     if chevron {
-        Icon::ChevronRight.paint(ui, pos2(r.right() - 16., cy), p.muted, 14.);
+        Icon::ChevronRight.paint_motion(
+            ui,
+            b.id.with("chevron"),
+            pos2(r.right() - 16., cy),
+            p.muted,
+            14.,
+            b.hovered(),
+            b.clicked(),
+            0.,
+            instant,
+        );
     }
     b.clicked()
 }
@@ -139,11 +155,17 @@ pub(crate) fn header_button(
         tip,
         false,
     );
-    icon.paint(
+    let instant = ui.style().animation_time <= 0.;
+    icon.paint_motion(
         ui,
+        b.id,
         b.rect.center(),
         if b.hovered() { p.text } else { p.muted },
         15.,
+        b.hovered(),
+        b.clicked(),
+        0.,
+        instant,
     );
     b.clicked()
 }

@@ -48,8 +48,19 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
         }
     }
     let close = Rect::from_center_size(pos2(card.right() - 24., y), vec2(32., 32.));
-    Icon::Close.paint(ui, close.center(), p.text, 17.);
-    if hit(ui, close, txt.close, &p).clicked() {
+    let close_btn = hit(ui, close, txt.close, &p);
+    Icon::Close.paint_motion(
+        ui,
+        close_btn.id,
+        close.center(),
+        p.text,
+        17.,
+        close_btn.hovered(),
+        close_btn.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    if close_btn.clicked() {
         if quit {
             a.panel = Panel::None;
         } else if pending_image && a.confirm_discard != Some(notice_id) {
@@ -197,8 +208,19 @@ pub(crate) fn notice_rows(
     let t = a.prefs.lang.text();
     let mut cmd = None;
     let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
-    Icon::Close.paint(ui, close.center(), p.text, 16.);
-    if hit(ui, close, t.close, p).clicked() {
+    let close_btn = hit(ui, close, t.close, p);
+    Icon::Close.paint_motion(
+        ui,
+        close_btn.id,
+        close.center(),
+        p.text,
+        16.,
+        close_btn.hovered(),
+        close_btn.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    if close_btn.clicked() {
         a.notices.pop();
         return None;
     }
@@ -320,8 +342,19 @@ fn ffmpeg_card(ui: &mut Ui, a: &mut State, card: Rect, p: &theme::Palette) -> Op
     };
     let mut command = None;
     let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
-    Icon::Close.paint(ui, close.center(), p.text, 16.);
-    if hit(ui, close, t.close, p).clicked() {
+    let close_btn = hit(ui, close, t.close, p);
+    Icon::Close.paint_motion(
+        ui,
+        close_btn.id,
+        close.center(),
+        p.text,
+        16.,
+        close_btn.hovered(),
+        close_btn.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    if close_btn.clicked() {
         a.notices.retain(|x| x.id != id);
         return None;
     }

@@ -83,7 +83,17 @@ pub(crate) fn empty_cap(
     let accent = if hover { p.blue } else { p.edge };
     dashed(ui, r, tint(accent));
     let fg = tint(if hover { p.blue } else { p.muted });
-    Icon::Plus.paint(ui, pos2(r.left() + 12., r.center().y), fg, 11.);
+    Icon::Plus.paint_motion(
+        ui,
+        eframe::egui::Id::new(("shortcut.empty.plus", r.left().to_bits(), r.top().to_bits())),
+        pos2(r.left() + 12., r.center().y),
+        fg,
+        11.,
+        hover,
+        false,
+        0.,
+        ui.style().animation_time <= 0.,
+    );
     ui.painter().text(
         pos2(r.left() + 22., r.center().y),
         Align2::LEFT_CENTER,
@@ -196,7 +206,17 @@ pub(crate) fn who(ui: &mut Ui, p: &theme::Palette, a: &Ctx, id: Id) {
     if resp.hovered() {
         ui.painter().rect_filled(r, 7, p.well);
     }
-    action_icon(id).paint(ui, pos2(r.left() + 14., r.center().y), p.muted, 14.);
+    action_icon(id).paint_motion(
+        ui,
+        resp.id,
+        pos2(r.left() + 14., r.center().y),
+        p.muted,
+        14.,
+        resp.hovered(),
+        false,
+        0.,
+        ui.style().animation_time <= 0.,
+    );
     ui.painter().text(
         pos2(r.left() + 28., r.center().y),
         Align2::LEFT_CENTER,

@@ -75,11 +75,16 @@ fn output_row_trailing(
     tresp.on_hover_text(a.prefs.lang.text().edit_frame);
     quality_combo(ui, a, index);
     let (chev, chresp) = ui.allocate_exact_size(vec2(22., 46.), Sense::click());
-    Icon::ChevronRight.paint(
+    Icon::ChevronRight.paint_motion(
         ui,
+        chresp.id,
         chev.center(),
         if chresp.hovered() { p.blue } else { p.muted },
         15.,
+        chresp.hovered(),
+        chresp.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
     );
     if chresp.clicked() {
         open_advanced(a, index);
@@ -96,8 +101,9 @@ fn output_row_trailing(
     if allowed && resp.hovered() {
         ui.painter().rect_filled(rect, 6, p.tab_active);
     }
-    Icon::Close.paint(
+    Icon::Close.paint_motion(
         ui,
+        resp.id,
         rect.center(),
         if !allowed {
             p.edge
@@ -107,6 +113,10 @@ fn output_row_trailing(
             p.muted
         },
         17.,
+        allowed && resp.hovered(),
+        allowed && resp.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
     );
     let remove = allowed && resp.clicked();
     resp.on_hover_text(if allowed {

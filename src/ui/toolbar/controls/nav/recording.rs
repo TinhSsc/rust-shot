@@ -68,7 +68,15 @@ impl Nav<'_> {
     fn recording_failed(&mut self, a: &mut State) -> Option<Command> {
         let p = self.p;
         let mut cmd = None;
-        Icon::Warning.paint(self.ui, self.at(26.), p.warning, 20.);
+        let instant_icons = self.static_icons || self.moving || self.reduce;
+        Icon::Warning.paint_reveal_once(
+            self.ui,
+            eframe::egui::Id::new("nav.rec.failed.warn"),
+            self.at(26.),
+            p.warning,
+            20.,
+            instant_icons,
+        );
         self.text(78., a.prefs.lang.text().save_failed, 14., p.text);
         if a.recovering {
             self.spinner(145., 1.);
@@ -104,8 +112,18 @@ impl Nav<'_> {
         let s = a.status.unwrap();
         let secs = s.elapsed.as_secs();
         if s.paused {
-            Icon::Pause.paint(self.ui, self.at(24.), p.pause, 17.);
+            Icon::Pause.paint_reveal_once(
+                self.ui,
+                eframe::egui::Id::new("nav.rec.paused.icon"),
+                self.at(24.),
+                p.pause,
+                17.,
+                self.static_icons || self.moving || self.reduce,
+            );
         } else {
+            self.ui
+                .ctx()
+                .data_mut(|d| d.remove::<f64>(eframe::egui::Id::new("nav.rec.paused.icon")));
             let dot = if a.prefs.effects.pulse && !self.motion_reduced {
                 crate::ui::repaint::rate(self.ui.ctx(), 25.0);
                 let now = self.ui.input(|i| i.time) as f32;
@@ -138,7 +156,18 @@ impl Nav<'_> {
         if hit.clicked {
             cmd = Some(Command::Stop);
         }
-        Icon::Stop.paint(self.ui, self.at(147.), self.red(), 22.);
+        let instant_icons = self.static_icons || self.moving || self.reduce;
+        Icon::Stop.paint_motion(
+            self.ui,
+            eframe::egui::Id::new("nav.rec.stop.icon"),
+            self.at(147.),
+            self.red(),
+            22.,
+            hit.hovered,
+            hit.clicked,
+            0.,
+            instant_icons,
+        );
         cmd
     }
 
