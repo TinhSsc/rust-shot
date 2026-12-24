@@ -175,6 +175,7 @@ pub(super) fn publish_layered(
     }
 }
 
+#[cfg(test)]
 pub(super) fn active_unchanged(
     published: Option<&PublishedActive>,
     selection: Option<Region>,
@@ -184,8 +185,25 @@ pub(super) fn active_unchanged(
     hint_on: bool,
     hint_text: &str,
 ) -> bool {
+    active_unchanged_multi(
+        published, selection, &[None; 8], dragging, phase, opacity, hint_on, hint_text,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn active_unchanged_multi(
+    published: Option<&PublishedActive>,
+    selection: Option<Region>,
+    others: &[Option<Region>],
+    dragging: bool,
+    phase: usize,
+    opacity: u8,
+    hint_on: bool,
+    hint_text: &str,
+) -> bool {
     published.is_some_and(|p| {
         p.selection == selection
+            && p.layout.others == *others
             && p.dragging == dragging
             && p.phase == phase
             && p.opacity == opacity
@@ -287,6 +305,7 @@ impl Overlay {
     fn build_active_layout(
         &mut self,
         selection: Option<Region>,
+        others: &[Option<Region>],
         hint_on: bool,
     ) -> render::ActiveLayout {
         let mut pill_extent = None;
@@ -300,14 +319,21 @@ impl Overlay {
             hint_extent = Some(self.hint_extent(&text));
             self.wanted_hint_text = text;
         }
-        let mut layout =
-            render::active_layout(self.screen, selection, self.scale, pill_extent, hint_extent);
+        let mut layout = render::active_layout_multi(
+            self.screen,
+            selection,
+            others,
+            self.scale,
+            pill_extent,
+            hint_extent,
+        );
         if let Some((nav, panel, _, _, _)) = self.layout {
             layout.nav = render::local(self.screen, nav);
             layout.panel = panel.map(|p| render::local(self.screen, p));
         }
         layout
     }
+    #[allow(clippy::too_many_arguments)]
     fn record_active(
         &mut self,
         selection: Option<Region>,
@@ -357,6 +383,7 @@ impl Overlay {
             return;
         }
         let selection = self.wanted_selection;
+        let others = self.wanted_others;
         let dragging = self.fx.dragging;
         let phase = if dragging { self.fx.phase } else { 0 };
         let opacity = self.fx.opacity;
@@ -369,9 +396,10 @@ impl Overlay {
                     p.map(|r| render::local(self.screen, r)),
                 )
             });
-        if active_unchanged(
+        if active_unchanged_multi(
             self.published_active.as_ref(),
             selection,
+            &others,
             dragging,
             phase,
             opacity,
@@ -390,6 +418,7 @@ impl Overlay {
                     && p.dragging == dragging
                     && p.phase == phase
                     && p.selection == selection
+                    && p.layout.others == others
                     && p.hint_on == hint_on
                     && (!hint_on || p.hint_text == self.wanted_hint_text)
             })
@@ -404,7 +433,7 @@ impl Overlay {
             }
             return;
         }
-        let layout = self.build_active_layout(selection, hint_on);
+        let layout = self.build_active_layout(selection, &others, hint_on);
         let (dirty, dirty_full) = self.active_dirty(&layout, dragging, opacity, full);
         if !dirty_full && render::is_empty(dirty) {
             self.record_active(selection, dragging, phase, opacity, hint_on, layout);
@@ -602,7 +631,16 @@ impl Overlay {
     }
 
     pub fn selection(&mut self, r: Option<Region>) {
+        self.selections(r, &[]);
+    }
+
+    pub fn selections(&mut self, r: Option<Region>, others: &[Region]) {
         self.wanted_selection = r;
+        let mut next = [None; 8];
+        for (slot, area) in others.iter().take(next.len()).enumerate() {
+            next[slot] = Some(*area);
+        }
+        self.wanted_others = next;
     }
 
     pub fn commit(&mut self) {

@@ -46,6 +46,7 @@ pub fn record_with_keep(
         session_id: plan.session_id.clone(),
         source: plan.source,
         sources: vec![plan.source],
+        merge_layout: plan.merge_layout,
         intermediate: plan.intermediate,
         capture_fps: plan.capture_fps,
         mode: RunMode::Simultaneous,

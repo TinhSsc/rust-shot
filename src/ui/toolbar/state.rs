@@ -250,10 +250,10 @@ impl State {
                     } else {
                         crate::core::source::SourceKind::Region
                     };
-                    if self.sources.selected().is_some() {
-                        self.sources.update_selected_source(r, identity.clone());
-                    } else {
+                    if self.sources.len() == 0 {
                         self.sources.add(kind, r, identity.clone());
+                    } else if !self.prefs.video.multi_source {
+                        self.sources.update_selected_source(r, identity.clone());
                     }
                 }
             }
@@ -279,6 +279,59 @@ impl State {
     }
     pub fn recording_row(&self) -> bool {
         (self.status.is_some() && !self.starting()) || self.failed_video.is_some()
+    }
+    pub fn multi_region(&self) -> bool {
+        self.mode == Mode::Video && self.prefs.video.multi_source
+    }
+    /// Turn multi-area video recording on or off. Enabling seeds the current
+    /// selection as source A; disabling keeps the selected source as the single
+    /// recording area and drops the rest of the group.
+    pub fn set_multi_region(&mut self, on: bool) {
+        if self.prefs.video.multi_source == on {
+            return;
+        }
+        self.prefs.video.multi_source = on;
+        if on {
+            if self.mode == Mode::Video && self.sources.len() == 0 {
+                if let Some(r) = self.selection {
+                    let identity = self.selection_window.map(|id| id.to_string());
+                    let kind = if identity.is_some() {
+                        crate::core::source::SourceKind::Window
+                    } else {
+                        crate::core::source::SourceKind::Region
+                    };
+                    self.sources.add(kind, r, identity);
+                }
+            }
+            self.sources.reset_history();
+        } else {
+            let selected = self.sources.selected().cloned();
+            if let Some(source) = selected {
+                self.selection = Some(source.area);
+                self.selection_window = source
+                    .identity
+                    .as_deref()
+                    .and_then(|id| id.parse::<u64>().ok());
+            }
+            self.sources.clear();
+        }
+    }
+    /// Record a completed video selection. In multi-area mode every new
+    /// selection becomes another source (A, B, C...); otherwise it replaces
+    /// the single source.
+    pub fn add_video_source(
+        &mut self,
+        kind: crate::core::source::SourceKind,
+        area: Region,
+        identity: Option<String>,
+    ) {
+        if self.prefs.video.multi_source {
+            self.sources.add(kind, area, identity);
+        } else if self.sources.selected().is_some() {
+            self.sources.update_selected_source(area, identity);
+        } else {
+            self.sources.add(kind, area, identity);
+        }
     }
     pub fn accept_region(&mut self, r: Region) -> bool {
         self.selection = Some(r);

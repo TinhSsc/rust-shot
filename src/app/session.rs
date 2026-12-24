@@ -362,12 +362,24 @@ impl App {
                         let deferred = pl.mode == crate::features::export::RunMode::Deferred;
                         let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
                         let show_cursor = p.video.show_cursor;
-                        let grab_region = pl.source;
-                        let mut capturer =
-                            recording::Capturer::new(grab_region, window, show_cursor).ok();
-                        let mut grab = |bmp: &mut crate::platform::bitmap::Bitmap| {
-                            capturer.as_mut().is_some_and(|c| c.grab(bmp))
+                        let multi_sources = pl.sources.len() > 1;
+                        let source_areas: Vec<Region> = if multi_sources {
+                            pl.sources.clone()
+                        } else {
+                            vec![pl.source]
                         };
+                        let mut capturers: Vec<Option<recording::Capturer>> = source_areas
+                            .iter()
+                            .map(|r| {
+                                let area = Region {
+                                    w: ((r.w.max(1) + 1) & !1).max(2),
+                                    h: ((r.h.max(1) + 1) & !1).max(2),
+                                    ..*r
+                                };
+                                let win = if multi_sources { None } else { window };
+                                recording::Capturer::new(area, win, show_cursor).ok()
+                            })
+                            .collect();
                         let audio_meta: Vec<(
                             String,
                             crate::core::export::Container,
@@ -388,6 +400,12 @@ impl App {
                             })
                             .collect();
                         let out = if deferred {
+                            let mut grab = |bmp: &mut crate::platform::bitmap::Bitmap| {
+                                capturers
+                                    .first_mut()
+                                    .and_then(|c| c.as_mut())
+                                    .is_some_and(|c| c.grab(bmp))
+                            };
                             recording::deferred::record_with_keep(
                                 pl,
                                 control,
@@ -397,7 +415,13 @@ impl App {
                                 p.keep_source,
                             )
                         } else {
-                            recording::multi::run(pl, control, statuses, *t, &mut grab)
+                            let mut grab = |i: usize, bmp: &mut crate::platform::bitmap::Bitmap| {
+                                capturers
+                                    .get_mut(i)
+                                    .and_then(|c| c.as_mut())
+                                    .is_some_and(|c| c.grab_region(source_areas[i], bmp))
+                            };
+                            recording::multi::run_sources(pl, control, statuses, *t, &mut grab)
                         };
                         let mut out = out;
                         let live = audio_live.lock().ok().and_then(|mut g| g.take());

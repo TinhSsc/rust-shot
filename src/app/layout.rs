@@ -95,7 +95,18 @@ impl App {
             .tick_snap(select && self.bar.prefs.effects.snap);
         self.paint_effects(ctx, select);
         if select {
-            self.overlay.selection(self.bar.selection);
+            let others: Vec<Region> = if self.bar.multi_region() {
+                self.bar
+                    .sources
+                    .sources
+                    .iter()
+                    .filter(|s| Some(s.id) != self.bar.sources.selected)
+                    .map(|s| s.area)
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            self.overlay.selections(self.bar.selection, &others);
         }
         self.overlay.hint(
             select && self.bar.mode == Mode::Photo && self.anchor.is_some(),

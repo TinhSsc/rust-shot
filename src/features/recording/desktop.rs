@@ -101,8 +101,13 @@ impl Capturer {
         })
     }
     pub fn grab(&mut self, frame: &mut Bitmap) -> bool {
+        self.grab_region(self.area, frame)
+    }
+    /// Grab an arbitrary screen region with the same cursor setting. Window
+    /// capture ignores `area` and keeps grabbing the window picked at creation.
+    pub fn grab_region(&mut self, area: Region, frame: &mut Bitmap) -> bool {
         match &mut self.source {
-            Source::Screen(grabber) => grabber.grab(frame, self.area, self.cursor),
+            Source::Screen(grabber) => grabber.grab(frame, area, self.cursor),
             Source::Window(capturer) => capturer.grab(frame),
         }
     }
