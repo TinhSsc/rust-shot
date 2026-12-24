@@ -39,7 +39,7 @@ pub(crate) fn editor_stage(
     let total = ui.available_width();
     let left_w = ((total - 8.) * 0.62).max(80.);
     let right_w = (total - 8. - left_w).max(60.);
-    draw_stage_labels(ui, a, ed, p, out, left_w, right_w);
+    draw_stage_labels(ui, a, ed, p, left_w, right_w);
     Stage {
         tex,
         src_size,
@@ -90,7 +90,6 @@ fn draw_stage_labels(
     a: &Ctx,
     ed: &EditorState,
     p: &theme::Palette,
-    _out: (u32, u32),
     left_w: f32,
     right_w: f32,
 ) {

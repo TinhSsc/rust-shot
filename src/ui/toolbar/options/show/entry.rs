@@ -61,7 +61,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
             a.audio_test = test;
             cmd
         }
-        3 => group_4(ui, p, &pp, vi, t, open(SettingsSection::StorageAdvanced)),
+        3 => group_4(ui, p, vi, t, open(SettingsSection::StorageAdvanced)),
         _ => group_other(ui, a, &pp, vi, open(SettingsSection::AboutAdvanced)),
     }
 }

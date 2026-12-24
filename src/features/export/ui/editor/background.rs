@@ -29,12 +29,7 @@ pub(crate) fn background_for(kind: &str, current: &Background) -> Background {
     }
 }
 
-pub(crate) fn set_background(
-    ed: &mut EditorState,
-    bg: Background,
-    _a: &Ctx,
-    cmd: &mut Option<Action>,
-) {
+pub(crate) fn set_background(ed: &mut EditorState, bg: Background, cmd: &mut Option<Action>) {
     let mut c = ed.draft.comp();
     let want_image = matches!(bg, Background::Image { .. });
     c.background = bg;

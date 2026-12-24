@@ -5,7 +5,6 @@ use crate::ui::toolbar::*;
 pub(super) fn group_4(
     ui: &mut Ui,
     p: &mut Preferences,
-    _pp: &theme::Palette,
     vi: bool,
     t: &Text,
     advanced_open: Option<bool>,
