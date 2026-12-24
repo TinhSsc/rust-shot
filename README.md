@@ -40,6 +40,27 @@ Use 64-bit Windows 10 version 1809 or later, or Windows 11. Install through Wind
 
 GitHub Actions is the main verification environment. Pushes and pull requests run formatting, Clippy, unit tests and the synthetic performance harness on Windows, then upload the release `rust-shot.exe` as a workflow artifact in the [Actions](https://github.com/TinhSsc/rust-shot/actions) tab. Pushes to `master` also run the Release workflow, which automatically increments the beta package version, publishes the signed MSIX and standalone EXE, and updates the beta update feed. Version tags and manual dispatch are also supported.
 
+## Performance
+
+Rust Shot includes a standalone benchmark suite in [`benchmarks/`](benchmarks/README.md) that measures the whole process tree (Rust Shot plus child FFmpeg processes) on a real Windows desktop: CPU, private/working-set RAM, GDI and USER objects, handles, threads, disk I/O, GPU when Windows exposes per-process counters, startup time and ffprobe metadata for recorded or exported videos.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/run.ps1
+```
+
+Latest committed baseline: [`benchmarks/results/2026-12-24-baseline/summary.md`](benchmarks/results/2026-12-24-baseline/summary.md).
+
+| Metric (hidden idle, process tree) | Measured |
+|---|---:|
+| Private RAM | 65.96 MB |
+| Working set RAM | 63.61 MB |
+| CPU, one logical core (avg / max) | 62.81% / 93.14% |
+| CPU, whole machine (avg) | 5.23% |
+| GDI / USER objects | 33 / 31 |
+| Handles / threads | 438 / 6 |
+
+Conditions: Windows 11 Home 10.0.26300, Intel Core i5-13420H (12 logical CPUs), 16 GB RAM, 1536x864 display, `rust-shot.exe` SHA-256 `ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8`; 18 samples at 500 ms. Recording, export, 4K and endurance scenarios are marked `NOT_MEASURED` in the baseline until measured on the target machine; GPU and real FPS require per-process GPU counters and PresentMon respectively. No value is estimated.
+
 ## Support
 
 [![Support Rust Shot on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V7V51VQORX)

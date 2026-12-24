@@ -1,0 +1,4 @@
+live-*.log
+live-*.err
+.stop-*
+target/

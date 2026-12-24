@@ -1,0 +1,21 @@
+﻿{
+    "run_id":  "2026-12-24-baseline",
+    "measured_at":  "2026-12-24T22:54:43.8546690+07:00",
+    "os":  "Microsoft Windows 11 Home Single Language 10.0.26300",
+    "cpu":  "13th Gen Intel(R) Core(TM) i5-13420H",
+    "logical_cpus":  12,
+    "total_ram_mb":  16087.7,
+    "screen":  "1536x864",
+    "exe":  "C:\\Users\\ADMIN\\AppData\\Local\\rust-shot\\current\\rust-shot.exe",
+    "exe_sha256":  "ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8",
+    "git_commit":  "c53d7555e6de3b45e060fc91aa41ca572ea360d5",
+    "root_pid":  21832,
+    "interval_ms":  500,
+    "auto_seconds":  15,
+    "startup_ms":  null,
+    "scenarios":  [
+                      "hidden_idle"
+                  ],
+    "scope":  "process_tree",
+    "notes":  "Guided benchmark; CPU/RAM include child FFmpeg processes; GPU/FPS are NOT_MEASURED when Windows counters/PresentMon are unavailable"
+}

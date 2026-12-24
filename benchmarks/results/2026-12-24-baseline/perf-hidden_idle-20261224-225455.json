@@ -1,0 +1,140 @@
+﻿{
+    "meta":  {
+                 "state":  "hidden_idle",
+                 "root_pid":  21832,
+                 "exe":  "C:\\Users\\ADMIN\\AppData\\Local\\rust-shot\\current\\rust-shot.exe",
+                 "os":  "Microsoft Windows 11 Home Single Language 10.0.26300",
+                 "cpu":  "13th Gen Intel(R) Core(TM) i5-13420H",
+                 "logical_cpus":  12,
+                 "total_ram_mb":  16087.7,
+                 "screen":  "1536x864",
+                 "measured_at":  "2026-12-24T22:54:55.1219166+07:00",
+                 "seconds":  15,
+                 "interval_ms":  500,
+                 "stop_file":  "",
+                 "scope":  "process_tree",
+                 "notes":  "cpu_pct is percent of one logical core; cpu_machine_pct is whole-machine percent; RAM/CPU include child processes such as FFmpeg"
+             },
+    "samples":  18,
+    "metrics":  {
+                    "cpu_pct":  {
+                                    "avg":  62.81,
+                                    "p50":  65.43,
+                                    "p95":  93.14,
+                                    "max":  93.14,
+                                    "min":  0
+                                },
+                    "cpu_machine_pct":  {
+                                            "avg":  5.23,
+                                            "p50":  5.45,
+                                            "p95":  7.76,
+                                            "max":  7.76,
+                                            "min":  0
+                                        },
+                    "private_mb":  {
+                                       "avg":  65.96,
+                                       "p50":  65.96,
+                                       "p95":  65.96,
+                                       "max":  65.96,
+                                       "min":  65.96
+                                   },
+                    "ws_mb":  {
+                                  "avg":  63.61,
+                                  "p50":  63.61,
+                                  "p95":  63.61,
+                                  "max":  63.61,
+                                  "min":  63.61
+                              },
+                    "gdi_objects":  {
+                                        "avg":  33,
+                                        "p50":  33,
+                                        "p95":  33,
+                                        "max":  33,
+                                        "min":  33
+                                    },
+                    "user_objects":  {
+                                         "avg":  31,
+                                         "p50":  31,
+                                         "p95":  31,
+                                         "max":  31,
+                                         "min":  31
+                                     },
+                    "handles":  {
+                                    "avg":  438,
+                                    "p50":  438,
+                                    "p95":  438,
+                                    "max":  438,
+                                    "min":  438
+                                },
+                    "threads":  {
+                                    "avg":  6,
+                                    "p50":  6,
+                                    "p95":  6,
+                                    "max":  6,
+                                    "min":  6
+                                },
+                    "io_read_kb_s":  {
+                                         "avg":  0,
+                                         "p50":  0,
+                                         "p95":  0,
+                                         "max":  0,
+                                         "min":  0
+                                     },
+                    "io_write_kb_s":  {
+                                          "avg":  0,
+                                          "p50":  0,
+                                          "p95":  0,
+                                          "max":  0,
+                                          "min":  0
+                                      },
+                    "gpu_pct":  {
+                                    "avg":  null,
+                                    "p50":  null,
+                                    "p95":  null,
+                                    "max":  null,
+                                    "min":  null
+                                },
+                    "child_count":  {
+                                        "avg":  0,
+                                        "p50":  0,
+                                        "p95":  0,
+                                        "max":  0,
+                                        "min":  0
+                                    },
+                    "ffmpeg_count":  {
+                                         "avg":  0,
+                                         "p50":  0,
+                                         "p95":  0,
+                                         "max":  0,
+                                         "min":  0
+                                     },
+                    "child_cpu_pct":  {
+                                          "avg":  0,
+                                          "p50":  0,
+                                          "p95":  0,
+                                          "max":  0,
+                                          "min":  0
+                                      },
+                    "child_private_mb":  {
+                                             "avg":  0,
+                                             "p50":  0,
+                                             "p95":  0,
+                                             "max":  0,
+                                             "min":  0
+                                         },
+                    "sys_cpu_pct":  {
+                                        "avg":  33.94,
+                                        "p50":  31.07,
+                                        "p95":  59.04,
+                                        "max":  59.04,
+                                        "min":  24.09
+                                    },
+                    "sys_avail_mb":  {
+                                         "avg":  2585.72,
+                                         "p50":  2600,
+                                         "p95":  2634,
+                                         "max":  2634,
+                                         "min":  2438
+                                     }
+                }
+}

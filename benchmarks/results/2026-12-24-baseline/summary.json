@@ -1,0 +1,216 @@
+{
+    "meta":  {
+                 "run_id":  "2026-12-24-baseline",
+                 "measured_at":  "2026-12-24T22:54:43.8546690+07:00",
+                 "os":  "Microsoft Windows 11 Home Single Language 10.0.26300",
+                 "cpu":  "13th Gen Intel(R) Core(TM) i5-13420H",
+                 "logical_cpus":  12,
+                 "total_ram_mb":  16087.7,
+                 "screen":  "1536x864",
+                 "exe":  "C:\\Users\\ADMIN\\AppData\\Local\\rust-shot\\current\\rust-shot.exe",
+                 "exe_sha256":  "ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8",
+                 "git_commit":  "c53d7555e6de3b45e060fc91aa41ca572ea360d5",
+                 "root_pid":  21832,
+                 "interval_ms":  500,
+                 "auto_seconds":  15,
+                 "startup_ms":  null,
+                 "scenarios":  [
+                                   "hidden_idle"
+                               ],
+                 "scope":  "process_tree",
+                 "notes":  "Guided benchmark; CPU/RAM include child FFmpeg processes; GPU/FPS are NOT_MEASURED when Windows counters/PresentMon are unavailable"
+             },
+    "scenarios":  [
+                      {
+                          "id":  "startup",
+                          "title":  "Khởi động ứng dụng",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "toolbar_open",
+                          "title":  "Mở thanh công cụ",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "hidden_idle",
+                          "title":  "Chạy nền chờ phím tắt",
+                          "measured":  true,
+                          "samples":  18,
+                          "interval_ms":  500,
+                          "cpu_pct":  {
+                                          "avg":  62.81,
+                                          "p50":  65.43,
+                                          "p95":  93.14,
+                                          "max":  93.14,
+                                          "min":  0
+                                      },
+                          "cpu_machine_pct":  {
+                                                  "avg":  5.23,
+                                                  "p50":  5.45,
+                                                  "p95":  7.76,
+                                                  "max":  7.76,
+                                                  "min":  0
+                                              },
+                          "private_mb":  {
+                                             "avg":  65.96,
+                                             "p50":  65.96,
+                                             "p95":  65.96,
+                                             "max":  65.96,
+                                             "min":  65.96
+                                         },
+                          "ws_mb":  {
+                                        "avg":  63.61,
+                                        "p50":  63.61,
+                                        "p95":  63.61,
+                                        "max":  63.61,
+                                        "min":  63.61
+                                    },
+                          "gpu_pct":  {
+                                          "avg":  null,
+                                          "p50":  null,
+                                          "p95":  null,
+                                          "max":  null,
+                                          "min":  null
+                                      },
+                          "child_count":  {
+                                              "avg":  0,
+                                              "p50":  0,
+                                              "p95":  0,
+                                              "max":  0,
+                                              "min":  0
+                                          },
+                          "ffmpeg_count":  {
+                                               "avg":  0,
+                                               "p50":  0,
+                                               "p95":  0,
+                                               "max":  0,
+                                               "min":  0
+                                           },
+                          "child_cpu_pct":  {
+                                                "avg":  0,
+                                                "p50":  0,
+                                                "p95":  0,
+                                                "max":  0,
+                                                "min":  0
+                                            },
+                          "child_private_mb":  {
+                                                   "avg":  0,
+                                                   "p50":  0,
+                                                   "p95":  0,
+                                                   "max":  0,
+                                                   "min":  0
+                                               },
+                          "io_read_kb_s":  {
+                                               "avg":  0,
+                                               "p50":  0,
+                                               "p95":  0,
+                                               "max":  0,
+                                               "min":  0
+                                           },
+                          "io_write_kb_s":  {
+                                                "avg":  0,
+                                                "p50":  0,
+                                                "p95":  0,
+                                                "max":  0,
+                                                "min":  0
+                                            },
+                          "gdi_objects":  {
+                                              "avg":  33,
+                                              "p50":  33,
+                                              "p95":  33,
+                                              "max":  33,
+                                              "min":  33
+                                          },
+                          "user_objects":  {
+                                               "avg":  31,
+                                               "p50":  31,
+                                               "p95":  31,
+                                               "max":  31,
+                                               "min":  31
+                                           },
+                          "handles":  {
+                                          "avg":  438,
+                                          "p50":  438,
+                                          "p95":  438,
+                                          "max":  438,
+                                          "min":  438
+                                      },
+                          "threads":  {
+                                          "avg":  6,
+                                          "p50":  6,
+                                          "p95":  6,
+                                          "max":  6,
+                                          "min":  6
+                                      },
+                          "probe":  null
+                      },
+                      {
+                          "id":  "region_drag",
+                          "title":  "Đang kéo vùng chọn",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "screenshot_1080p",
+                          "title":  "Chụp ảnh 1080p",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "screenshot_4k",
+                          "title":  "Chụp ảnh 4K",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "record_1080p30",
+                          "title":  "Quay 1080p 30 FPS",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "record_1080p60",
+                          "title":  "Quay 1080p 60 FPS",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "record_4k60",
+                          "title":  "Quay 4K 60 FPS",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "record_paused",
+                          "title":  "Tạm dừng quay",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "export_single",
+                          "title":  "Xuất một video",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "export_triple",
+                          "title":  "Xuất ba video",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "endurance_60m",
+                          "title":  "Quay liên tục 60 phút",
+                          "measured":  false,
+                          "samples":  0
+                      },
+                      {
+                          "id":  "after_complete",
+                          "title":  "Sau khi hoàn tất",
+                          "measured":  false,
+                          "samples":  0
+                      }
+                  ]
+}
