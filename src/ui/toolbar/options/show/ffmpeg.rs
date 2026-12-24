@@ -34,18 +34,67 @@ pub(super) fn block(
         }
         (FfmpegState::Ready, None) => t.ffmpeg_source_packaged.to_owned(),
         (FfmpegState::Checking, _) => t.ffmpeg_state_checking.to_owned(),
-        (FfmpegState::Installing { done, total }, _) => {
+        (
+            FfmpegState::Downloading {
+                done,
+                total,
+                resumed,
+            },
+            _,
+        ) => {
             let pct = total
                 .as_ref()
                 .copied()
                 .filter(|t| *t > 0)
                 .map(|t| ((*done as f64 / t as f64) * 100.).round() as u32);
+            let base = if *resumed {
+                t.ffmpeg_state_resuming
+            } else {
+                t.ffmpeg_state_downloading
+            };
             match pct {
-                Some(pct) => format!("{} · {pct}%", t.ffmpeg_state_installing),
-                None => t.ffmpeg_state_installing.to_owned(),
+                Some(pct) => format!("{base} · {pct}%"),
+                None => base.to_owned(),
             }
         }
-        (FfmpegState::Failed(_), _) => t.ffmpeg_state_failed.to_owned(),
+        (FfmpegState::Verifying, _) => t.ffmpeg_state_verifying.to_owned(),
+        (
+            FfmpegState::Installing {
+                files_done,
+                files_total,
+            },
+            _,
+        ) => format!("{} ({files_done}/{files_total})", t.ffmpeg_state_installing),
+        (FfmpegState::Failed { error, resume }, _) => {
+            let base = format!(
+                "{} · {}",
+                t.ffmpeg_state_failed,
+                crate::i18n::labels::ffmpeg_error(
+                    error.clone(),
+                    if vi {
+                        crate::i18n::Language::Vi
+                    } else {
+                        crate::i18n::Language::En
+                    }
+                )
+            );
+            match error {
+                crate::core::ffmpeg::Error::Archive | crate::core::ffmpeg::Error::Incompatible => {
+                    format!("{base} · {}", t.ffmpeg_archive_reinstall_hint)
+                }
+                _ => match resume {
+                    Some(n) if *n >= ffmpeg::SIZE => {
+                        format!("{base} · {}", t.ffmpeg_resume_cached)
+                    }
+                    Some(n) => format!(
+                        "{base} · {} {:.1} MB",
+                        t.ffmpeg_resume_kept,
+                        *n as f64 / (1024. * 1024.)
+                    ),
+                    None => format!("{base} · {}", t.ffmpeg_retry_fresh),
+                },
+            }
+        }
     };
     ui.label(RichText::new(status).size(12.).color(pp.muted));
 
