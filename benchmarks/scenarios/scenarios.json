@@ -1,165 +1,147 @@
 {
-  "version": 1,
+  "version": 2,
   "scenarios": [
     {
       "id": "startup",
-      "group": "startup",
+      "table": "Startup",
       "title": "Khởi động ứng dụng",
-      "hint": "Đóng app hoàn toàn rồi chạy benchmark với -Launch để đo thời gian mở cửa sổ đầu tiên (hoặc đo thủ công khi app vừa khởi động).",
+      "hint": "Đóng Rust Shot trước rồi chạy lệnh với -Launch (script tự mở app và đo thời gian đến khi thanh capture hiện). Nếu app đang chạy sẵn, thời gian khởi động ghi NOT_MEASURED.",
       "expects": [
         "cpu",
         "ram",
         "time"
-      ]
-    },
-    {
-      "id": "toolbar_open",
-      "group": "idle",
-      "title": "Mở thanh công cụ",
-      "hint": "Bấm biểu tượng tray hoặc Ctrl+Shift+Space để hiện thanh capture; giữ thanh hiển thị ổn định trong lúc đo.",
-      "expects": [
-        "cpu",
-        "ram",
-        "gpu"
-      ]
+      ],
+      "default_seconds": 5,
+      "probe": false
     },
     {
       "id": "hidden_idle",
-      "group": "idle",
-      "title": "Chạy nền chờ phím tắt",
-      "hint": "Ẩn thanh capture về tray (Esc hoặc menu Ẩn), không thao tác gì thêm.",
+      "table": "Background (tray)",
+      "title": "Chạy nền",
+      "hint": "Ẩn thanh capture về tray (Esc hoặc menu Ẩn), để app chờ phím tắt, không thao tác gì thêm.",
       "expects": [
         "cpu",
         "ram"
-      ]
+      ],
+      "default_seconds": 12,
+      "probe": false
     },
     {
-      "id": "region_drag",
-      "group": "screenshot",
-      "title": "Đang kéo vùng chọn",
-      "hint": "Vào mode Ảnh (Ctrl+Shift+S), kéo vùng chọn qua lại liên tục trong lúc đo (không thả hoặc thả rồi kéo lại nhiều lần).",
+      "id": "toolbar_open",
+      "table": "Open UI",
+      "title": "Mở giao diện",
+      "hint": "Bấm tray hoặc Ctrl+Shift+Space để hiện thanh capture; giữ thanh hiển thị ổn định trong lúc đo.",
       "expects": [
         "cpu",
-        "ram",
-        "gpu"
-      ]
+        "ram"
+      ],
+      "default_seconds": 10,
+      "probe": false
     },
     {
-      "id": "screenshot_1080p",
-      "group": "screenshot",
-      "title": "Chụp ảnh 1080p",
-      "hint": "Chụp vài lần vùng ~1920x1080 (Ctrl+Shift+S, kéo vùng, thả), lặp 3-5 lần.",
-      "expects": [
-        "cpu",
-        "ram",
-        "time"
-      ]
-    },
-    {
-      "id": "screenshot_4k",
-      "group": "screenshot",
-      "title": "Chụp ảnh 4K",
-      "hint": "Chụp vài lần vùng ~3840x2160 hoặc toàn màn hình 4K, lặp 3-5 lần.",
-      "expects": [
-        "cpu",
-        "ram",
-        "time"
-      ]
-    },
-    {
-      "id": "record_1080p30",
-      "group": "recording",
-      "title": "Quay 1080p 30 FPS",
-      "hint": "Chọn Video (Ctrl+Shift+R), vùng 1920x1080, cấu hình 30 FPS, bấm Quay ~15-20s rồi Dừng/Lưu.",
+      "id": "region_select",
+      "table": "Select region",
+      "title": "Chọn vùng",
+      "hint": "Vào mode Ảnh/Video (Ctrl+Shift+S hoặc R) và kéo vùng chọn qua lại liên tục trong lúc đo.",
       "expects": [
         "cpu",
         "ram",
         "gpu"
       ],
+      "default_seconds": 10,
+      "probe": false
+    },
+    {
+      "id": "screenshot",
+      "table": "Screenshot",
+      "title": "Chụp ảnh",
+      "hint": "Chụp vài lần (Ctrl+Shift+S, kéo vùng, thả), lặp 3-5 lần trong lúc đo.",
+      "expects": [
+        "cpu",
+        "ram",
+        "time"
+      ],
+      "default_seconds": 12,
+      "probe": false
+    },
+    {
+      "id": "record_1080p30",
+      "table": "Record 1080p 30 FPS",
+      "title": "Quay video 1080p 30 FPS",
+      "hint": "Chọn Video (Ctrl+Shift+R), vùng 1920x1080, FPS 30, bấm Quay ~15s rồi Dừng/Lưu.",
+      "expects": [
+        "cpu",
+        "ram",
+        "gpu"
+      ],
+      "default_seconds": 20,
       "probe": true
     },
     {
       "id": "record_1080p60",
-      "group": "recording",
-      "title": "Quay 1080p 60 FPS",
-      "hint": "Chọn Video, vùng 1920x1080, cấu hình 60 FPS, bấm Quay ~15-20s rồi Dừng/Lưu.",
+      "table": "Record 1080p 60 FPS",
+      "title": "Quay video 1080p 60 FPS",
+      "hint": "Chọn Video, vùng 1920x1080, FPS 60, bấm Quay ~15s rồi Dừng/Lưu.",
       "expects": [
         "cpu",
         "ram",
         "gpu"
       ],
+      "default_seconds": 20,
       "probe": true
     },
     {
       "id": "record_4k60",
-      "group": "recording",
-      "title": "Quay 4K 60 FPS",
-      "hint": "Chọn Video, vùng 3840x2160, cấu hình 60 FPS, bấm Quay ~15-20s rồi Dừng/Lưu.",
+      "table": "Record 4K 60 FPS",
+      "title": "Quay video 4K 60 FPS",
+      "hint": "Chọn Video, vùng 3840x2160, FPS 60, bấm Quay ~15s rồi Dừng/Lưu.",
       "expects": [
         "cpu",
         "ram",
         "gpu"
       ],
+      "default_seconds": 20,
       "probe": true
     },
     {
       "id": "record_paused",
-      "group": "recording",
+      "table": "Pause recording",
       "title": "Tạm dừng quay",
-      "hint": "Bắt đầu quay, bấm Tạm dừng (Ctrl+Shift+P), giữ trạng thái tạm dừng trong lúc đo, xong bấm Tiếp tục/Dừng.",
+      "hint": "Bắt đầu quay, bấm Tạm dừng (Ctrl+Shift+P), giữ trạng thái tạm dừng trong lúc đo.",
       "expects": [
         "cpu",
         "ram",
         "gpu"
-      ]
+      ],
+      "default_seconds": 10,
+      "probe": false
     },
     {
-      "id": "export_single",
-      "group": "export",
-      "title": "Xuất một video",
-      "hint": "Sau khi dừng quay 1 đầu ra, theo dõi lúc FFmpeg mã hoá/xuất file cho đến khi báo lưu xong.",
+      "id": "export_video",
+      "table": "Export video",
+      "title": "Xuất video",
+      "hint": "Bấm Dừng/Lưu để FFmpeg mã hoá/xuất video. Sampler tự dừng sau khi FFmpeg kết thúc ~5s.",
       "expects": [
         "cpu",
         "ram",
         "gpu",
         "time"
       ],
-      "probe": true
-    },
-    {
-      "id": "export_triple",
-      "group": "export",
-      "title": "Xuất ba video",
-      "hint": "Cấu hình 3 đầu ra trong Export → Áp dụng, quay rồi dừng và đo suốt thời gian xuất 3 video.",
-      "expects": [
-        "cpu",
-        "ram",
-        "gpu",
-        "time"
-      ],
-      "probe": true
-    },
-    {
-      "id": "endurance_60m",
-      "group": "endurance",
-      "title": "Quay liên tục 60 phút",
-      "hint": "Bắt đầu quay ~60 phút (có thể dừng sớm nếu không đủ thời gian; ghi rõ thời lượng thực trong báo cáo) và theo dõi RAM/CPU tăng dần.",
-      "expects": [
-        "cpu",
-        "ram",
-        "gpu"
-      ],
-      "probe": true
+      "default_seconds": 120,
+      "probe": true,
+      "child_idle_stop": 5
     },
     {
       "id": "after_complete",
-      "group": "endurance",
+      "table": "After completion",
       "title": "Sau khi hoàn tất",
-      "hint": "Đóng mọi phiên quay/xuất, ẩn thanh capture, để app chạy nền ~10-20s để kiểm tra tài nguyên có được giải phóng (RAM/GDI/thread).",
+      "hint": "Đóng mọi phiên quay/xuất, ẩn thanh capture, để app chạy nền ~10s để kiểm tra tài nguyên được giải phóng.",
       "expects": [
         "cpu",
         "ram"
-      ]
+      ],
+      "default_seconds": 10,
+      "probe": false
     }
   ]
 }

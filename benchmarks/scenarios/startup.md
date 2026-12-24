@@ -1,8 +1,7 @@
 # Startup
 
-Measure cold/warm start time and first-frame RAM/CPU.
+Function: **Khởi động ứng dụng / Startup**.
 
-- Close any running Rust Shot instance first (single-instance will activate it instead of starting).
+- Close Rust Shot first (single-instance would attach to the existing app instead of starting fresh).
 - Run: `powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/run.ps1 -Launch -Scenario startup`
 - Startup time = wall clock from `Start-Process` until the capture bar window is visible.
-- If attaching to an already running app, startup is reported as `NOT_MEASURED`.

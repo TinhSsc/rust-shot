@@ -23,22 +23,19 @@
     "scenarios":  [
                       {
                           "id":  "startup",
-                          "title":  "Khởi động ứng dụng",
+                          "table":  "Startup",
                           "measured":  false,
-                          "samples":  0
-                      },
-                      {
-                          "id":  "toolbar_open",
-                          "title":  "Mở thanh công cụ",
-                          "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "hidden_idle",
-                          "title":  "Chạy nền chờ phím tắt",
+                          "table":  "Background (tray)",
                           "measured":  true,
                           "samples":  18,
-                          "interval_ms":  500,
+                          "actual_duration_ms":  null,
+                          "child_first_ms":  null,
+                          "child_last_ms":  null,
+                          "child_wall_ms":  null,
                           "cpu_pct":  {
                                           "avg":  62.81,
                                           "p50":  65.43,
@@ -74,20 +71,6 @@
                                           "max":  null,
                                           "min":  null
                                       },
-                          "child_count":  {
-                                              "avg":  0,
-                                              "p50":  0,
-                                              "p95":  0,
-                                              "max":  0,
-                                              "min":  0
-                                          },
-                          "ffmpeg_count":  {
-                                               "avg":  0,
-                                               "p50":  0,
-                                               "p95":  0,
-                                               "max":  0,
-                                               "min":  0
-                                           },
                           "child_cpu_pct":  {
                                                 "avg":  0,
                                                 "p50":  0,
@@ -144,73 +127,61 @@
                                           "max":  6,
                                           "min":  6
                                       },
-                          "probe":  null
+                          "notes":  "GPU not exposed"
                       },
                       {
-                          "id":  "region_drag",
-                          "title":  "Đang kéo vùng chọn",
+                          "id":  "toolbar_open",
+                          "table":  "Open UI",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
-                          "id":  "screenshot_1080p",
-                          "title":  "Chụp ảnh 1080p",
+                          "id":  "region_select",
+                          "table":  "Select region",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
-                          "id":  "screenshot_4k",
-                          "title":  "Chụp ảnh 4K",
+                          "id":  "screenshot",
+                          "table":  "Screenshot",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "record_1080p30",
-                          "title":  "Quay 1080p 30 FPS",
+                          "table":  "Record 1080p 30 FPS",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "record_1080p60",
-                          "title":  "Quay 1080p 60 FPS",
+                          "table":  "Record 1080p 60 FPS",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "record_4k60",
-                          "title":  "Quay 4K 60 FPS",
+                          "table":  "Record 4K 60 FPS",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "record_paused",
-                          "title":  "Tạm dừng quay",
+                          "table":  "Pause recording",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
-                          "id":  "export_single",
-                          "title":  "Xuất một video",
+                          "id":  "export_video",
+                          "table":  "Export video",
                           "measured":  false,
-                          "samples":  0
-                      },
-                      {
-                          "id":  "export_triple",
-                          "title":  "Xuất ba video",
-                          "measured":  false,
-                          "samples":  0
-                      },
-                      {
-                          "id":  "endurance_60m",
-                          "title":  "Quay liên tục 60 phút",
-                          "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       },
                       {
                           "id":  "after_complete",
-                          "title":  "Sau khi hoàn tất",
+                          "table":  "After completion",
                           "measured":  false,
-                          "samples":  0
+                          "startup_ms":  null
                       }
                   ]
 }

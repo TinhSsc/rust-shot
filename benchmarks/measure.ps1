@@ -17,6 +17,7 @@ param(
     [ValidateRange(2, 3600)][int]$Seconds = 30,
     [ValidateRange(250, 5000)][int]$IntervalMs = 500,
     [string]$StopFile = '',
+    [ValidateRange(0, 60)][int]$StopAfterChildIdleSecs = 0,
     [string]$OutDir = '',
     [switch]$Quiet
 )
@@ -158,6 +159,7 @@ $meta = [ordered]@{
     seconds = $Seconds
     interval_ms = $IntervalMs
     stop_file = $StopFile
+    stop_after_child_idle_secs = $StopAfterChildIdleSecs
     scope = 'process_tree'
     notes = 'cpu_pct is percent of one logical core; cpu_machine_pct is whole-machine percent; RAM/CPU include child processes such as FFmpeg'
 }
@@ -170,7 +172,12 @@ foreach ($k in @('cpu_pct','cpu_machine_pct','private_mb','ws_mb','gdi_objects',
 
 $prev = @{}
 $prevWall = $null
-$deadline = (Get-Date).AddSeconds($Seconds)
+$loopStart = Get-Date
+$childFirstMs = $null
+$childLastMs = $null
+$sawChild = $false
+$noChildSince = $null
+$deadline = $loopStart.AddSeconds($Seconds)
 Start-Sleep -Milliseconds ([math]::Min(250, $IntervalMs))
 while ((Get-Date) -lt $deadline) {
     if ($StopFile -and (Test-Path -LiteralPath $StopFile)) { break }
@@ -251,15 +258,34 @@ while ((Get-Date) -lt $deadline) {
         $v = $rec[$k]
         if (![double]::IsNaN($v)) { $series[$k].Add([double]$v) }
     }
+    $elapsedMs = [math]::Round(((Get-Date) - $loopStart).TotalMilliseconds, 0)
+    if ($children -gt 0) {
+        if ($null -eq $childFirstMs) { $childFirstMs = $elapsedMs }
+        $childLastMs = $elapsedMs
+        $noChildSince = $null
+        $sawChild = $true
+    } elseif ($sawChild -and $StopAfterChildIdleSecs -gt 0) {
+        if ($null -eq $noChildSince) { $noChildSince = Get-Date }
+        elseif (((Get-Date) - $noChildSince).TotalSeconds -ge $StopAfterChildIdleSecs) {
+            $prevWall = $now
+            break
+        }
+    }
     $prevWall = $now
     $remaining = ($deadline - (Get-Date)).TotalMilliseconds
     if ($remaining -gt 0) { Start-Sleep -Milliseconds ([int][math]::Min($remaining, $IntervalMs)) }
 }
 
+$doneAt = Get-Date
+$meta['actual_duration_ms'] = [math]::Round(($doneAt - $loopStart).TotalMilliseconds, 0)
+$meta['child_first_ms'] = $childFirstMs
+$meta['child_last_ms'] = $childLastMs
+if ($null -ne $childFirstMs -and $null -ne $childLastMs) { $meta['child_wall_ms'] = [math]::Round($childLastMs - $childFirstMs, 0) } else { $meta['child_wall_ms'] = $null }
 $rows | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8
 $summary = [ordered]@{ meta = $meta; samples = $rows.Count; metrics = [ordered]@{} }
 foreach ($k in $series.Keys) { $summary.metrics[$k] = Summarize $series[$k].ToArray() }
-$summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($jsonPath, ($summary | ConvertTo-Json -Depth 6), $utf8)
 
 if (!$Quiet) {
     Write-Host "STATE=$State PID=$pidTarget SAMPLES=$($rows.Count) CSV=$csvPath JSON=$jsonPath"

@@ -1,7 +1,7 @@
-# Recording
+# Recording / Pause
 
-Scenarios: `record_1080p30`, `record_1080p60`, `record_4k60`, `record_paused`.
+Functions: **Quay video 1080p 30 FPS**, **1080p 60 FPS**, **4K 60 FPS**, **Tạm dừng quay / Pause recording**.
 
-- The sampler sums Rust Shot **and all child processes**, including FFmpeg (`ffmpeg_count`, `child_cpu_pct`, `child_private_mb`).
-- Output video metadata is collected with `ffprobe` into `probe-<scenario>.json` (codec, width, height, FPS, bitrate, duration).
-- Real FPS / dropped frames require PresentMon (`present_timestamp`); when it is not installed the report marks them `NOT_MEASURED` instead of estimating.
+- The sampler sums Rust Shot **and child FFmpeg** (`ffmpeg_count`, `child_cpu_pct`, `child_private_mb`).
+- `ffprobe` records codec, resolution, real FPS, bitrate and duration of the output video.
+- Real present FPS / dropped present frames require PresentMon; when unavailable they are `NOT_MEASURED`.

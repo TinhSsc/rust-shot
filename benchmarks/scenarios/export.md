@@ -1,7 +1,6 @@
-# Export
+# Export video
 
-Scenarios: `export_single` (one output), `export_triple` (three simultaneous outputs).
+Function: **Xuất video / Export video**.
 
-- Start sampling before the encode/export begins and stop after the last output is saved.
-- `ffprobe` records each output's codec, resolution, FPS, bitrate and duration.
-- Export wall time is taken from the sampler window + app notice; exact encode-only time is `NOT_MEASURED` unless logged by the app.
+- Start sampling, stop/save the recording; the sampler auto-stops ~5 s after the FFmpeg child exits.
+- Export time comes from the FFmpeg child lifetime (`child_wall_ms`); `ffprobe` records each output.

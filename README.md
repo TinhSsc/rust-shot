@@ -42,7 +42,7 @@ GitHub Actions is the main verification environment. Pushes and pull requests ru
 
 ## Performance
 
-Rust Shot includes a standalone benchmark suite in [`benchmarks/`](benchmarks/README.md) that measures the whole process tree (Rust Shot plus child FFmpeg processes) on a real Windows desktop: CPU, private/working-set RAM, GDI and USER objects, handles, threads, disk I/O, GPU when Windows exposes per-process counters, startup time and ffprobe metadata for recorded or exported videos.
+Measured on a real Windows desktop with the standalone benchmark suite in [`benchmarks/`](benchmarks/README.md). Numbers cover the whole process tree (Rust Shot plus child FFmpeg processes). CPU is percent of one logical core; RAM is private bytes.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/run.ps1
@@ -50,16 +50,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/run.ps1
 
 Latest committed baseline: [`benchmarks/results/2026-12-24-baseline/summary.md`](benchmarks/results/2026-12-24-baseline/summary.md).
 
-| Metric (hidden idle, process tree) | Measured |
-|---|---:|
-| Private RAM | 65.96 MB |
-| Working set RAM | 63.61 MB |
-| CPU, one logical core (avg / max) | 62.81% / 93.14% |
-| CPU, whole machine (avg) | 5.23% |
-| GDI / USER objects | 33 / 31 |
-| Handles / threads | 438 / 6 |
+| Function | CPU avg / max (% core) | RAM avg / max (MB) | GPU avg / max (%) | Time |
+|---|---:|---:|---:|---:|
+| Startup | NOT_MEASURED | NOT_MEASURED | - | NOT_MEASURED |
+| Background (tray) | 62.81 / 93.14 | 65.96 / 65.96 | NOT_MEASURED | - |
+| Open UI | NOT_MEASURED | NOT_MEASURED | - | - |
+| Select region | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | - |
+| Screenshot | NOT_MEASURED | NOT_MEASURED | - | NOT_MEASURED |
+| Record 1080p 30 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | - |
+| Record 1080p 60 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | - |
+| Record 4K 60 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | - |
+| Pause recording | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | - |
+| Export video | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
+| After completion | NOT_MEASURED | NOT_MEASURED | - | - |
 
-Conditions: Windows 11 Home 10.0.26300, Intel Core i5-13420H (12 logical CPUs), 16 GB RAM, 1536x864 display, `rust-shot.exe` SHA-256 `ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8`; 18 samples at 500 ms. Recording, export, 4K and endurance scenarios are marked `NOT_MEASURED` in the baseline until measured on the target machine; GPU and real FPS require per-process GPU counters and PresentMon respectively. No value is estimated.
+Baseline conditions: Windows 11 Home 10.0.26300, Intel Core i5-13420H (12 logical CPUs), 16 GB RAM, 1536x864 display, `rust-shot.exe` SHA-256 `ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8`, 18 samples at 500 ms for Background (tray). Recording and export rows include FFmpeg when measured. `NOT_MEASURED` means not yet observed or not exposed by Windows/PresentMon; no value is estimated. Run `benchmarks/run.ps1 -Launch` after closing Rust Shot to fill in startup, then the other functions in the same guided session.
 
 ## Support
 

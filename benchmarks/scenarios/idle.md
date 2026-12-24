@@ -1,7 +1,6 @@
-# Idle / hidden / toolbar
+# Background / Open UI
 
-Scenarios: `toolbar_open` (capture bar visible), `hidden_idle` (bar hidden in tray waiting for hotkey).
+Functions: **Chạy nền / Background (tray)** and **Mở giao diện / Open UI**.
 
-- Sampling is read-only (OS counters, no input injected).
-- Keep the app in the requested state while the sampler runs.
-- GDI/USER object counts and process-tree RAM/CPU are recorded; GPU is `NOT_MEASURED` when Windows exposes no GPU Engine counter for the PID.
+- Sampling is read-only (OS counters). Keep the requested state during the sampling window.
+- Process-tree RAM/CPU include child processes; GPU is `NOT_MEASURED` when Windows exposes no GPU Engine counter for the PID.

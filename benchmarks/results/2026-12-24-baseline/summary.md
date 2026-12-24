@@ -1,29 +1,22 @@
-# Rust Shot Performance Benchmark
+# Rust Shot Performance
 
-- Run: 2026-12-24-baseline
-- Measured at: 2026-12-24T22:54:43.8546690+07:00
-- OS: Microsoft Windows 11 Home Single Language 10.0.26300
-- CPU: 13th Gen Intel(R) Core(TM) i5-13420H (12 logical CPUs)
-- RAM: 16087.7 MB
-- Screen: 1536x864
-- App: C:\Users\ADMIN\AppData\Local\rust-shot\current\rust-shot.exe | sha256=ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8 | commit=c53d7555e6de3b45e060fc91aa41ca572ea360d5
-- Scope: process tree (Rust Shot + child processes such as FFmpeg); CPU% = one logical core unless noted
+Run `2026-12-24-baseline` | 2026-12-24T22:54:43.8546690+07:00 | Microsoft Windows 11 Home Single Language 10.0.26300 | 13th Gen Intel(R) Core(TM) i5-13420H (12 logical CPUs) | 16087.7 MB RAM | 1536x864
 
-| Scenario | Samples | CPU avg/max (% core) | CPU machine avg (%) | RAM private avg/max (MB) | RAM WS avg/max (MB) | GPU avg (%) | FFmpeg child CPU avg (% core) | Child RAM max (MB) | I/O read/write max (KB/s) | GDI max | Handles max | Threads max | Probe |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Khởi động ứng dụng (startup) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Mở thanh công cụ (toolbar_open) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Chạy nền chờ phím tắt (hidden_idle) | 18 | 62.81 / 93.14 | 5.23 | 65.96 / 65.96 | 63.61 / 63.61 | NOT_MEASURED | 0 | 0 | 0 / 0 | 33 | 438 | 6 | NOT_MEASURED |
-| Đang kéo vùng chọn (region_drag) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Chụp ảnh 1080p (screenshot_1080p) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Chụp ảnh 4K (screenshot_4k) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Quay 1080p 30 FPS (record_1080p30) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Quay 1080p 60 FPS (record_1080p60) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Quay 4K 60 FPS (record_4k60) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Tạm dừng quay (record_paused) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Xuất một video (export_single) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Xuất ba video (export_triple) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Quay liên tục 60 phút (endurance_60m) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
-| Sau khi hoàn tất (after_complete) | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
+App: `C:\Users\ADMIN\AppData\Local\rust-shot\current\rust-shot.exe` | SHA-256 `ae1e92fcdab0a752815065fd43bb8693ed2c0c93526c17482e5fba5e8a63a1e8` | commit `c53d7555e6de3b45e060fc91aa41ca572ea360d5`
 
-Values marked NOT_MEASURED were not observed or unavailable on this machine; they are never estimated.
+CPU is % of one logical core (whole-machine % = divide by logical CPUs). RAM is private bytes for the process tree (Rust Shot + child FFmpeg). Values marked NOT_MEASURED were not observed or unavailable; they are never estimated.
+
+| Function | CPU avg / max (% core) | RAM avg / max (MB) | GPU avg / max (%) | Time | Notes |
+|---|---:|---:|---:|---:|---|
+| Startup | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Background (tray) | 62.81 / 93.14 | 65.96 / 65.96 | NOT_MEASURED | - | GPU not exposed |
+| Open UI | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Select region | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Screenshot | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Record 1080p 30 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Record 1080p 60 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Record 4K 60 FPS | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Pause recording | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| Export video | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+| After completion | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | not measured |
+
