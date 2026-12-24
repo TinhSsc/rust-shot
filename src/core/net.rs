@@ -1,7 +1,7 @@
 use std::{
     ffi::c_void,
-    fs::File,
-    io::Write,
+    fs::OpenOptions,
+    io::{Seek, SeekFrom, Write},
     path::Path,
     ptr,
     sync::atomic::{AtomicBool, Ordering},
@@ -123,8 +123,36 @@ fn open(url: &str, timeout_ms: i32) -> Result<Session, HttpError> {
     })
 }
 
-fn send(session: &Session, started: Instant, total: Duration) -> Result<(), HttpError> {
-    if unsafe { WinHttpSendRequest(session.request.0, ptr::null(), 0, ptr::null(), 0, 0, 0) } == 0 {
+fn send(session: &Session, started: Instant, total: Duration) -> Result<u32, HttpError> {
+    send_range(session, started, total, None)
+}
+
+/// Sends a GET, optionally asking for `Range: bytes=<from>-`.
+/// Returns the HTTP status so the caller can tell a partial (206) reply from
+/// a full (200) reply when the server ignores Range.
+fn send_range(
+    session: &Session,
+    started: Instant,
+    total: Duration,
+    range_from: Option<u64>,
+) -> Result<u32, HttpError> {
+    let header = range_from.map(|from| wide(&format!("Range: bytes={from}-")));
+    let (headers, headers_len) = match header.as_ref() {
+        Some(h) => (h.as_ptr(), (h.len() - 1) as u32),
+        None => (ptr::null(), 0),
+    };
+    if unsafe {
+        WinHttpSendRequest(
+            session.request.0,
+            headers,
+            headers_len,
+            ptr::null(),
+            0,
+            0,
+            0,
+        )
+    } == 0
+    {
         return Err(if started.elapsed() >= total {
             HttpError::Timeout
         } else {
@@ -150,10 +178,18 @@ fn send(session: &Session, started: Instant, total: Duration) -> Result<(), Http
             ptr::null_mut(),
         )
     };
-    if queried == 0 || status != 200 {
+    if queried == 0 {
         return Err(HttpError::Network);
     }
-    Ok(())
+    let ok = if range_from.is_some() {
+        status == 200 || status == 206
+    } else {
+        status == 200
+    };
+    if !ok {
+        return Err(HttpError::Network);
+    }
+    Ok(status)
 }
 
 fn content_length(session: &Session) -> Option<u64> {
@@ -224,9 +260,27 @@ pub fn get(
     read_body(&session, max_bytes, total_timeout, started)
 }
 
+#[cfg(test)]
 pub fn download_to_file(
     url: &str,
     dest: &Path,
+    timeout_ms: i32,
+    total_timeout: Duration,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+    cancel: &AtomicBool,
+) -> Result<u64, HttpError> {
+    download_to_file_resumable(url, dest, 0, timeout_ms, total_timeout, progress, cancel)
+}
+
+/// Downloads a file, continuing from `resume_from` bytes already present in `dest`.
+///
+/// If the server ignores `Range` and answers 200, the file is restarted from 0
+/// in the same request. On any error the existing bytes are left untouched so
+/// the next attempt can resume again.
+pub fn download_to_file_resumable(
+    url: &str,
+    dest: &Path,
+    resume_from: u64,
     timeout_ms: i32,
     total_timeout: Duration,
     progress: &mut dyn FnMut(u64, Option<u64>),
@@ -237,12 +291,29 @@ pub fn download_to_file(
     }
     let started = Instant::now();
     let session = open(url, timeout_ms)?;
-    send(&session, started, total_timeout)?;
-    let total = content_length(&session);
-    let mut file = File::create(dest).map_err(|_| HttpError::Io)?;
+    let status = send_range(
+        &session,
+        started,
+        total_timeout,
+        (resume_from > 0).then_some(resume_from),
+    )?;
+    // 200 means the server ignored Range and is sending the whole file.
+    let start = if status == 206 { resume_from } else { 0 };
+    let remaining = content_length(&session);
+    let total = remaining.map(|len| start + len);
+    let mut file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(start == 0)
+        .open(dest)
+        .map_err(|_| HttpError::Io)?;
+    if start > 0 {
+        file.seek(SeekFrom::Start(start))
+            .map_err(|_| HttpError::Io)?;
+    }
     let mut buffer = vec![0u8; 64 * 1024];
-    let mut done = 0u64;
-    progress(0, total);
+    let mut received = 0u64;
+    progress(start, total);
     loop {
         if cancel.load(Ordering::Acquire) {
             return Err(HttpError::Cancelled);
@@ -255,16 +326,16 @@ pub fn download_to_file(
             break;
         }
         file.write_all(&buffer[..read]).map_err(|_| HttpError::Io)?;
-        done += read as u64;
-        progress(done, total);
+        received += read as u64;
+        progress(start + received, total);
     }
     file.flush().map_err(|_| HttpError::Io)?;
-    if let Some(total) = total {
-        if done != total {
+    if let Some(len) = remaining {
+        if received != len {
             return Err(HttpError::Network);
         }
     }
-    Ok(done)
+    Ok(start + received)
 }
 
 #[cfg(test)]

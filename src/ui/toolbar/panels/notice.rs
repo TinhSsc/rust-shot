@@ -341,6 +341,30 @@ fn ffmpeg_card(ui: &mut Ui, a: &mut State, card: Rect, p: &theme::Palette) -> Op
         )
     };
     let mut command = None;
+    let hint = if failed {
+        use crate::core::ffmpeg::State;
+        match crate::core::ffmpeg::state() {
+            State::Failed {
+                error:
+                    crate::core::ffmpeg::Error::Archive | crate::core::ffmpeg::Error::Incompatible,
+                ..
+            } => Some(t.ffmpeg_archive_reinstall_hint.to_owned()),
+            State::Failed {
+                resume: Some(n), ..
+            } if n >= crate::core::ffmpeg::SIZE => Some(t.ffmpeg_resume_cached.to_owned()),
+            State::Failed {
+                resume: Some(n), ..
+            } => Some(format!(
+                "{} {} {}",
+                t.ffmpeg_resume_kept,
+                mb_text(n, vi),
+                t.ffmpeg_resume_action
+            )),
+            _ => Some(t.ffmpeg_retry_fresh.to_owned()),
+        }
+    } else {
+        None
+    };
     let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
     let close_btn = hit(ui, close, t.close, p);
     Icon::Close.paint_motion(
@@ -389,6 +413,15 @@ fn ffmpeg_card(ui: &mut Ui, a: &mut State, card: Rect, p: &theme::Palette) -> Op
             pos2(left, card.top() + 84.),
             Align2::LEFT_CENTER,
             progress_text(done, total, vi),
+            FontId::proportional(12.5),
+            p.text,
+        );
+    }
+    if let Some(text) = hint {
+        ui.painter().text(
+            pos2(left, card.top() + 84.),
+            Align2::LEFT_CENTER,
+            text,
             FontId::proportional(12.5),
             p.text,
         );

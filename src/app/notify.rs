@@ -178,38 +178,74 @@ impl App {
     pub(super) fn ffmpeg_notice(&mut self) {
         use crate::core::ffmpeg::{self, State};
         let state = ffmpeg::state();
-        let t = self.bar.prefs.lang.text();
+        let lang = self.bar.prefs.lang;
+        let t = lang.text();
         let existing = self.bar.notices.iter().position(|n| n.ffmpeg);
+        let full = Some((ffmpeg::SIZE, Some(ffmpeg::SIZE)));
         match state {
             State::Ready => {
                 if let Some(i) = existing {
                     self.bar.notices.remove(i);
                 }
             }
-            State::Checking | State::Installing { .. } => {
-                let progress = match state {
-                    State::Installing { done, total } => Some((done, total)),
-                    _ => None,
-                };
-                self.set_ffmpeg_notice(
-                    existing,
-                    t.ffmpeg_prepare_title.to_owned(),
-                    t.ffmpeg_prepare_desc.to_owned(),
-                    progress,
-                    NoticeKind::Pending,
-                    false,
-                );
-            }
-            State::Failed(_) => {
-                self.set_ffmpeg_notice(
-                    existing,
-                    t.ffmpeg_prepare_title.to_owned(),
-                    t.ffmpeg_prepare_failed.to_owned(),
-                    None,
-                    NoticeKind::Error,
-                    true,
-                );
-            }
+            State::Checking => self.set_ffmpeg_notice(
+                existing,
+                t.ffmpeg_prepare_title.to_owned(),
+                t.ffmpeg_prepare_desc.to_owned(),
+                None,
+                NoticeKind::Pending,
+                false,
+            ),
+            State::Downloading {
+                done,
+                total,
+                resumed,
+            } => self.set_ffmpeg_notice(
+                existing,
+                if resumed {
+                    t.ffmpeg_state_resuming.to_owned()
+                } else {
+                    t.ffmpeg_prepare_title.to_owned()
+                },
+                if resumed {
+                    t.ffmpeg_notice_resuming.to_owned()
+                } else {
+                    t.ffmpeg_notice_downloading.to_owned()
+                },
+                Some((done, total.or(Some(ffmpeg::SIZE)))),
+                NoticeKind::Pending,
+                false,
+            ),
+            State::Verifying => self.set_ffmpeg_notice(
+                existing,
+                t.ffmpeg_state_verifying.to_owned(),
+                t.ffmpeg_notice_verifying.to_owned(),
+                full,
+                NoticeKind::Pending,
+                false,
+            ),
+            State::Installing {
+                files_done,
+                files_total,
+            } => self.set_ffmpeg_notice(
+                existing,
+                t.ffmpeg_state_installing.to_owned(),
+                format!(
+                    "{} ({files_done}/{files_total})",
+                    t.ffmpeg_notice_installing
+                ),
+                full,
+                NoticeKind::Pending,
+                false,
+            ),
+            State::Failed { error, .. } => self.set_ffmpeg_notice(
+                existing,
+                t.ffmpeg_notice_failed_title.to_owned(),
+                crate::i18n::labels::ffmpeg_error(error, lang).to_owned(),
+                None,
+                NoticeKind::Error,
+                true,
+            ),
         }
     }
     fn set_ffmpeg_notice(
@@ -269,7 +305,14 @@ impl App {
         if shown {
             self.ffmpeg_notice();
         }
-        if matches!(state, State::Checking | State::Installing { .. }) && shown {
+        if matches!(
+            state,
+            State::Checking
+                | State::Downloading { .. }
+                | State::Verifying
+                | State::Installing { .. }
+        ) && shown
+        {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
     }

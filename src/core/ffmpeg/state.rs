@@ -40,9 +40,27 @@ impl Error {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Checking,
-    Installing { done: u64, total: Option<u64> },
+    /// Downloading the archive; `done` is cumulative bytes of the whole file,
+    /// `resumed` tells whether bytes from a previous attempt were reused.
+    Downloading {
+        done: u64,
+        total: Option<u64>,
+        resumed: bool,
+    },
+    /// Download finished (100%); verifying SHA-256 before installing.
+    Verifying,
+    /// Download already finished; extracting/copying the binaries.
+    Installing {
+        files_done: usize,
+        files_total: usize,
+    },
     Ready,
-    Failed(Error),
+    /// Stopped for a concrete reason; `resume` is the number of bytes kept on
+    /// disk for the next attempt (or `SIZE` when the archive is already complete).
+    Failed {
+        error: Error,
+        resume: Option<u64>,
+    },
 }
 
 pub(super) struct Inner {
@@ -136,7 +154,7 @@ pub fn acquire(timeout: Duration) -> Option<Guard> {
             g.users += 1;
             return Some(Guard { pair });
         }
-        if matches!(g.state, State::Failed(_)) {
+        if matches!(g.state, State::Failed { .. }) {
             return None;
         }
         if !g.running && matches!(g.state, State::Checking) {
@@ -225,9 +243,10 @@ fn run_prepare(cancel: Arc<AtomicBool>) {
         crate::logging::event("FFMPEG", &format!("ready source={source:?}"));
         return;
     }
-    set_state(State::Installing {
+    set_state(State::Downloading {
         done: 0,
         total: Some(super::SIZE),
+        resumed: false,
     });
     let result = install::install(&cancel);
     let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
@@ -241,8 +260,12 @@ fn run_prepare(cancel: Arc<AtomicBool>) {
         }
         Err(Error::Cancelled) => g.state = State::Checking,
         Err(e) => {
-            crate::logging::event("FFMPEG", &format!("failed code={}", e.code()));
-            g.state = State::Failed(e);
+            let resume = install::pending_download();
+            crate::logging::event(
+                "FFMPEG",
+                &format!("failed code={} resume={:?}", e.code(), resume),
+            );
+            g.state = State::Failed { error: e, resume };
         }
     }
     cv.notify_all();
@@ -317,7 +340,10 @@ fn resolve_now() {
         None => {
             g.pair = None;
             g.source = None;
-            g.state = State::Failed(Error::Missing);
+            g.state = State::Failed {
+                error: Error::Missing,
+                resume: install::pending_download(),
+            };
         }
     }
     cv.notify_all();

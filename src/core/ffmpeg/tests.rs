@@ -67,7 +67,10 @@ fn acquire_returns_none_when_failed() {
     state::test_reset();
     {
         let mut g = state::lock_for_test();
-        g.state = State::Failed(Error::Network);
+        g.state = State::Failed {
+            error: Error::Network,
+            resume: Some(1024),
+        };
     }
     assert!(state::acquire(Duration::from_millis(10)).is_none());
     state::test_reset();
@@ -96,4 +99,66 @@ fn cancelled_download_is_rejected_before_network() {
     );
     assert!(result.is_err());
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn partial_download_resumes_only_when_strictly_smaller_than_archive() {
+    assert_eq!(install::resume_offset(0), 0);
+    assert_eq!(install::resume_offset(1), 1);
+    assert_eq!(install::resume_offset(SIZE / 2), SIZE / 2);
+    assert_eq!(install::resume_offset(SIZE - 1), SIZE - 1);
+    assert_eq!(install::resume_offset(SIZE), 0);
+    assert_eq!(install::resume_offset(SIZE + 1), 0);
+}
+
+#[test]
+fn failed_state_keeps_reason_and_resume_for_ui() {
+    state::test_reset();
+    {
+        let mut g = state::lock_for_test();
+        g.state = State::Failed {
+            error: Error::Timeout,
+            resume: Some(12_345),
+        };
+    }
+    assert_eq!(
+        state::state(),
+        State::Failed {
+            error: Error::Timeout,
+            resume: Some(12_345),
+        }
+    );
+    state::test_reset();
+}
+
+#[test]
+fn download_and_install_phases_have_distinct_labels_and_reasons() {
+    use crate::i18n::{labels, Language};
+    let vi = Language::Vi;
+    let t = vi.text();
+    assert!(t.ffmpeg_notice_verifying.contains("Đã tải xong"));
+    assert!(t.ffmpeg_notice_installing.contains("Đã tải xong"));
+    assert!(t.ffmpeg_notice_resuming.contains("tải tiếp"));
+    assert!(t.ffmpeg_resume_action.contains("tải tiếp"));
+    let reasons: Vec<&str> = [
+        Error::Network,
+        Error::Timeout,
+        Error::TooLarge,
+        Error::Io,
+        Error::Checksum,
+        Error::Archive,
+        Error::Incompatible,
+        Error::Missing,
+        Error::Busy,
+    ]
+    .into_iter()
+    .map(|e| labels::ffmpeg_error(e, vi))
+    .collect();
+    for (i, reason) in reasons.iter().enumerate() {
+        assert!(!reason.is_empty(), "empty reason at {i}");
+        assert!(
+            !reasons[..i].contains(reason),
+            "duplicate reason at {i}: {reason}"
+        );
+    }
 }

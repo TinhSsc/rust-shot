@@ -13,7 +13,7 @@ mod tests;
 pub use resolve::Source;
 pub use state::{
     acquire, clear_custom, custom_path, info, prepare, ready, reinstall, remove_installed,
-    selftest, set_custom, shutdown, state, Guard, State,
+    selftest, set_custom, shutdown, state, Error, Guard, State,
 };
 
 pub const VERSION: &str = "9.0.2";
