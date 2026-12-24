@@ -572,6 +572,7 @@ pub static TEXT: Text = Text {
     preset_square_1_1: "Square 1:1",
     preset_webm_light: "Light WebM",
     preset_mkv_archive: "MKV archive",
+    intermediate_quality: "Intermediate recording",
     source_rate_custom: "Custom FPS",
     source_rate_hint: "On a 60 Hz display, 120/144 FPS only repeats frames; real 120/144 FPS needs a matching display.",
     intermediate_warning: "Lossless/high quality creates very large files (several GB/min at 4K).",

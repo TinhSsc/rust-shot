@@ -586,6 +586,7 @@ text! {
     preset_square_1_1,
     preset_webm_light,
     preset_mkv_archive,
+    intermediate_quality,
     source_rate_custom,
     source_rate_hint,
     intermediate_warning,

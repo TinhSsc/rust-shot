@@ -572,6 +572,7 @@ pub static TEXT: Text = Text {
     preset_square_1_1: "Vuông 1:1",
     preset_webm_light: "WebM nhẹ",
     preset_mkv_archive: "MKV lưu trữ",
+    intermediate_quality: "Ghi trung gian",
     source_rate_custom: "Tùy chỉnh FPS",
     source_rate_hint: "Màn 60 Hz: 120/144 FPS chỉ lặp khung; muốn thật cần màn ≥120/144 Hz.",
     intermediate_warning: "Lossless/chất lượng cao tạo tệp rất lớn (vài GB/phút ở 4K).",
