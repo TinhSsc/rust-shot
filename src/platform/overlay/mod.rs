@@ -160,6 +160,6 @@ impl Overlay {
 }
 
 /// Overlay is excluded from capture only when requested and all HWNDs applied.
-fn resolved_excluded(requested: bool, results: [bool; 3]) -> bool {
+pub(crate) fn resolved_excluded(requested: bool, results: [bool; 3]) -> bool {
     requested && results.into_iter().all(|ok| ok)
 }

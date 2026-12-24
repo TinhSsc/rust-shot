@@ -112,7 +112,7 @@ fn raises_window(action: &Action, dragging: bool) -> bool {
 /// Any global hotkey press must wake a hidden NAV: winit suppresses redraws
 /// while the window is hidden, so `ctx.request_repaint()` alone cannot make
 /// `App::update` drain the action channel.
-fn should_wake_hidden(action: &Action, dragging: bool) -> bool {
+pub(super) fn should_wake_hidden(action: &Action, dragging: bool) -> bool {
     !dragging && (focuses(action) || matches!(action, Action::Key(_) | Action::HotkeyVideoKey))
 }
 /// Synchronous show with a visibility check; returns the real Win32 state so

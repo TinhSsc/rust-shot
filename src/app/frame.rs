@@ -563,6 +563,10 @@ mod tests {
 
 /// Hide the NAV during video only when exclusion is unavailable and the user
 /// disallows self-capture; `allow_self_capture` must keep the NAV visible.
-fn hide_nav_during_video(excluded: bool, allow_self_capture: bool, recording: bool) -> bool {
+pub(super) fn hide_nav_during_video(
+    excluded: bool,
+    allow_self_capture: bool,
+    recording: bool,
+) -> bool {
     recording && session::hide_when_exclusion_unavailable(excluded, allow_self_capture)
 }
