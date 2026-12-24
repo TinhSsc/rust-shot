@@ -537,7 +537,6 @@ text! {
     ffmpeg_prepare_title,
     ffmpeg_prepare_desc,
     ffmpeg_prepare_photo,
-    ffmpeg_prepare_failed,
     ffmpeg_notice_downloading,
     ffmpeg_notice_resuming,
     ffmpeg_notice_verifying,

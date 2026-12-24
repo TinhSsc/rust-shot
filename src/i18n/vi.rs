@@ -523,7 +523,6 @@ pub static TEXT: Text = Text {
     ffmpeg_prepare_title: "Đang chuẩn bị chức năng quay video",
     ffmpeg_prepare_desc: "Rust Shot đang tự động chuẩn bị các thành phần cần thiết.",
     ffmpeg_prepare_photo: "Bạn vẫn có thể sử dụng chức năng chụp ảnh.",
-    ffmpeg_prepare_failed: "Không thể chuẩn bị thành phần quay video.",
     ffmpeg_notice_downloading: "Đang tải gói FFmpeg (~109 MB)…",
     ffmpeg_notice_resuming: "Đang tải tiếp từ đoạn đã tải lần trước…",
     ffmpeg_notice_verifying: "Đã tải xong 100% · Đang kiểm tra tệp tải về…",

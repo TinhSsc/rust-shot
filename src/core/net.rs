@@ -260,6 +260,7 @@ pub fn get(
     read_body(&session, max_bytes, total_timeout, started)
 }
 
+#[cfg(test)]
 pub fn download_to_file(
     url: &str,
     dest: &Path,

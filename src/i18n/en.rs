@@ -523,7 +523,6 @@ pub static TEXT: Text = Text {
     ffmpeg_prepare_title: "Preparing video recording",
     ffmpeg_prepare_desc: "Rust Shot is preparing the required components automatically.",
     ffmpeg_prepare_photo: "You can still take screenshots.",
-    ffmpeg_prepare_failed: "Could not prepare the video recording components.",
     ffmpeg_notice_downloading: "Downloading the FFmpeg archive (~109 MB)…",
     ffmpeg_notice_resuming: "Resuming from the previously downloaded part…",
     ffmpeg_notice_verifying: "Download complete (100%) · Verifying the archive…",
