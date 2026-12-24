@@ -173,8 +173,10 @@ pub fn filter_complex(
     let _ = fps;
     let fg_fmt = if alpha { ",format=yuva420p" } else { "" };
     parts.push(format!(
-        "[0:v]scale={}:{}:flags=bicubic,setsar=1{fg_fmt}[fg]",
-        g.draw_w, g.draw_h
+        "[0:v]scale={}:{}:flags={},setsar=1{fg_fmt}[fg]",
+        g.draw_w,
+        g.draw_h,
+        comp.scale.name()
     ));
 
     let pix = if alpha { "yuva420p" } else { "yuv420p" };
@@ -207,6 +209,7 @@ mod tests {
             zoom,
             background: Background::Solid { color: [0, 0, 0] },
             snap: true,
+            ..Default::default()
         }
     }
 

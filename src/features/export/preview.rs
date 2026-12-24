@@ -196,6 +196,7 @@ mod tests {
             offset: [0.0, 0.0],
             background: bg,
             snap: true,
+            ..Default::default()
         }
     }
 
@@ -282,6 +283,7 @@ mod tests {
                 offset: [0.0, 0.0],
                 background: Background::Transparent,
                 snap: true,
+                ..Default::default()
             },
             None,
         );

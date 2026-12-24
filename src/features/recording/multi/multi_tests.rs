@@ -65,6 +65,7 @@ fn plan(dir: &Path, set: ExportSet) -> ResolvedPlan {
             source_mode: crate::core::source::SourceMode::Auto,
             merge_layout: crate::core::source::MergeLayout::Grid,
             vi: true,
+            intermediate: crate::core::export::Intermediate::Fast,
         },
     )
     .unwrap()
@@ -314,6 +315,7 @@ fn real_export_three_compositions_including_off_canvas() {
             b: [251, 113, 133],
         },
         snap: true,
+        ..Default::default()
     });
     let plan = plan(&dir, items);
     let out = run_for(plan, 1200);

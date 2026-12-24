@@ -11,6 +11,21 @@ pub struct EncodeDraft {
     pub rate: RateControl,
     pub gop: u32,
     pub encoder: Encoder,
+    #[serde(default)]
+    pub preset: SpeedPreset,
+    #[serde(default = "default_cpu_used")]
+    pub cpu_used: u8,
+    #[serde(default)]
+    pub tune: Tune,
+    #[serde(default)]
+    pub pixel_format: PixelFormat,
+    #[serde(default)]
+    pub profile: Profile,
+    #[serde(default)]
+    pub lossless: bool,
+}
+fn default_cpu_used() -> u8 {
+    8
 }
 impl Default for EncodeDraft {
     fn default() -> Self {
@@ -21,6 +36,12 @@ impl Default for EncodeDraft {
             rate: RateControl::Vbr,
             gop: 0,
             encoder: Encoder::Auto,
+            preset: SpeedPreset::Auto,
+            cpu_used: 8,
+            tune: Tune::None,
+            pixel_format: PixelFormat::Auto,
+            profile: Profile::Auto,
+            lossless: false,
         }
     }
 }
@@ -144,6 +165,7 @@ impl OutputDraft {
             zoom: 1.0,
             background,
             snap: true,
+            ..Default::default()
         };
         c.sanitize();
         self.composition = Some(c);
@@ -165,6 +187,18 @@ impl OutputDraft {
         }
         let (w, h) = size.unwrap_or((self.width.max(2), self.height.max(2)));
         let fps = fps.max(1);
+        if matches!(q, Quality::Extreme | Quality::Lossless) {
+            if let Some(crf) = q.crf(self.encode.codec) {
+                self.encode.rate = RateControl::Crf(crf);
+            }
+            self.encode.lossless = q == Quality::Lossless;
+            if self.encode.preset == SpeedPreset::Auto && q == Quality::Extreme {
+                self.encode.preset = SpeedPreset::Slow;
+            }
+            self.encode.video_kbps = q.kbps(w, h, fps);
+            return;
+        }
+        self.encode.lossless = false;
         match self.encode.rate {
             RateControl::Crf(_) => {
                 if let Some(crf) = q.crf(self.encode.codec) {

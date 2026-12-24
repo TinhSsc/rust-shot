@@ -32,6 +32,9 @@ pub enum IssueCode {
     Upscale,
     AlphaUnsupported,
     BadZoom,
+    PixelFormatUnsupported,
+    TuneUnsupported,
+    LosslessNeedsCpu,
     MissingBackgroundImage,
     NoSources,
 }
@@ -39,7 +42,9 @@ pub enum IssueCode {
 impl IssueCode {
     pub fn severity(self) -> Severity {
         match self {
-            Self::Upscale | Self::MissingBackgroundImage => Severity::Warning,
+            Self::Upscale | Self::MissingBackgroundImage | Self::LosslessNeedsCpu => {
+                Severity::Warning
+            }
             _ => Severity::Error,
         }
     }
@@ -182,12 +187,35 @@ pub fn validate(set: &ExportSet) -> Vec<Issue> {
                 push(&mut issues, IssueCode::SizeRange);
             }
         }
-        if !(1..=120).contains(&output.fps) {
+        if !(1..=240).contains(&output.fps) {
             push(&mut issues, IssueCode::BadFps);
         }
         let kbps = output.encode.video_kbps;
-        if !(100..=100_000).contains(&kbps) {
+        if !(100..=200_000).contains(&kbps) {
             push(&mut issues, IssueCode::BadBitrate);
+        }
+        let enc = match output.encode.encoder {
+            Encoder::Cpu => "libx264",
+            Encoder::Gpu => "gpu",
+            Encoder::Auto => "auto",
+        };
+        let px = output
+            .encode
+            .pixel_format
+            .resolve(comp.background.is_transparent());
+        if px == "yuva420p"
+            && !super::compose::alpha_supported(output.encode.container, output.encode.codec)
+        {
+            push(&mut issues, IssueCode::PixelFormatUnsupported);
+        }
+        if matches!(px, "yuv444p" | "yuv420p10le") && enc == "gpu" {
+            push(&mut issues, IssueCode::PixelFormatUnsupported);
+        }
+        if output.encode.tune != Tune::None && output.encode.codec != Codec::H264 {
+            push(&mut issues, IssueCode::TuneUnsupported);
+        }
+        if output.encode.lossless && enc == "gpu" {
+            push(&mut issues, IssueCode::LosslessNeedsCpu);
         }
         if let RateControl::Crf(q) = output.encode.rate {
             let max = if output.encode.codec == Codec::Vp9 {

@@ -223,7 +223,7 @@ impl App {
         let input = resolve::PlanInput {
             source: r,
             sources: plan_sources,
-            source_fps: p.video.fps.max(30),
+            source_fps: p.video.fps.max(1),
             dir: p.directories[1].clone(),
             prefix: p.prefix.clone(),
             session,
@@ -231,6 +231,7 @@ impl App {
             source_mode: p.sources,
             merge_layout: p.merge_layout,
             vi: p.lang == crate::i18n::Language::Vi,
+            intermediate: p.video.intermediate,
         };
         match resolve::resolve(set, &input) {
             Ok(pl) => {

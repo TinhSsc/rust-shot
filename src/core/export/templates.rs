@@ -81,6 +81,7 @@ fn template_composition(fit: &str, anchor: [f32; 2]) -> Composition {
         zoom: 1.0,
         background,
         snap: true,
+        ..Default::default()
     };
     c.sanitize();
     c
@@ -203,6 +204,7 @@ fn template_output(
             rate: spec.rate,
             gop: spec.gop,
             encoder: Encoder::Auto,
+            ..Default::default()
         },
         audio: AudioDraft {
             mode: if out.audio == "off" {

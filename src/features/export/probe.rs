@@ -186,6 +186,7 @@ mod tests {
             temp: "t".into(),
             final_path: "f".into(),
             sources: Vec::new(),
+            ..Default::default()
         }
     }
 

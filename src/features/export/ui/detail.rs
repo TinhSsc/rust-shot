@@ -1,9 +1,10 @@
 use super::*;
 
-const RATIOS: [(&str, u32, u32); 5] = [
+const RATIOS: [(&str, u32, u32); 6] = [
     ("16:9", 1920, 1080),
     ("9:16", 1080, 1920),
     ("1:1", 1080, 1080),
+    ("4:3", 1440, 1080),
     ("4:5", 1080, 1350),
     ("21:9", 2560, 1080),
 ];
@@ -70,6 +71,7 @@ pub(crate) fn detail_page(ui: &mut Ui, a: &mut Ctx) -> Option<Action> {
             detail_video(ui, a, &p, index);
             ui.separator();
             detail_encode(ui, a, &p, index);
+            detail_encode_advanced(ui, a, &p, index);
             ui.separator();
             audio_fields(ui, a, &p, index);
             ui.separator();
@@ -147,10 +149,18 @@ fn detail_identity(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
 
 fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     let t = a.prefs.lang.text();
-    let current_ratio = a.prefs.export.draft.outputs[index].ratio.clone();
+    let out = &a.prefs.export.draft.outputs[index];
+    let current_ratio = out.ratio.clone();
+    let follow_source = out.follow_source;
     let mut picked_ratio: Option<String> = None;
     ui.horizontal(|ui| {
-        row_label(ui, p, t.frame_ratio);
+        row_label(ui, p, t.ratio);
+        if ui
+            .selectable_label(current_ratio == "source" && follow_source, t.source)
+            .clicked()
+        {
+            picked_ratio = Some("source".into());
+        }
         for (key, _, _) in RATIOS {
             if ui.selectable_label(current_ratio == key, key).clicked() {
                 picked_ratio = Some((*key).to_owned());
@@ -166,6 +176,51 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     if let Some(key) = picked_ratio {
         apply_detail_ratio(a, index, &key);
     }
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.resolution);
+        let mut picked: Option<Option<(u32, u32)>> = None;
+        let label = if a.prefs.export.draft.outputs[index].follow_source {
+            t.source.to_owned()
+        } else {
+            let o = &a.prefs.export.draft.outputs[index];
+            format!("{}×{}", o.width, o.height)
+        };
+        combo("detail-resolution")
+            .selected_text(label)
+            .width(150.)
+            .show_ui(ui, |ui| {
+                let o = &a.prefs.export.draft.outputs[index];
+                if ui.selectable_label(o.follow_source, t.source).clicked() {
+                    picked = Some(None);
+                }
+                for (w, h) in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)] {
+                    if ui
+                        .selectable_label(
+                            !o.follow_source && o.width == w && o.height == h,
+                            format!("{w}×{h}"),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(Some((w, h)));
+                    }
+                }
+            });
+        if let Some(size) = picked {
+            let out = &mut a.prefs.export.draft.outputs[index];
+            match size {
+                None => {
+                    out.follow_source = true;
+                    out.ratio = "source".into();
+                }
+                Some((w, h)) => {
+                    out.follow_source = false;
+                    out.width = w;
+                    out.height = h;
+                    out.ratio = crate::core::export::catalog::ratio_label(w, h);
+                }
+            }
+        }
+    });
     ui.horizontal(|ui| {
         row_label(ui, p, t.size_fps);
         let out = &mut a.prefs.export.draft.outputs[index];
@@ -191,7 +246,7 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
         }
         ui.add_space(6.);
         if ui
-            .add(DragValue::new(&mut fps).range(1..=120).speed(1.))
+            .add(DragValue::new(&mut fps).range(1..=240).speed(1.))
             .changed()
         {
             out.fps = fps;
@@ -199,6 +254,23 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
         }
         ui.label("FPS");
         ui.checkbox(&mut out.fps_source, t.source);
+    });
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.scale_filter);
+        let mut picked = a.prefs.export.draft.outputs[index].comp().scale;
+        combo("detail-scale")
+            .selected_text(picked.label(vi(a)))
+            .width(170.)
+            .show_ui(ui, |ui| {
+                for f in ScaleFilter::all() {
+                    ui.selectable_value(&mut picked, f, f.label(vi(a)));
+                }
+            });
+        if picked != a.prefs.export.draft.outputs[index].comp().scale {
+            let mut comp = a.prefs.export.draft.outputs[index].comp();
+            comp.scale = picked;
+            a.prefs.export.draft.outputs[index].set_comp(comp);
+        }
     });
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
@@ -209,7 +281,7 @@ fn detail_encode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     let mut picked = current;
     ui.horizontal(|ui| {
         row_label(ui, p, t.quality);
-        for q in Quality::all() {
+        for q in Quality::all_quick() {
             if ui.selectable_label(current == q, q.label(vi(a))).clicked() {
                 picked = q;
             }
@@ -299,5 +371,155 @@ fn apply_detail_ratio(a: &mut Ctx, index: usize, key: &str) {
     } else {
         out.ratio = "custom".into();
     }
+    a.export.issues = validate::validate(&a.prefs.export.draft);
+}
+
+fn detail_encode_advanced(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    let t = a.prefs.lang.text();
+    let out = &a.prefs.export.draft.outputs[index];
+    let codec = out.encode.codec;
+    let encoder = out.encode.encoder;
+    let current_preset = out.encode.preset;
+    let cpu_used = out.encode.cpu_used;
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.speed_preset);
+        let options: Vec<SpeedPreset> = if codec == Codec::Vp9 {
+            SpeedPreset::vp9_presets().to_vec()
+        } else if encoder == Encoder::Gpu {
+            SpeedPreset::nvenc_presets().to_vec()
+        } else {
+            SpeedPreset::cpu_presets().to_vec()
+        };
+        let mut picked = None;
+        combo("detail-preset")
+            .selected_text(current_preset.label(vi(a)))
+            .width(150.)
+            .show_ui(ui, |ui| {
+                for s in options {
+                    if ui
+                        .selectable_label(current_preset == s, s.label(vi(a)))
+                        .clicked()
+                    {
+                        picked = Some(s);
+                    }
+                }
+            });
+        if let Some(s) = picked {
+            a.prefs.export.draft.outputs[index].encode.preset = s;
+            a.prefs.export.draft.outputs[index].mark_custom();
+        }
+        if codec == Codec::Vp9 {
+            ui.label("cpu-used");
+            let mut used = cpu_used;
+            if ui
+                .add(DragValue::new(&mut used).range(0..=8).speed(1.))
+                .changed()
+            {
+                a.prefs.export.draft.outputs[index].encode.cpu_used = used;
+            }
+        }
+    });
+    if codec == Codec::H264 {
+        let mut picked_tune = a.prefs.export.draft.outputs[index].encode.tune;
+        ui.horizontal(|ui| {
+            row_label(ui, p, t.tune);
+            combo("detail-tune")
+                .selected_text(picked_tune.label(vi(a)))
+                .width(150.)
+                .show_ui(ui, |ui| {
+                    for tune in Tune::all() {
+                        ui.selectable_value(&mut picked_tune, tune, tune.label(vi(a)));
+                    }
+                });
+        });
+        if picked_tune != a.prefs.export.draft.outputs[index].encode.tune {
+            a.prefs.export.draft.outputs[index].encode.tune = picked_tune;
+            a.prefs.export.draft.outputs[index].mark_custom();
+        }
+    }
+    let mut picked_px = a.prefs.export.draft.outputs[index].encode.pixel_format;
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.pixel_format);
+        combo("detail-pixel")
+            .selected_text(picked_px.label(vi(a)))
+            .width(170.)
+            .show_ui(ui, |ui| {
+                for px in PixelFormat::all() {
+                    ui.selectable_value(&mut picked_px, px, px.label(vi(a)));
+                }
+            });
+    });
+    if picked_px != a.prefs.export.draft.outputs[index].encode.pixel_format {
+        a.prefs.export.draft.outputs[index].encode.pixel_format = picked_px;
+        a.prefs.export.draft.outputs[index].mark_custom();
+    }
+    let mut picked_profile = a.prefs.export.draft.outputs[index].encode.profile;
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.profile);
+        combo("detail-profile")
+            .selected_text(picked_profile.label(vi(a)))
+            .width(150.)
+            .show_ui(ui, |ui| {
+                for prof in if codec == Codec::Vp9 {
+                    Profile::vp9().to_vec()
+                } else {
+                    Profile::h264().to_vec()
+                } {
+                    ui.selectable_value(&mut picked_profile, prof, prof.label(vi(a)));
+                }
+            });
+    });
+    if picked_profile != a.prefs.export.draft.outputs[index].encode.profile {
+        a.prefs.export.draft.outputs[index].encode.profile = picked_profile;
+        a.prefs.export.draft.outputs[index].mark_custom();
+    }
+    let mut lossless = a.prefs.export.draft.outputs[index].encode.lossless;
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.lossless);
+        if ui.checkbox(&mut lossless, "").changed() {
+            let out = &mut a.prefs.export.draft.outputs[index];
+            out.encode.lossless = lossless;
+            if lossless {
+                out.encode.rate = RateControl::Crf(0);
+                out.encode.encoder = Encoder::Cpu;
+            }
+            out.mark_custom();
+        }
+    });
+    ui.separator();
+    if ui.button(t.max_quality).clicked() {
+        apply_max_quality(a, index);
+    }
+    ui.label(RichText::new(t.max_quality_hint).size(11.).color(p.muted));
+    if a.prefs.export.draft.outputs[index].encode.lossless
+        || matches!(
+            a.prefs.export.draft.outputs[index].encode.preset,
+            SpeedPreset::Slow | SpeedPreset::Slower | SpeedPreset::Veryslow
+        )
+    {
+        ui.label(
+            RichText::new(t.intermediate_warning)
+                .size(11.)
+                .color(p.warning),
+        );
+    }
+    a.export.issues = validate::validate(&a.prefs.export.draft);
+}
+
+fn apply_max_quality(a: &mut Ctx, index: usize) {
+    let out = &mut a.prefs.export.draft.outputs[index];
+    out.follow_source = true;
+    out.ratio = "source".into();
+    out.encode.rate = RateControl::Crf(12);
+    out.encode.lossless = false;
+    out.encode.preset = SpeedPreset::Slow;
+    out.encode.pixel_format = PixelFormat::Yuv444p;
+    out.encode.encoder = Encoder::Cpu;
+    out.encode.tune = Tune::None;
+    let mut comp = out.comp();
+    comp.scale = ScaleFilter::Lanczos;
+    out.set_comp(comp);
+    out.mark_custom();
+    a.prefs.video.intermediate = Intermediate::Lossless;
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }

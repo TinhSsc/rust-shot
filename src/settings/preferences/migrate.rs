@@ -82,7 +82,7 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
     v.keys = keys;
     v.enabled = enabled;
     v.export.version = crate::core::export::VERSION;
-    if !matches!(v.video.fps, 30 | 60) {
+    if !(1..=240).contains(&v.video.fps) {
         v.video.fps = 30
     }
     if !matches!(v.format.as_str(), "png" | "jpg" | "webp") {

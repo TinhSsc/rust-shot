@@ -1,3 +1,4 @@
+use super::ScaleFilter;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -79,6 +80,8 @@ pub struct Composition {
     pub zoom: f32,
     pub background: Background,
     pub snap: bool,
+    #[serde(default)]
+    pub scale: ScaleFilter,
 }
 impl Default for Composition {
     fn default() -> Self {
@@ -88,6 +91,7 @@ impl Default for Composition {
             zoom: 1.0,
             background: Background::default(),
             snap: true,
+            scale: ScaleFilter::Bicubic,
         }
     }
 }

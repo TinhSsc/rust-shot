@@ -62,6 +62,7 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
         session_id: input.session.clone(),
         source,
         sources,
+        intermediate: input.intermediate,
         capture_fps,
         mode,
         outputs,
@@ -164,11 +165,23 @@ fn output_shape(draft: &OutputDraft, sw: u32, sh: u32, input: &PlanInput) -> Out
         .known()
         .unwrap_or((sw.max(2), sh.max(2)));
     let fps = if draft.fps_source {
-        input.source_fps.clamp(1, 120)
+        input.source_fps.clamp(1, 240)
     } else {
-        draft.fps.clamp(1, 120)
+        draft.fps.clamp(1, 240)
     };
-    let encoder = pick_encoder(draft.encode.codec, draft.encode.encoder, &input.probe).to_owned();
+    let lossless = draft.encode.lossless
+        || draft.quality == Quality::Lossless
+        || matches!(draft.encode.rate, RateControl::Crf(0));
+    let encoder = if lossless {
+        if draft.encode.codec == Codec::Vp9 {
+            "libvpx-vp9"
+        } else {
+            "libx264"
+        }
+        .to_owned()
+    } else {
+        pick_encoder(draft.encode.codec, draft.encode.encoder, &input.probe).to_owned()
+    };
     let (rate, video_kbps) = effective_rate(draft, width, height, fps, &encoder);
     let gop = if draft.encode.gop == 0 {
         fps * 2
@@ -260,6 +273,14 @@ fn build_plan(
         encoder: shape.encoder,
         rate: shape.rate,
         gop: shape.gop,
+        preset: draft.encode.preset,
+        cpu_used: draft.encode.cpu_used,
+        tune: draft.encode.tune,
+        pixel_format: draft.encode.pixel_format,
+        profile: draft.encode.profile,
+        lossless: draft.encode.lossless
+            || draft.quality == Quality::Lossless
+            || matches!(draft.encode.rate, RateControl::Crf(0)),
         composition,
         alpha,
         graph,

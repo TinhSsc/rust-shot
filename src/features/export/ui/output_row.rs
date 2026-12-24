@@ -130,7 +130,10 @@ fn output_quality_chips(ui: &mut Ui, a: &mut Ctx, index: usize) {
             picked = q;
         }
     }
-    if !matches!(current, Quality::High | Quality::Standard | Quality::Saving) {
+    if !matches!(
+        current,
+        Quality::High | Quality::Standard | Quality::Saving | Quality::Extreme | Quality::Lossless
+    ) {
         ui.label(RichText::new(current.label(vi(a))).size(12.));
     }
     if picked != current {
