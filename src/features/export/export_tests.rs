@@ -305,7 +305,8 @@ fn add_menu_lists_presets_and_adds_output() {
     let mut s = export_page_state();
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let add = text_rect(&out, "+ Thêm đầu ra").center();
-    let (out, _) = click_at(&ctx, &mut s, add);
+    click_at(&ctx, &mut s, add);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
     for want in ["Cấu hình sẵn", "YouTube 16:9", "Tùy chỉnh…"] {
         assert!(all.iter().any(|t| t == want), "missing {want:?}: {all:?}");
@@ -360,7 +361,8 @@ fn custom_menu_adds_then_cancel_restores_draft() {
     let mut s = export_page_state();
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let add = text_rect(&out, "+ Thêm đầu ra").center();
-    let (out, _) = click_at(&ctx, &mut s, add);
+    click_at(&ctx, &mut s, add);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
     let custom = text_rect(&out, "Tùy chỉnh…").center();
     click_at(&ctx, &mut s, custom);
     assert_eq!(s.export.view, crate::ui::toolbar::ExportView::Detail);
@@ -383,7 +385,8 @@ fn i18n_export_output_menu_labels_follow_language() {
     assert!(all.iter().any(|t| t == "+ Add output"), "{all:?}");
     assert!(all.iter().any(|t| t == "Outputs"), "{all:?}");
     let add = text_rect(&out, "+ Add output").center();
-    let (out, _) = click_at(&ctx, &mut s, add);
+    click_at(&ctx, &mut s, add);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
     let all = texts(&out);
     assert!(all.iter().any(|t| t == "Presets"), "{all:?}");
     assert!(all.iter().any(|t| t == "Custom…"), "{all:?}");
