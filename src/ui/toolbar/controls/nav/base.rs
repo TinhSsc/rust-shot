@@ -212,18 +212,16 @@ impl Nav<'_> {
             a.idle_since = None;
         }
         let instant = self.static_icons || self.moving || self.reduce;
-        let icon = if a.folded {
-            Icon::ChevronRight
-        } else {
-            Icon::ChevronLeft
-        };
-        icon.paint_state(
+        let target = if a.folded { 0. } else { 1. };
+        let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
+        Icon::paint_morph(
             self.ui,
-            Id::new("nav.fold.icon"),
+            Icon::ChevronRight,
+            Icon::ChevronLeft,
+            t,
             self.at(x),
             self.p.text,
             20.,
-            instant,
         );
     }
     pub(crate) fn utilities(&mut self, a: &mut State, x: f32, alpha: f32) {

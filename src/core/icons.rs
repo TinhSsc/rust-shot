@@ -142,6 +142,17 @@ impl Icon {
                 Rect::from_center_size(snapped, Vec2::splat(px as f32 / ppp)),
             );
     }
+    pub(crate) fn paint_morph(
+        ui: &Ui,
+        from: Icon,
+        to: Icon,
+        t: f32,
+        center: Pos2,
+        color: Color32,
+        size: f32,
+    ) {
+        crate::core::icon_morph::paint(ui, from, to, t, center, color, size);
+    }
     pub(crate) fn paint_state(
         self,
         ui: &Ui,
