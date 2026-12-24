@@ -182,7 +182,7 @@ fn paint_state_headless_draws_transitions_and_snaps() {
                 };
                 current.paint_state(ui, Id::new("t.state"), center, Color32::WHITE, 20.0, false);
                 current.paint_state(ui, Id::new("t.snap"), center, Color32::WHITE, 20.0, true);
-                Icon::paint_morph(
+                super::paint(
                     ui,
                     Icon::Play,
                     Icon::Pause,
