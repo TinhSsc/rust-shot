@@ -32,6 +32,27 @@ fn scroll_to_top(ctx: &Context, s: &mut State) {
     }
 }
 
+fn frame_with_visible(ctx: &Context, s: &mut State, want: &str) -> Vec<String> {
+    scroll_to_top(ctx, s);
+    for _ in 0..12 {
+        let (out, _) = frame(
+            ctx,
+            s,
+            vec![Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., -240.),
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        if let Some(r) = find_text(&out, want) {
+            if r.center().y > 100. && r.center().y < 430. {
+                return texts(&out);
+            }
+        }
+    }
+    panic!("text {want:?} not visible after scrolling");
+}
+
 fn settings_state(lang: Language, group: usize) -> (Context, State) {
     let ctx = Context::default();
     setup(&ctx);
@@ -139,19 +160,17 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     assert!(all.iter().any(|t| t == "Đếm ngược"));
     assert!(all.iter().any(|t| t == "Quay con trỏ"));
     assert!(all.iter().any(|t| t == "Cấu hình xuất…"));
-    scroll_to_top(&ctx, &mut s);
-    let _ = scroll_until(&ctx, &mut s, "Đếm ngược");
-    let (one, _) = frame(&ctx, &mut s, vec![]);
-    let one_texts = texts(&one);
+    let countdown_frame = frame_with_visible(&ctx, &mut s, "Đếm ngược");
     assert_eq!(
-        one_texts
+        countdown_frame
             .iter()
             .filter(|t| t.as_str() == "Đếm ngược")
             .count(),
         1
     );
+    let cursor_frame = frame_with_visible(&ctx, &mut s, "Quay con trỏ");
     assert_eq!(
-        one_texts
+        cursor_frame
             .iter()
             .filter(|t| t.as_str() == "Quay con trỏ")
             .count(),
