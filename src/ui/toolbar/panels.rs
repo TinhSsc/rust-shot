@@ -1,4 +1,4 @@
-﻿use super::motion;
+use super::motion;
 use super::*;
 mod menus;
 mod notice;
@@ -82,7 +82,16 @@ pub(crate) fn combo(id_salt: impl std::hash::Hash) -> ComboBox {
         } else {
             Icon::ChevronDown
         };
-        icon.paint(ui, rect.center(), visuals.fg_stroke.color, 13.);
+        let instant = ui.style().animation_time <= 0.;
+        let key = (rect.center().x.to_bits(), rect.center().y.to_bits());
+        icon.paint_state(
+            ui,
+            eframe::egui::Id::new(("combo.chevron", key)),
+            rect.center(),
+            visuals.fg_stroke.color,
+            13.,
+            instant,
+        );
     })
 }
 pub(crate) fn collapsing(
@@ -101,11 +110,18 @@ pub(crate) fn collapsing(
             } else {
                 Icon::ChevronRight
             };
-            icon.paint(
+            let instant = ui.style().animation_time <= 0.;
+            let key = (
+                response.rect.center().x.to_bits(),
+                response.rect.center().y.to_bits(),
+            );
+            icon.paint_state(
                 ui,
+                eframe::egui::Id::new(("collapsing.chevron", key)),
                 response.rect.center(),
                 if response.hovered() { p.blue } else { p.muted },
                 14.,
+                instant,
             );
         })
 }

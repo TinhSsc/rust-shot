@@ -140,6 +140,20 @@ impl Nav<'_> {
         enabled: bool,
         alpha: f32,
     ) -> bool {
+        self.tool_angle(key, x, icon, tip, on, enabled, alpha, 0.0)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn tool_angle(
+        &mut self,
+        key: &str,
+        x: f32,
+        icon: Icon,
+        tip: &str,
+        on: bool,
+        enabled: bool,
+        alpha: f32,
+        angle: f32,
+    ) -> bool {
         let r = self.slot(x, 32.);
         let hit = self.button_visual(
             key,
@@ -155,7 +169,19 @@ impl Nav<'_> {
         );
         #[cfg(debug_assertions)]
         trace::tool(icon, on, enabled && self.interactive(r, alpha, enabled));
-        icon.paint(self.ui, r.center(), hit.fg, 20.);
+        if angle.abs() > 1e-4 {
+            icon.paint_rotated(self.ui, r.center(), hit.fg, 20., angle);
+        } else {
+            let instant = self.static_icons || self.moving || self.reduce;
+            icon.paint_state(
+                self.ui,
+                Id::new(("tool.icon", key)),
+                r.center(),
+                hit.fg,
+                20.,
+                instant,
+            );
+        }
         hit.clicked
     }
     pub(crate) fn spinner(&self, x: f32, alpha: f32) {
@@ -188,21 +214,28 @@ impl Nav<'_> {
         let instant = self.static_icons || self.moving || self.reduce;
         let target = if a.folded { 0. } else { 1. };
         let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
-        Icon::ChevronLeft.paint_rotated(
+        Icon::paint_morph(
             self.ui,
+            Icon::ChevronRight,
+            Icon::ChevronLeft,
+            t,
             self.at(x),
             self.p.text,
             20.,
-            (1. - t) * std::f32::consts::PI,
         );
     }
     pub(crate) fn utilities(&mut self, a: &mut State, x: f32, alpha: f32) {
         let t = a.prefs.lang.text();
+        let open = if a.panel == Panel::Settings { 1. } else { 0. };
+        let instant = self.static_icons || self.moving || self.reduce;
+        let gear = motion::tween_to(self.ui.ctx(), Id::new("gear.turn"), open, open, instant)
+            * std::f32::consts::FRAC_PI_2;
         for (dx, icon, tip, panel, key) in [
             (0., Icon::Folder, t.folders, Panel::FolderMenu, "folder"),
             (36., Icon::Settings, t.options, Panel::Settings, "settings"),
         ] {
-            if self.tool(key, x + dx, icon, tip, a.panel == panel, true, alpha) {
+            let angle = if panel == Panel::Settings { gear } else { 0. };
+            if self.tool_angle(key, x + dx, icon, tip, a.panel == panel, true, alpha, angle) {
                 a.panel(panel);
             }
             if panel == Panel::Settings && a.update.has_update() {

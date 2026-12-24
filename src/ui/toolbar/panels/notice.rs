@@ -86,7 +86,15 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     } else {
         pos2(card.left() + 25., y)
     };
-    icon.paint(ui, center, color, 20.);
+    let icon_instant = ui.style().animation_time <= 0.;
+    icon.paint_reveal_once(
+        ui,
+        eframe::egui::Id::new(("notice.icon", notice_id, icon as u8)),
+        center,
+        color,
+        20.,
+        icon_instant,
+    );
 
     let mut right = card.right() - 45.;
     let mut command = None;

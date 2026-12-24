@@ -124,7 +124,20 @@ fn row_clear_reset(
         dim(p.muted)
     };
     Icon::Close.paint(ui, clear_center, clear_color, 14.);
-    Icon::Reset.paint(ui, reset_center, reset_color, 14.);
+    let reset_instant = ui.style().animation_time <= 0.;
+    Icon::Reset.paint_turn_once(
+        ui,
+        eframe::egui::Id::new((
+            "shortcut.reset.icon",
+            reset_center.x.to_bits(),
+            reset_center.y.to_bits(),
+        )),
+        reset_center,
+        reset_color,
+        14.,
+        reset.clicked(),
+        reset_instant,
+    );
 }
 
 struct RowParts {

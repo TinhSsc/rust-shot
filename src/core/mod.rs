@@ -5,6 +5,7 @@ pub(crate) mod anim_report;
 pub mod clock;
 pub mod export;
 pub mod ffmpeg;
+pub mod icon_morph;
 pub mod icons;
 pub mod layout;
 pub mod net;
