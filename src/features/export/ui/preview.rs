@@ -264,7 +264,7 @@ mod tests {
         let ctx = Context::default();
         let tex = ctx.load_texture(
             "preview-test",
-            ColorImage::new([2, 2], Color32::WHITE),
+            ColorImage::new([2, 2], Color32::TRANSPARENT),
             TextureOptions::LINEAR,
         );
         let mut cache = PreviewTextures::default();

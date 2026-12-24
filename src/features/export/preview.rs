@@ -118,12 +118,16 @@ fn cover_crop(source: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
 /// same clamped-border window (`[x-r, x+r]`) as the naive convolution.
 fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> Vec<[f32; 3]> {
     let mut dst = vec![[0f32; 3]; w * h];
-    let (len, stride) = if horizontal { (w, 1) } else { (h, w) };
+    let (len, lines, idx) = if horizontal {
+        (w, h, |line: usize, i: usize| line * w + i)
+    } else {
+        (h, w, |line: usize, i: usize| i * w + line)
+    };
     let mut prefix = vec![[0f32; 3]; len + 1];
-    for line in 0..if horizontal { h } else { w } {
+    for line in 0..lines {
         prefix[0] = [0.; 3];
         for i in 0..len {
-            let p = src[line * stride + i * if horizontal { 1 } else { w }];
+            let p = src[idx(line, i)];
             let prev = prefix[i];
             prefix[i + 1] = [prev[0] + p[0], prev[1] + p[1], prev[2] + p[2]];
         }
@@ -133,8 +137,7 @@ fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> 
             let n = (hi - lo + 1) as f32;
             let a = prefix[lo];
             let b = prefix[hi + 1];
-            dst[line * stride + i * if horizontal { 1 } else { w }] =
-                [(b[0] - a[0]) / n, (b[1] - a[1]) / n, (b[2] - a[2]) / n];
+            dst[idx(line, i)] = [(b[0] - a[0]) / n, (b[1] - a[1]) / n, (b[2] - a[2]) / n];
         }
     }
     dst
