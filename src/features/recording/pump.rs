@@ -20,7 +20,7 @@ pub(super) fn writer(
     let mut failed = false;
     let mut early = None;
     let catchup = (fps as u64) * 3;
-    loop {
+    'outer: loop {
         if let Ok(Some(status)) = child.try_wait() {
             failed = true;
             early = Some(status);
@@ -62,7 +62,7 @@ pub(super) fn writer(
                     break;
                 }
                 if control.snapshot().stopped {
-                    break;
+                    break 'outer;
                 }
                 if due - written > catchup && written > 0 {
                     written = due - catchup;
@@ -200,5 +200,42 @@ mod tests {
         assert!(failed);
         assert!(control.snapshot().stopped);
         assert!(elapsed < Duration::from_millis(200));
+    }
+    #[test]
+    fn writer_exits_promptly_when_stopped_with_catchup_backlog() {
+        struct SlowPipe;
+        impl Write for SlowPipe {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                thread::sleep(Duration::from_millis(25));
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut child = Command::new("cmd")
+            .args(["/C", "ping", "-n", "2", "127.0.0.1"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let feed = Arc::new(Feed::new());
+        feed.publish_bytes(1, &[1u8; 16]);
+        let control = Control::default();
+        control.begin();
+        let stopper = control.clone();
+        let guard = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(150));
+            stopper.stop();
+        });
+        let started = Instant::now();
+        writer(feed, control.clone(), SlowPipe, child, 60);
+        let elapsed = started.elapsed();
+        guard.join().unwrap();
+        assert!(
+            elapsed < Duration::from_secs(3),
+            "writer must not spin after stop (took {elapsed:?})"
+        );
     }
 }
