@@ -21,9 +21,11 @@ mod problem_popover;
 mod row;
 mod row_paint;
 mod search;
-mod state;
 mod toast;
 
+pub use crate::ui::toolbar::shortcuts::{
+    Capture, Popover, ScFilter, ShortcutUi, Toast, ToastKind, Undo,
+};
 pub(crate) use actions::*;
 pub(crate) use capture::*;
 pub(crate) use overlays::*;
@@ -35,7 +37,6 @@ pub(crate) use problem_popover::*;
 pub(crate) use row::*;
 pub(crate) use row_paint::*;
 pub(crate) use search::*;
-pub use state::{Capture, Popover, ScFilter, ShortcutUi, Toast, ToastKind, Undo};
 pub(crate) use toast::*;
 
 pub struct Ctx<'a> {

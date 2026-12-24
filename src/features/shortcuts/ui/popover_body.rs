@@ -9,7 +9,7 @@ pub(crate) fn popover_body(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, pop: Po
             enable,
         } => conflict_popover(ui, a, p, id, staged, other, enable),
         Popover::RestoreConflict { id, staged, other } => {
-            restore_popover(ui, a, p, id, staged, other)
+            conflict_popover(ui, a, p, id, staged, other, false)
         }
         Popover::External {
             id,
@@ -81,56 +81,6 @@ fn conflict_popover(
             .clicked()
         {
             overwrite_now(a, id, other, staged, enable);
-        }
-        if ui
-            .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))
-            .clicked()
-        {
-            close = true;
-        }
-    });
-    close
-}
-
-fn restore_popover(
-    ui: &mut Ui,
-    a: &mut Ctx,
-    p: &theme::Palette,
-    id: Id,
-    staged: Binding,
-    other: Id,
-) -> bool {
-    let vi = a.prefs.lang == Language::Vi;
-    let mut close = false;
-    title(ui, p, crate::i18n::text(vi).shortcut_already_in_use);
-    chips(ui, p, staged);
-    ui.label(
-        RichText::new(crate::i18n::text(vi).currently_assigned_to)
-            .size(11.5)
-            .color(p.muted),
-    );
-    ui.add_space(4.);
-    who(ui, p, a, other);
-    ui.add_space(6.);
-    ui.horizontal_wrapped(|ui| {
-        if ui
-            .button(RichText::new(crate::i18n::text(vi).go_to).size(11.5))
-            .clicked()
-        {
-            goto(a, other);
-        }
-        if ui
-            .add(
-                Button::new(
-                    RichText::new(crate::i18n::text(vi).overwrite)
-                        .size(11.5)
-                        .color(p.on_accent),
-                )
-                .fill(p.blue),
-            )
-            .clicked()
-        {
-            overwrite_now(a, id, other, staged, false);
         }
         if ui
             .button(RichText::new(crate::i18n::text(vi).cancel_2).size(11.5))

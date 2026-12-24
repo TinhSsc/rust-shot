@@ -127,15 +127,22 @@ fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> 
             i * w + line
         }
     };
-    let n = (2 * r + 1) as f32;
+    let n = (2 * r + 1) as f64;
     let last = len as i64 - 1;
-    let mut prefix = vec![[0f32; 3]; len + 1];
+    // f64 prefix sums avoid catastrophic cancellation in `b - a` when the
+    // window sits on a large accumulated sum (f32 could land one ULP below an
+    // integer and truncate down in the naive-convolution comparison).
+    let mut prefix = vec![[0f64; 3]; len + 1];
     for line in 0..lines {
         prefix[0] = [0.; 3];
         for i in 0..len {
             let p = src[idx(line, i)];
             let prev = prefix[i];
-            prefix[i + 1] = [prev[0] + p[0], prev[1] + p[1], prev[2] + p[2]];
+            prefix[i + 1] = [
+                prev[0] + p[0] as f64,
+                prev[1] + p[1] as f64,
+                prev[2] + p[2] as f64,
+            ];
         }
         let first_px = src[idx(line, 0)];
         let last_px = src[idx(line, len - 1)];
@@ -145,13 +152,13 @@ fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> 
             let hi = (i64 + r).min(last) as usize;
             let a = prefix[lo];
             let b = prefix[hi + 1];
-            let left_edge = (r - i64).max(0) as f32;
-            let right_edge = (i64 + r - last).max(0) as f32;
-            dst[idx(line, i)] = [
-                (b[0] - a[0] + left_edge * first_px[0] + right_edge * last_px[0]) / n,
-                (b[1] - a[1] + left_edge * first_px[1] + right_edge * last_px[1]) / n,
-                (b[2] - a[2] + left_edge * first_px[2] + right_edge * last_px[2]) / n,
-            ];
+            let left_edge = (r - i64).max(0) as f64;
+            let right_edge = (i64 + r - last).max(0) as f64;
+            let out = |c: usize| {
+                ((b[c] - a[c] + left_edge * first_px[c] as f64 + right_edge * last_px[c] as f64)
+                    / n) as f32
+            };
+            dst[idx(line, i)] = [out(0), out(1), out(2)];
         }
     }
     dst
