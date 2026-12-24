@@ -118,10 +118,13 @@ fn cover_crop(source: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
 /// same clamped-border window (`[x-r, x+r]`) as the naive convolution.
 fn blur_pass(src: &[[f32; 3]], w: usize, h: usize, r: i64, horizontal: bool) -> Vec<[f32; 3]> {
     let mut dst = vec![[0f32; 3]; w * h];
-    let (len, lines, idx): (usize, usize, fn(usize, usize) -> usize) = if horizontal {
-        (w, h, |line, i| line * w + i)
-    } else {
-        (h, w, |line, i| i * w + line)
+    let (len, lines) = if horizontal { (w, h) } else { (h, w) };
+    let idx = |line: usize, i: usize| {
+        if horizontal {
+            line * w + i
+        } else {
+            i * w + line
+        }
     };
     let mut prefix = vec![[0f32; 3]; len + 1];
     for line in 0..lines {
