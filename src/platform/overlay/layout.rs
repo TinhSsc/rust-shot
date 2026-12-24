@@ -58,7 +58,7 @@ impl Overlay {
             wanted_hint_on: false,
             wanted_hint_text: String::new(),
             wanted_selection: None,
-            wanted_others: Vec::new(),
+            wanted_others: [None; 8],
             visible: false,
             published_active: None,
             published_passive: None,

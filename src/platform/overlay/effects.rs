@@ -201,7 +201,7 @@ pub(super) fn active_unchanged(
 pub(super) fn active_unchanged_multi(
     published: Option<&PublishedActive>,
     selection: Option<Region>,
-    others: &[Region],
+    others: &[Option<Region>],
     dragging: bool,
     phase: usize,
     opacity: u8,
@@ -210,7 +210,7 @@ pub(super) fn active_unchanged_multi(
 ) -> bool {
     published.is_some_and(|p| {
         p.selection == selection
-            && p.others == others
+            && p.layout.others == *others
             && p.dragging == dragging
             && p.phase == phase
             && p.opacity == opacity
@@ -312,7 +312,7 @@ impl Overlay {
     fn build_active_layout(
         &mut self,
         selection: Option<Region>,
-        others: &[Region],
+        others: &[Option<Region>],
         hint_on: bool,
     ) -> render::ActiveLayout {
         let mut pill_extent = None;
@@ -344,7 +344,6 @@ impl Overlay {
     fn record_active(
         &mut self,
         selection: Option<Region>,
-        others: &[Region],
         dragging: bool,
         phase: usize,
         opacity: u8,
@@ -359,7 +358,6 @@ impl Overlay {
         };
         self.published_active = Some(PublishedActive {
             selection,
-            others: others.to_vec(),
             dragging,
             phase,
             opacity,
@@ -392,7 +390,7 @@ impl Overlay {
             return;
         }
         let selection = self.wanted_selection;
-        let others = self.wanted_others.clone();
+        let others = self.wanted_others;
         let dragging = self.fx.dragging;
         let phase = if dragging { self.fx.phase } else { 0 };
         let opacity = self.fx.opacity;
@@ -427,7 +425,7 @@ impl Overlay {
                     && p.dragging == dragging
                     && p.phase == phase
                     && p.selection == selection
-                    && p.others == others
+                    && p.layout.others == others
                     && p.hint_on == hint_on
                     && (!hint_on || p.hint_text == self.wanted_hint_text)
             })
@@ -436,9 +434,7 @@ impl Overlay {
             let layout = self.published_active.as_ref().unwrap().layout.clone();
             let ok = publish_layered(self.input.0, self.screen, self.canvas.dc, opacity, None);
             if ok {
-                self.record_active(
-                    selection, &others, dragging, phase, opacity, hint_on, layout,
-                );
+                self.record_active(selection, dragging, phase, opacity, hint_on, layout);
             } else {
                 self.active_valid = false;
             }
@@ -447,9 +443,7 @@ impl Overlay {
         let layout = self.build_active_layout(selection, &others, hint_on);
         let (dirty, dirty_full) = self.active_dirty(&layout, dragging, opacity, full);
         if !dirty_full && render::is_empty(dirty) {
-            self.record_active(
-                selection, &others, dragging, phase, opacity, hint_on, layout,
-            );
+            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
             return;
         }
         {
@@ -478,9 +472,7 @@ impl Overlay {
         );
         if ok {
             self.active_valid = true;
-            self.record_active(
-                selection, &others, dragging, phase, opacity, hint_on, layout,
-            );
+            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
         } else {
             self.active_valid = false;
         }
@@ -651,10 +643,11 @@ impl Overlay {
 
     pub fn selections(&mut self, r: Option<Region>, others: &[Region]) {
         self.wanted_selection = r;
-        if self.wanted_others != others {
-            self.wanted_others.clear();
-            self.wanted_others.extend_from_slice(others);
+        let mut next = [None; 8];
+        for (slot, area) in others.iter().take(next.len()).enumerate() {
+            next[slot] = Some(*area);
         }
+        self.wanted_others = next;
     }
 
     pub fn commit(&mut self) {

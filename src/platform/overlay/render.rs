@@ -4,10 +4,10 @@ use super::Effects;
 use crate::core::theme::native::{MASK_DIM, MASK_EDGE, MASK_HANDLE, PILL};
 use crate::Region;
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(super) struct ActiveLayout {
     pub selection: Option<Region>,
-    pub others: Vec<Region>,
+    pub others: [Option<Region>; 8],
     pub pill: Option<Region>,
     pub hint: Option<Region>,
     pub bounds: Region,
@@ -85,7 +85,7 @@ pub(super) fn active_layout(
 pub(super) fn active_layout_multi(
     screen: Region,
     selection: Option<Region>,
-    others_global: &[Region],
+    others_global: &[Option<Region>],
     scale: f32,
     pill_extent: Option<(i32, i32)>,
     hint_extent: Option<(i32, i32)>,
@@ -95,14 +95,18 @@ pub(super) fn active_layout_multi(
         return ActiveLayout::default();
     };
     let r = local(screen, global);
-    let others: Vec<Region> = others_global
-        .iter()
-        .map(|o| local(screen, *o))
-        .filter(|o| *o != r && !is_empty(*o))
-        .collect();
+    let mut others = [None; 8];
+    let mut slot = 0;
+    for o in others_global.iter().flatten() {
+        let local_o = local(screen, *o);
+        if local_o != r && !is_empty(local_o) && slot < others.len() {
+            others[slot] = Some(local_o);
+            slot += 1;
+        }
+    }
     let mut out = ActiveLayout {
         selection: Some(r),
-        others: others.clone(),
+        others,
         ..Default::default()
     };
     let pad_x = (10. * scale).round() as i32;
@@ -137,7 +141,7 @@ pub(super) fn active_layout_multi(
         });
     }
     let mut bounds = r;
-    for o in &others {
+    for o in others.iter().flatten() {
         bounds = union(bounds, *o);
     }
     if let Some(p) = out.pill {
@@ -180,7 +184,7 @@ pub(super) fn active_pixels(
             }
             mask::outline_clipped(pixels, stride, sel, MASK_EDGE, Some(phase), scale, dirty);
         }
-        for other in &layout.others {
+        for other in layout.others.iter().flatten() {
             mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
         }
         cut_exclusions(pixels, stride, scale, layout, dirty);
@@ -196,7 +200,7 @@ pub(super) fn active_pixels(
             if let Some(sel) = layout.selection {
                 mask::outline(pixels, stride, sel, MASK_HANDLE, None, scale);
             }
-            for other in &layout.others {
+            for other in layout.others.iter().flatten() {
                 mask::outline(pixels, stride, *other, MASK_EDGE, None, scale);
             }
         } else {
@@ -204,7 +208,7 @@ pub(super) fn active_pixels(
             if let Some(sel) = layout.selection {
                 mask::outline_clipped(pixels, stride, sel, MASK_HANDLE, None, scale, dirty);
             }
-            for other in &layout.others {
+            for other in layout.others.iter().flatten() {
                 mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
             }
         }
@@ -357,9 +361,9 @@ mod tests {
             w: 200,
             h: 120,
         };
-        let layout = active_layout_multi(screen, Some(a), &[b], 1.0, None, None);
+        let layout = active_layout_multi(screen, Some(a), &[Some(b)], 1.0, None, None);
         assert_eq!(layout.selection, Some(a));
-        assert_eq!(layout.others, vec![b]);
+        assert_eq!(layout.others[0], Some(b));
         assert!(layout.bounds.x <= 50 && layout.bounds.y <= 60);
         assert!(layout.bounds.x + layout.bounds.w >= 700);
         assert!(layout.bounds.y + layout.bounds.h >= 520);
