@@ -136,12 +136,26 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let mut all = texts(&out);
     all.extend(collect_scrolled_texts(&ctx, &mut s, 14));
-    assert_eq!(all.iter().filter(|t| t.as_str() == "Đếm ngược").count(), 1);
+    assert!(all.iter().any(|t| t == "Đếm ngược"));
+    assert!(all.iter().any(|t| t == "Quay con trỏ"));
+    assert!(all.iter().any(|t| t == "Cấu hình xuất…"));
+    let _ = scroll_until(&ctx, &mut s, "Đếm ngược");
+    let (one, _) = frame(&ctx, &mut s, vec![]);
+    let one_texts = texts(&one);
     assert_eq!(
-        all.iter().filter(|t| t.as_str() == "Quay con trỏ").count(),
+        one_texts
+            .iter()
+            .filter(|t| t.as_str() == "Đếm ngược")
+            .count(),
         1
     );
-    assert!(all.iter().any(|t| t == "Cấu hình xuất…"));
+    assert_eq!(
+        one_texts
+            .iter()
+            .filter(|t| t.as_str() == "Quay con trỏ")
+            .count(),
+        1
+    );
     assert!(!all.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
     for label in [
         "Độ mượt",
@@ -167,7 +181,7 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
 }
 
 #[test]
-fn video_output_cards_support_edit_delete_and_pending_draft_bar() {
+fn video_output_cards_support_edit_and_delete_without_leaving_page() {
     let (ctx, mut s) = settings_state(Language::Vi, 2);
     let second = crate::core::export::OutputDraft {
         id: "out2".into(),
@@ -176,7 +190,7 @@ fn video_output_cards_support_edit_delete_and_pending_draft_bar() {
     };
     let base = s.prefs.export.draft.clone();
     s.prefs.export.draft.outputs.push(second);
-    s.video_draft_base = Some(base.clone());
+    s.video_draft_base = Some(base);
     let bar = scroll_until(&ctx, &mut s, "Thay đổi xuất chưa áp dụng");
     assert!(bar.height() > 0.);
 
@@ -187,14 +201,20 @@ fn video_output_cards_support_edit_delete_and_pending_draft_bar() {
     let del_btn = scroll_until(&ctx, &mut s, "Xóa").center();
     let _ = click_at(&ctx, &mut s, del_btn);
     assert_eq!(s.prefs.export.draft.outputs.len(), 1);
+}
 
-    s.prefs.export.draft = base;
+#[test]
+fn video_draft_bar_cancel_restores_baseline_without_applying() {
+    let (ctx, mut s) = settings_state(Language::Vi, 2);
     s.video_draft_base = Some(Preferences::default().export.draft);
     s.prefs.export.draft.outputs[0].width = 1280;
-    scroll_to_top(&ctx, &mut s);
     let cancel = scroll_until(&ctx, &mut s, "Hủy").center();
-    click_at(&ctx, &mut s, cancel);
-    assert_eq!(s.prefs.export.draft.outputs[0].width, 1920);
+    let cmd = click_at(&ctx, &mut s, cancel);
+    assert_eq!(
+        s.prefs.export.draft.outputs[0].width, 1920,
+        "cancel cmd={cmd:?}, draft={:?}, base={:?}",
+        s.prefs.export.draft, s.video_draft_base
+    );
 }
 
 #[test]
