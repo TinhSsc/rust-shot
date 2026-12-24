@@ -83,6 +83,8 @@ pub enum Action {
     SetupApplied(Result<(), crate::core::update::UpdateError>),
     FfmpegPath(Option<PathBuf>),
     FfmpegOpDone(FfmpegOp, Result<PathBuf, String>),
+    FileTrashed(PathBuf, Result<(), String>),
+    FilePermanent(PathBuf, Result<(), String>),
     Error(String),
 }
 #[derive(Clone)]
@@ -488,7 +490,7 @@ impl Shell {
         tray_enabled: bool,
     ) -> Self {
         let t = lang.text();
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = mpsc::sync_channel(512);
         let bus = Bus {
             tx,
             ctx,

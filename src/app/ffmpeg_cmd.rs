@@ -30,7 +30,7 @@ impl App {
                 }
             }
             FfmpegOp::Reinstall => match result {
-                Ok(()) => self.ffmpeg_notice(),
+                Ok(_) => self.ffmpeg_notice(),
                 Err(e) => self.error(format!("{} · {e}", t.ffmpeg_reinstall_failed)),
             },
             FfmpegOp::UseCustom => match result {
@@ -63,14 +63,18 @@ impl App {
     fn ffmpeg_remove(&mut self) {
         let bus = self.shell.bus.clone();
         Self::dispatch(FfmpegOp::Remove, bus, || {
-            ffmpeg::remove_installed().map_err(|e| e.code().to_owned())
+            ffmpeg::remove_installed()
+                .map(|_| PathBuf::new())
+                .map_err(|e| e.code().to_owned())
         });
     }
 
     fn ffmpeg_reinstall(&mut self) {
         let bus = self.shell.bus.clone();
         Self::dispatch(FfmpegOp::Reinstall, bus, || {
-            ffmpeg::reinstall().map_err(|e| e.code().to_owned())
+            ffmpeg::reinstall()
+                .map(|_| PathBuf::new())
+                .map_err(|e| e.code().to_owned())
         });
     }
 

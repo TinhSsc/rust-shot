@@ -134,6 +134,17 @@ impl App {
                         .collect(),
                 );
             }
+            Action::FileTrashed(path, result) => match result {
+                Ok(()) => {
+                    self.drop_history_entry(&path);
+                    self.bar.permanent = None;
+                }
+                Err(_) => self.bar.permanent = Some(path),
+            },
+            Action::FilePermanent(path, result) => match result {
+                Ok(()) => self.drop_history_entry(&path),
+                Err(e) => self.error(e),
+            },
             Action::SetupApplied(result) => self.setup_applied(result),
             Action::FfmpegOpDone(op, result) => self.ffmpeg_op_done(op, result),
             Action::ExportImported(result) => self.apply_export_import(result),

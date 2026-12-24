@@ -123,6 +123,17 @@ pub fn silence_bytes(frames: u64) -> Vec<u8> {
     vec![0u8; frames as usize * BYTES_PER_FRAME]
 }
 
+fn write_silence(file: &mut File, frames: u64) -> std::io::Result<()> {
+    let chunk = silence_bytes(SAMPLE_RATE as u64 / 2);
+    let mut left = frames;
+    while left > 0 {
+        let n = left.min(SAMPLE_RATE as u64 / 2);
+        file.write_all(&chunk[..n as usize * BYTES_PER_FRAME])?;
+        left -= n;
+    }
+    Ok(())
+}
+
 pub fn silence_frames_needed(written: u64, elapsed: Duration) -> u64 {
     let target = (elapsed.as_secs_f64() * SAMPLE_RATE as f64) as u64;
     target.saturating_sub(written)
@@ -271,14 +282,7 @@ fn run_capture(
     // A source enabled mid-recording starts with silence up to the shared clock.
     let lead = silence_frames_needed(0, control.snapshot().elapsed);
     if lead > 0 {
-        let chunk = silence_bytes(SAMPLE_RATE as u64 / 2);
-        let mut left = lead;
-        while left > 0 {
-            let n = left.min(SAMPLE_RATE as u64 / 2);
-            file.write_all(&chunk[..n as usize * BYTES_PER_FRAME])
-                .map_err(|e| e.to_string())?;
-            left -= n;
-        }
+        write_silence(&mut file, lead).map_err(|e| e.to_string())?;
         written_frames = lead;
     }
     client.start_stream().map_err(|e| e.to_string())?;
@@ -314,8 +318,7 @@ fn run_capture(
         // Fill the gap from the shared recording clock so audio stays in sync.
         let gap = silence_frames_needed(written_frames, snap.elapsed);
         if gap > SILENCE_TOLERANCE_FRAMES {
-            let zeros = silence_bytes(gap);
-            file.write_all(&zeros).map_err(|e| e.to_string())?;
+            write_silence(&mut file, gap).map_err(|e| e.to_string())?;
             written_frames += gap;
             meter.set(source, 0.);
         }
@@ -324,8 +327,7 @@ fn run_capture(
     let _ = client.stop_stream();
     let tail = silence_frames_needed(written_frames, control.snapshot().elapsed);
     if tail > 0 {
-        file.write_all(&silence_bytes(tail))
-            .map_err(|e| e.to_string())?;
+        write_silence(&mut file, tail).map_err(|e| e.to_string())?;
         written_frames += tail;
     }
     let data_bytes = written_frames * BYTES_PER_FRAME as u64;

@@ -197,15 +197,13 @@ impl App {
             self.drop_history_entry(&path);
             return;
         }
-        match crate::platform::recycle::trash(&path) {
-            Ok(()) => {
-                self.drop_history_entry(&path);
-                self.bar.permanent = None;
-            }
-            Err(_) => {
-                self.bar.permanent = Some(path);
-            }
-        }
+        // SHFileOperationW can block on a slow or network-backed disk; never
+        // run it on the UI thread.
+        let bus = self.shell.bus.clone();
+        std::thread::spawn(move || {
+            let result = crate::platform::recycle::trash(&path);
+            bus.send(shell::Action::FileTrashed(path, result));
+        });
     }
     fn forget_file(&mut self, path: std::path::PathBuf) {
         self.drop_history_entry(&path);
@@ -214,11 +212,11 @@ impl App {
     }
     fn permanent_file(&mut self, path: std::path::PathBuf) {
         self.bar.permanent = None;
-        if let Err(e) = crate::platform::recycle::permanent(&path) {
-            self.error(e.to_string());
-            return;
-        }
-        self.drop_history_entry(&path);
+        let bus = self.shell.bus.clone();
+        std::thread::spawn(move || {
+            let result = crate::platform::recycle::permanent(&path);
+            bus.send(shell::Action::FilePermanent(path, result));
+        });
     }
 
     fn open_path(&mut self, reveal: bool, path: &std::path::PathBuf) {
