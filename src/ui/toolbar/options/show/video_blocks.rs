@@ -215,14 +215,37 @@ pub(super) fn draft_bar(
                         cmd = Some(Command::ExportApply);
                     }
                     if ui.button(t.cancel_2).clicked() {
-                        if let Some(base) = &a.video_draft_base {
-                            a.prefs.export.draft = base.clone();
-                        }
-                        a.export.issues.clear();
+                        cancel_export_draft(a);
                     }
                 });
             });
         });
     ui.add_space(6.);
     cmd
+}
+
+pub(super) fn cancel_export_draft(a: &mut State) {
+    if let Some(base) = &a.video_draft_base {
+        a.prefs.export.draft = base.clone();
+    }
+    a.export.issues.clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancel_export_draft_restores_snapshot_and_clears_issues() {
+        let mut a = State::default();
+        let baseline = a.prefs.export.draft.clone();
+        a.video_draft_base = Some(baseline.clone());
+        a.prefs.export.draft.outputs[0].width = 1280;
+        a.export.issues = validate::validate(&a.prefs.export.draft);
+        assert!(draft_dirty(&a));
+        cancel_export_draft(&mut a);
+        assert_eq!(a.prefs.export.draft, baseline);
+        assert!(!draft_dirty(&a));
+        assert!(a.export.issues.is_empty());
+    }
 }
