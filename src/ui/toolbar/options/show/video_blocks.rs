@@ -1,7 +1,6 @@
-use super::super::anchor;
-use crate::core::export::{validate, Intermediate, Quality};
+use crate::core::export::{validate, Intermediate};
 use crate::i18n::labels;
-use crate::ui::toolbar::panels::{combo_row, section_card};
+use crate::ui::toolbar::panels::combo_row;
 use crate::ui::toolbar::*;
 
 pub(super) fn draft_dirty(a: &State) -> bool {
@@ -10,75 +9,7 @@ pub(super) fn draft_dirty(a: &State) -> bool {
         .is_some_and(|base| *base != a.prefs.export.draft)
 }
 
-pub(super) fn summary_text(p: &Preferences, vi: bool) -> String {
-    let t = crate::i18n::text(vi);
-    let count = p.export.draft.enabled_count().max(1);
-    let mut formats: Vec<&'static str> = Vec::new();
-    let mut ratios: Vec<String> = Vec::new();
-    for out in p.export.draft.enabled() {
-        let format = out.encode.container.label();
-        if !formats.contains(&format) {
-            formats.push(format);
-        }
-        let ratio = crate::core::export::frame::output_ratio(out);
-        let ratio = if ratio == "source" {
-            t.source_frame.to_owned()
-        } else if ratio == "custom" {
-            crate::core::export::catalog::ratio_label(out.width, out.height)
-        } else {
-            ratio
-        };
-        if !ratios.contains(&ratio) {
-            ratios.push(ratio);
-        }
-    }
-    format!(
-        "{} · {count} {} · {} · {}",
-        t.per_recording,
-        t.file_s,
-        formats.join("/"),
-        ratios.join(", ")
-    )
-}
-
-pub(super) fn smoothness_card(
-    ui: &mut Ui,
-    a: &mut State,
-    pp: &theme::Palette,
-    vi: bool,
-) -> Option<Command> {
-    let t = crate::i18n::text(vi);
-    let mut cmd = None;
-    section_card(
-        ui,
-        vi,
-        Icon::Video,
-        t.sec_smoothness,
-        Some("video.smooth"),
-        false,
-        false,
-        |ui| {
-            anchor(ui, "video.top", |ui| source_rate_row(ui, a, pp, vi));
-            anchor(ui, "video.quality", |ui| quality_row(ui, a, vi));
-            intermediate_row(ui, a, vi);
-            anchor(ui, "video.export", |ui| {
-                ui.label(
-                    RichText::new(summary_text(&a.prefs, vi))
-                        .size(12.)
-                        .color(pp.muted),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(t.configure_export).clicked() {
-                        cmd = Some(Command::OpenExport);
-                    }
-                });
-            });
-        },
-    );
-    cmd
-}
-
-fn source_rate_row(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
+pub(super) fn source_rate_row(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
     let t = crate::i18n::text(vi);
     let fps = &mut a.prefs.video.fps;
     const PRESETS: [u32; 5] = [24, 30, 60, 120, 144];
@@ -111,7 +42,7 @@ fn source_rate_row(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
         });
     });
     if custom {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.horizontal(|ui| {
             ui.label("FPS");
             ui.add(
                 DragValue::new(&mut a.prefs.video.fps)
@@ -129,30 +60,7 @@ fn source_rate_row(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
     }
 }
 
-fn quality_row(ui: &mut Ui, a: &mut State, vi: bool) {
-    let t = crate::i18n::text(vi);
-    let current = a.prefs.export.draft.common_quality();
-    let mut items: Vec<(Quality, String)> = Quality::all_quick()
-        .into_iter()
-        .map(|q| (q, q.label(vi).to_owned()))
-        .collect();
-    items.push((Quality::Custom, Quality::Custom.label(vi).to_owned()));
-    let mut picked = current;
-    combo_row(
-        ui,
-        "quick-quality",
-        t.quick_quality,
-        &mut picked,
-        150.,
-        items,
-    );
-    if picked != current {
-        let fps = a.prefs.video.fps.max(1);
-        a.prefs.export.draft.set_quality(None, picked, None, fps);
-    }
-}
-
-fn intermediate_row(ui: &mut Ui, a: &mut State, vi: bool) {
+pub(super) fn intermediate_row(ui: &mut Ui, a: &mut State, vi: bool) {
     let t = crate::i18n::text(vi);
     let items = Intermediate::all()
         .into_iter()
@@ -185,7 +93,16 @@ pub(super) fn draft_bar(
         return None;
     }
     let t = crate::i18n::text(vi);
-    let issues = validate::validate(&a.prefs.export.draft);
+    let draft = &a.prefs.export.draft;
+    let mut issues = match a.bar_source() {
+        Some(r) => validate::validate_source(
+            draft,
+            (r.w.max(2) as u32, r.h.max(2) as u32),
+            a.source_fps(),
+        ),
+        None => validate::validate(draft),
+    };
+    issues.extend(validate::background_file_issue(draft));
     let error = issues
         .iter()
         .find(|i| i.is_error())
@@ -210,7 +127,6 @@ pub(super) fn draft_bar(
                     let apply =
                         Button::new(RichText::new(t.apply).color(pp.on_accent)).fill(pp.blue);
                     if ui.add_enabled(error.is_none(), apply).clicked() {
-                        a.video_draft_base = Some(a.prefs.export.draft.clone());
                         a.export.issues = issues.clone();
                         cmd = Some(Command::ExportApply);
                     }

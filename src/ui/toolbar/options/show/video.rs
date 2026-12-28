@@ -1,8 +1,6 @@
 use super::super::{anchor, slider};
 use super::{video_blocks, video_outputs};
-use crate::ui::toolbar::panels::{
-    card_frame, collapsible_card, combo, combo_row, section_card, toggle_row,
-};
+use crate::ui::toolbar::panels::{collapsible_card, combo, combo_row, section_card, toggle_row};
 use crate::ui::toolbar::*;
 
 pub(super) fn video_page(
@@ -16,32 +14,40 @@ pub(super) fn video_page(
     if a.video_draft_base.is_none() {
         a.video_draft_base = Some(a.prefs.export.draft.clone());
     }
-    let mut cmd = video_blocks::smoothness_card(ui, a, pp, vi);
-    cmd = cmd.or(video_blocks::draft_bar(ui, a, pp, vi));
-    card_frame(ui, |ui| {
-        slider(
-            ui,
-            crate::i18n::text(vi).countdown,
-            &mut a.prefs.video.countdown_secs,
-            0..=10,
-            " s",
-        )
-    });
-    anchor(ui, "video.pointer", |ui| {
-        card_frame(ui, |ui| {
-            toggle(
+    let t = crate::i18n::text(vi);
+    section_card(
+        ui,
+        vi,
+        Icon::Video,
+        t.sec_smoothness,
+        Some("video.smooth"),
+        false,
+        false,
+        |ui| {
+            anchor(ui, "video.top", |ui| {
+                video_blocks::source_rate_row(ui, a, pp, vi)
+            });
+            slider(
                 ui,
-                pp,
-                crate::i18n::text(vi).show_pointer,
-                &mut a.prefs.video.show_cursor,
-            )
-        });
-    });
+                t.countdown,
+                &mut a.prefs.video.countdown_secs,
+                0..=10,
+                " s",
+            );
+            anchor(ui, "video.pointer", |ui| {
+                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
+            });
+        },
+    );
     let mut test = std::mem::take(&mut a.audio_test);
     audio_card(ui, a, pp, vi, &mut test, recording);
     a.audio_test = test;
-    cmd = cmd.or(video_outputs::outputs_card(ui, a, pp, vi));
-    let t = crate::i18n::text(vi);
+    let mut cmd = video_blocks::draft_bar(ui, a, pp, vi);
+    cmd = cmd.or(anchor(ui, "video.export", |ui| {
+        anchor(ui, "video.quality", |ui| {
+            video_outputs::outputs_card(ui, a, pp, vi)
+        })
+    }));
     collapsible_card(
         ui,
         "settings-video-advanced",
@@ -49,6 +55,10 @@ pub(super) fn video_page(
         "video.advanced",
         advanced_open,
         |ui| {
+            video_blocks::intermediate_row(ui, a, vi);
+            if ui.button(t.export_options).clicked() {
+                cmd = Some(Command::OpenExport(ExportView::Advanced));
+            }
             anchor(ui, "video.keep", |ui| keep_row(ui, &mut a.prefs, vi));
             toggle(ui, pp, t.multiple_sources, &mut a.prefs.video.multi_source);
         },
@@ -112,32 +122,39 @@ fn audio_source(
     let label = if mic { t.microphone } else { t.system_audio };
     if toggle_row(ui, pp, None, label, enabled) {
         enabled = !enabled;
+        use crate::features::recording::audio::Source;
+        let source = if mic { Source::Mic } else { Source::System };
+        if !enabled && test.source == source {
+            test.clear();
+        }
         if mic {
             p.video.mic = enabled;
         } else {
             p.video.system_audio = enabled;
         }
     }
-    ui.add_enabled_ui(enabled, |ui| {
-        audio_device_row(ui, vi, p, mic);
-        let mut volume = if mic {
-            p.video.mic_volume
-        } else {
-            p.video.system_volume
-        };
-        slider(ui, t.volume, &mut volume, 0..=100, "%");
-        if mic {
-            p.video.mic_volume = volume;
-        } else {
-            p.video.system_volume = volume;
-        }
-        let device = if mic {
-            p.video.mic_device.clone()
-        } else {
-            p.video.system_device.clone()
-        };
-        audio_test_area(ui, pp, t, test, mic, device.as_deref(), volume, recording);
-    });
+    if enabled {
+        ui.push_id(mic, |ui| {
+            audio_device_row(ui, vi, p, mic);
+            let mut volume = if mic {
+                p.video.mic_volume
+            } else {
+                p.video.system_volume
+            };
+            slider(ui, t.volume, &mut volume, 0..=100, "%");
+            if mic {
+                p.video.mic_volume = volume;
+            } else {
+                p.video.system_volume = volume;
+            }
+            let device = if mic {
+                p.video.mic_device.clone()
+            } else {
+                p.video.system_device.clone()
+            };
+            audio_test_area(ui, pp, t, test, mic, device.as_deref(), volume, recording);
+        });
+    }
 }
 
 fn audio_device_row(ui: &mut Ui, vi: bool, p: &mut Preferences, mic: bool) {

@@ -68,17 +68,17 @@ fn search_hits_about_advanced_entries_open_about_advanced_section() {
 fn search_hits_video_quick_quality_returns_video_page_without_advanced() {
     let hits = options::search_hits("chat luong", true);
     assert!(hits.iter().any(|hit| {
-        hit.title == "Chất lượng nhanh"
+        hit.title == "Chất lượng đầu ra"
             && hit.group == "Quay video"
             && hit.section == SettingsSection::None
             && hit.anchor == "video.quality"
     }));
     assert!(!hits.iter().any(|hit| {
-        hit.title == "Chất lượng nhanh" && hit.section == SettingsSection::VideoAdvanced
+        hit.title == "Chất lượng đầu ra" && hit.section == SettingsSection::VideoAdvanced
     }));
     let en = options::search_hits("quality", false);
     assert!(en.iter().any(|hit| {
-        hit.title == "Quick quality"
+        hit.title == "Output quality"
             && hit.group == "Record video"
             && hit.section == SettingsSection::None
             && hit.anchor == "video.quality"

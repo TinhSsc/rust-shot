@@ -32,27 +32,6 @@ fn scroll_to_top(ctx: &Context, s: &mut State) {
     }
 }
 
-fn frame_with_visible(ctx: &Context, s: &mut State, want: &str) -> Vec<String> {
-    scroll_to_top(ctx, s);
-    for _ in 0..12 {
-        let (out, _) = frame(
-            ctx,
-            s,
-            vec![Event::MouseWheel {
-                unit: MouseWheelUnit::Point,
-                delta: vec2(0., -240.),
-                modifiers: Modifiers::NONE,
-            }],
-        );
-        if let Some(r) = find_text(&out, want) {
-            if r.center().y > 100. && r.center().y < 430. {
-                return texts(&out);
-            }
-        }
-    }
-    panic!("text {want:?} not visible after scrolling");
-}
-
 fn settings_state(lang: Language, group: usize) -> (Context, State) {
     let ctx = Context::default();
     setup(&ctx);
@@ -159,8 +138,12 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     all.extend(collect_scrolled_texts(&ctx, &mut s, 14));
     assert!(all.iter().any(|t| t == "Đếm ngược"));
     assert!(all.iter().any(|t| t == "Quay con trỏ"));
-    assert!(all.iter().any(|t| t == "Cấu hình xuất…"));
-    let countdown_frame = frame_with_visible(&ctx, &mut s, "Đếm ngược");
+    assert!(!all.iter().any(|t| matches!(
+        t.as_str(),
+        "Cấu hình xuất…" | "Chất lượng nhanh" | "Ghi trung gian"
+    )));
+    scroll_to_top(&ctx, &mut s);
+    let countdown_frame = texts(&frame(&ctx, &mut s, vec![]).0);
     assert_eq!(
         countdown_frame
             .iter()
@@ -168,7 +151,7 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
             .count(),
         1
     );
-    let cursor_frame = frame_with_visible(&ctx, &mut s, "Quay con trỏ");
+    let cursor_frame = texts(&frame(&ctx, &mut s, vec![]).0);
     assert_eq!(
         cursor_frame
             .iter()
@@ -178,10 +161,10 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     );
     assert!(!all.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
     for label in [
-        "Độ mượt",
+        "Ghi hình",
         "Tốc độ nguồn",
-        "Chất lượng nhanh",
-        "Ghi trung gian",
+        "Chất lượng",
+        "Đổi mẫu",
         "Âm thanh",
         "Đầu ra",
         "+ Thêm đầu ra",
@@ -197,6 +180,7 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     });
     frame(&ctx, &mut s, vec![]);
     let after = collect_scrolled_texts(&ctx, &mut s, 4);
+    assert!(after.iter().any(|t| t == "Ghi trung gian"));
     assert!(after.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
 }
 

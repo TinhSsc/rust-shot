@@ -506,7 +506,7 @@ fn detail_encode_advanced(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: u
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
-fn apply_max_quality(a: &mut Ctx, index: usize) {
+pub(super) fn apply_max_quality(a: &mut Ctx, index: usize) {
     let out = &mut a.prefs.export.draft.outputs[index];
     out.follow_source = true;
     out.ratio = "source".into();
@@ -520,6 +520,5 @@ fn apply_max_quality(a: &mut Ctx, index: usize) {
     comp.scale = ScaleFilter::Lanczos;
     out.set_comp(comp);
     out.mark_custom();
-    a.prefs.video.intermediate = Intermediate::Lossless;
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }

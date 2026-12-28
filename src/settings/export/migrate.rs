@@ -55,14 +55,32 @@ pub fn sync_legacy(set: &ExportSet, video: &mut Settings) {
     if !first.fps_source && (1..=120).contains(&first.fps) {
         video.fps = first.fps;
     }
-    let kbps = first.encode.video_kbps.clamp(1000, 50_000);
-    video.bitrate_kbps = kbps;
+    video.bitrate_kbps = first.encode.video_kbps.clamp(1000, 50_000);
     video.quality = first.quality.level().to_owned();
+}
+
+pub fn sync_output_encoding(set: &ExportSet, video: &mut Settings) {
+    // Legacy settings combine capture and output FPS. The recording page owns capture FPS.
+    let capture_fps = video.fps;
+    sync_legacy(set, video);
+    video.fps = capture_fps;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sync_encoding_fixed_output_preserves_capture_fps() {
+        let mut video = Settings {
+            fps: 60,
+            ..Default::default()
+        };
+        let mut set = legacy(&video, "");
+        set.outputs[0].fps = 24;
+        sync_output_encoding(&set, &mut video);
+        assert_eq!(video.fps, 60);
+    }
 
     #[test]
     fn legacy_matches_old_settings() {

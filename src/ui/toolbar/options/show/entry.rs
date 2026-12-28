@@ -13,9 +13,7 @@ pub(crate) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let vi = a.prefs.lang == Language::Vi;
     let pp = theme::panels(ui);
     ui.spacing_mut().slider_width = 105.;
-    if a.group != 2 {
-        a.video_draft_base = None;
-    }
+
     if a.group == SHORTCUTS_GROUP {
         let page = a.shortcuts_page;
         return anchor_top(ui, "shortcuts.top", |ui| page.and_then(|page| page(ui, a)));

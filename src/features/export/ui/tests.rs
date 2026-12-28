@@ -13,6 +13,21 @@ fn ctx(s: &mut State) -> Ctx<'_> {
     }
 }
 
+#[test]
+fn maximum_quality_one_output_preserves_capture_and_other_outputs() {
+    let mut state = State::default();
+    let other = OutputDraft::default();
+    state.prefs.export.draft.outputs.push(other.clone());
+    let intermediate = state.prefs.video.intermediate;
+    apply_max_quality(&mut ctx(&mut state), 0);
+    assert_eq!(state.prefs.video.intermediate, intermediate);
+    assert_eq!(state.prefs.export.draft.outputs[1], other);
+    assert_eq!(
+        state.prefs.export.draft.outputs[0].encode.rate,
+        RateControl::Crf(12)
+    );
+}
+
 fn ui_with_vertical() -> State {
     let mut a = State::default();
     let mut set = crate::features::export::ExportSet::default();
