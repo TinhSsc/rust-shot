@@ -10,8 +10,7 @@ pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
-const MOCHA_ID: u8 = 11;
-pub const DEFAULT_THEME: u8 = MOCHA_ID;
+pub const DEFAULT_THEME: u8 = 7;
 
 pub struct Palette {
     pub surface: Color32,
@@ -85,29 +84,6 @@ const APPLIED_THEME: &str = "applied-theme";
 pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
     let c = Color32::from_rgb;
     match theme {
-        MOCHA_ID => {
-            let m = catppuccin_egui::MOCHA;
-            Palette {
-                surface: m.base,
-                text: m.text,
-                muted: m.subtext0,
-                muted_panel: m.subtext1,
-                well: m.surface0,
-                blue: m.blue,
-                edge: m.surface2,
-                divider: m.surface1,
-                tab_active: m.surface1,
-                danger: m.red,
-                warning: m.peach,
-                pause: m.yellow,
-                on_danger: m.crust,
-                stop_bg: m.mantle,
-                focus: m.lavender,
-                shadow: m.crust,
-                toggle_knob: m.text,
-                on_accent: m.crust,
-            }
-        }
         3 => Palette {
             surface: c(24, 32, 48),
             text: c(232, 239, 251),
@@ -304,24 +280,6 @@ pub fn active(ctx: &Context) -> Palette {
     palette_for(theme, ctx.style().visuals.dark_mode)
 }
 
-// All dark themes share one egui style. Preserve the original for saved preferences.
-type DarkStyles = [std::sync::Arc<Style>; 2];
-
-pub fn install_mocha(ctx: &Context, original: std::sync::Arc<Style>) {
-    ctx.style_mut(|s| {
-        // Match the existing panel metrics.
-        s.spacing.item_spacing = vec2(8., 6.);
-        s.spacing.button_padding = vec2(10., 5.);
-        s.visuals.window_corner_radius = CornerRadius::same(PANEL_RADIUS as u8);
-        let w = &mut s.visuals.widgets;
-        for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-            state.corner_radius = CornerRadius::same(8);
-        }
-    });
-    let styles: DarkStyles = [original, ctx.style()];
-    ctx.data_mut(|d| d.insert_temp(Id::new("dark_styles"), styles));
-}
-
 pub fn apply_theme(ctx: &Context, theme: u8) {
     let theme = if theme < THEME_COUNT {
         theme
@@ -335,16 +293,9 @@ pub fn apply_theme(ctx: &Context, theme: u8) {
         d.insert_temp(Id::new(ACTIVE_THEME), theme);
         d.insert_temp(Id::new(APPLIED_THEME), theme);
     });
-    if let Some(styles) = ctx.data(|d| d.get_temp::<DarkStyles>(Id::new("dark_styles"))) {
-        let source = &styles[usize::from(theme == MOCHA_ID)];
-        ctx.style_mut_of(Theme::Dark, |s| {
-            s.visuals = source.visuals.clone();
-            s.spacing = source.spacing.clone();
-        });
-    }
     ctx.set_theme(match theme {
         1 | 4 | 9 | 10 => ThemePreference::Light,
-        2 | 3 | 5 | 6 | 8 | MOCHA_ID => ThemePreference::Dark,
+        2 | 3 | 5 | 6 | 8 => ThemePreference::Dark,
         _ => ThemePreference::System,
     });
 }
@@ -520,17 +471,6 @@ mod tests {
             Some(1)
         );
         let _ = palette_for(1, false);
-    }
-
-    #[test]
-    fn default_theme_light_system_uses_dark_mocha() {
-        use super::*;
-        let ctx = Context::default();
-        apply_theme(&ctx, DEFAULT_THEME);
-        assert!(ctx.style().visuals.dark_mode);
-        assert!(theme_is_dark(DEFAULT_THEME, false));
-        assert_eq!(active(&ctx).surface, catppuccin_egui::MOCHA.base);
-        assert_eq!(theme_label(DEFAULT_THEME, true), "Catppuccin Mocha");
     }
 
     #[test]

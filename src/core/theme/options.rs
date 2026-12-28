@@ -1,4 +1,4 @@
-pub const THEME_COUNT: u8 = 12;
+pub const THEME_COUNT: u8 = 11;
 pub const FONT_COUNT: u8 = 6;
 
 pub fn theme_label(theme: u8, vi: bool) -> &'static str {
@@ -8,7 +8,7 @@ pub fn theme_label(theme: u8, vi: bool) -> &'static str {
 pub fn theme_is_dark(theme: u8, system_dark: bool) -> bool {
     match theme {
         1 | 4 | 9 | 10 => false,
-        2 | 3 | 5 | 6 | 8 | 11 => true,
+        2 | 3 | 5 | 6 | 8 => true,
         _ => system_dark,
     }
 }
