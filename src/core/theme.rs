@@ -32,17 +32,6 @@ pub struct Palette {
     pub toggle_knob: Color32,
     pub on_accent: Color32,
 }
-impl Palette {
-    pub fn elevation(&self, blur: u8) -> Shadow {
-        Shadow {
-            offset: [0, 1],
-            blur,
-            spread: 0,
-            color: self.shadow.gamma_multiply(0.48),
-        }
-    }
-}
-
 pub fn palette(dark: bool) -> Palette {
     let c = Color32::from_rgb;
     if dark {
@@ -396,32 +385,6 @@ pub fn install(ctx: &Context) {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn panel_colors_default_and_system_themes_keep_text_readable() {
-        use super::*;
-        let contrast = |a: Color32, b: Color32| {
-            let luma = |color: Color32| {
-                let rgb = Rgba::from(color);
-                0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b() + 0.05
-            };
-            let (x, y) = (luma(a), luma(b));
-            x.max(y) / x.min(y)
-        };
-        for theme in [0, DEFAULT_THEME] {
-            for dark in [false, true] {
-                let p = palette_for(theme, dark);
-                for (fg, bg) in [
-                    (p.text, p.well),
-                    (p.muted_panel, p.surface),
-                    (p.blue, p.tab_active),
-                    (p.on_accent, p.blue),
-                ] {
-                    assert!(contrast(fg, bg) >= 4.5, "theme={theme}, dark={dark}");
-                }
-            }
-        }
-    }
-
     fn scan(dir: &std::path::Path, bad: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();

@@ -1,6 +1,17 @@
 use super::panels;
 use eframe::egui::*;
 
+impl super::Palette {
+    pub fn elevation(&self, blur: u8) -> Shadow {
+        Shadow {
+            offset: [0, 1],
+            blur,
+            spread: 0,
+            color: self.shadow.gamma_multiply(0.48),
+        }
+    }
+}
+
 pub fn style_panel(ui: &mut Ui, reduce: bool) {
     let p = panels(ui);
     let style = ui.style_mut();
@@ -73,4 +84,52 @@ pub fn slider(slider: Slider<'_>) -> impl Widget + '_ {
 
 pub fn strong(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("Strong".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn slider_styled_preserves_native_bounds_and_restores_style() {
+        use super::*;
+        let ctx = Context::default();
+        super::super::install(&ctx);
+        let _ = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| {
+                style_panel(ui, true);
+                let initial = ui.style().clone();
+                let mut value = 50;
+                let native = ui.add(Slider::new(&mut value, 0..=100).suffix("%"));
+                let styled = ui.add(slider(Slider::new(&mut value, 0..=100).suffix("%")));
+                assert_eq!(native.rect.size(), styled.rect.size());
+                assert_eq!(native.interact_rect.size(), styled.interact_rect.size());
+                assert_eq!(ui.style(), &initial);
+            });
+        });
+    }
+
+    #[test]
+    fn panel_colors_default_and_system_themes_keep_text_readable() {
+        use super::super::*;
+        let contrast = |a: Color32, b: Color32| {
+            let luma = |color: Color32| {
+                let rgb = Rgba::from(color);
+                0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b() + 0.05
+            };
+            let (x, y) = (luma(a), luma(b));
+            x.max(y) / x.min(y)
+        };
+        for theme in [0, DEFAULT_THEME] {
+            for dark in [false, true] {
+                let p = palette_for(theme, dark);
+                for (fg, bg) in [
+                    (p.text, p.well),
+                    (p.muted_panel, p.surface),
+                    (p.blue, p.tab_active),
+                    (p.on_accent, p.blue),
+                ] {
+                    assert!(contrast(fg, bg) >= 4.5, "theme={theme}, dark={dark}");
+                }
+            }
+        }
+    }
 }
