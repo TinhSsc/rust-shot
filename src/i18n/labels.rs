@@ -181,6 +181,7 @@ pub fn theme(theme: u8, lang: Language) -> &'static str {
         (9, Language::En) => "Mono",
         (10, Language::Vi) => "Hồng phấn",
         (10, Language::En) => "Blush",
+        (11, _) => "Catppuccin Mocha",
         (_, Language::Vi) => "Theo Windows",
         (_, Language::En) => "Follow Windows",
     }

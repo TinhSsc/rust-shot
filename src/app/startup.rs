@@ -16,6 +16,11 @@ impl App {
         let hwnd = handle.hwnd.get();
         crate::instance::attach_hwnd(hwnd);
         toolbar::setup(&cc.egui_ctx);
+        cc.egui_ctx.set_theme(eframe::egui::ThemePreference::Dark);
+        let previous = cc.egui_ctx.style();
+        catppuccin_egui::set_theme(&cc.egui_ctx, catppuccin_egui::MOCHA);
+        crate::core::theme::install_mocha(&cc.egui_ctx, previous);
+        crate::core::theme::apply_theme(&cc.egui_ctx, prefs.theme);
         let t = prefs.lang.text();
         let tray_enabled = prefs.icon_visibility.shows_tray();
         let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, prefs.lang, tray_enabled);
