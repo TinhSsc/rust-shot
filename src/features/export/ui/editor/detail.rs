@@ -72,7 +72,10 @@ fn detail_background_row(
 fn detail_blur(ui: &mut Ui, a: &Ctx, ed: &mut EditorState, amount: f32) {
     ui.label(a.prefs.lang.text().blur);
     let mut v = amount;
-    if ui.add(Slider::new(&mut v, 0.0..=35.0)).changed() {
+    if ui
+        .add(theme::slider(Slider::new(&mut v, 0.0..=35.0)))
+        .changed()
+    {
         let mut c = ed.draft.comp();
         c.background = Background::Blur { amount: v };
         ed.draft.set_comp(c);

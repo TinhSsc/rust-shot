@@ -71,11 +71,9 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if a.prefs.video.mic {
         ui.horizontal(|ui| {
             ui.label(RichText::new(t.volume).size(12.).color(p.muted));
-            ui.add(
-                Slider::new(&mut a.prefs.video.mic_volume, 0..=100)
-                    .suffix("%")
-                    .show_value(true),
-            );
+            ui.add(theme::slider(
+                Slider::new(&mut a.prefs.video.mic_volume, 0..=100).suffix("%"),
+            ));
         });
     }
     ui.separator();
@@ -85,11 +83,9 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if a.prefs.video.system_audio {
         ui.horizontal(|ui| {
             ui.label(RichText::new(t.volume).size(12.).color(p.muted));
-            ui.add(
-                Slider::new(&mut a.prefs.video.system_volume, 0..=100)
-                    .suffix("%")
-                    .show_value(true),
-            );
+            ui.add(theme::slider(
+                Slider::new(&mut a.prefs.video.system_volume, 0..=100).suffix("%"),
+            ));
         });
     }
     ui.separator();

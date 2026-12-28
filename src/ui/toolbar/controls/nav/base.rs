@@ -81,7 +81,11 @@ impl Nav<'_> {
         } else {
             0.
         };
-        let target_bg = if lift > 0. {
+        let target_bg = if lift > 0. && base == Color32::TRANSPARENT {
+            self.p
+                .text
+                .gamma_multiply(if pressed { 0.14 } else { 0.07 })
+        } else if lift > 0. {
             base.lerp_to_gamma(self.p.text, lift)
         } else {
             base
@@ -90,7 +94,7 @@ impl Nav<'_> {
         let bg = motion::color(&ctx, id.with("bg"), target_bg, instant || pressed);
         let fg_target = if !enabled {
             self.p.muted
-        } else if active {
+        } else if active || hovered {
             self.p.blue
         } else {
             self.p.text

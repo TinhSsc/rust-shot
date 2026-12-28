@@ -146,7 +146,9 @@ pub(crate) fn editor_zoom_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
         }
         let mut z = ed.draft.comp().zoom;
         if ui
-            .add(Slider::new(&mut z, 0.05..=5.0).show_value(false))
+            .add(theme::slider(
+                Slider::new(&mut z, 0.05..=5.0).show_value(false),
+            ))
             .changed()
         {
             set_zoom(ed, z);

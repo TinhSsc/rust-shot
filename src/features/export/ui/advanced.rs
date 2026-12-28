@@ -108,7 +108,10 @@ pub(crate) fn encode_rate_value(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, in
             };
             ui.horizontal(|ui| {
                 row_label(ui, p, "CRF");
-                if ui.add(Slider::new(&mut q, 0..=max)).changed() {
+                if ui
+                    .add(theme::slider(Slider::new(&mut q, 0..=max)))
+                    .changed()
+                {
                     let out = &mut a.prefs.export.draft.outputs[index];
                     out.encode.rate = RateControl::Crf(q);
                     out.mark_custom();

@@ -41,7 +41,7 @@ pub(crate) fn interactive_row(
             r.shrink(1.),
             8,
             if selected {
-                p.tab_active
+                p.tab_active.lerp_to_gamma(p.blue, 0.06 * t)
             } else {
                 p.well.gamma_multiply(t)
             },

@@ -3,8 +3,10 @@ use crate::ui::toolbar::*;
 
 fn card_body_frame(p: &theme::Palette) -> Frame {
     Frame::new()
-        .stroke(Stroke::new(1_f32, p.edge))
-        .corner_radius(10.)
+        .fill(p.surface.lerp_to_gamma(p.well, 0.32))
+        .stroke(Stroke::new(1_f32, p.divider))
+        .shadow(p.elevation(4))
+        .corner_radius(12.)
         .inner_margin(Margin {
             left: 10,
             right: 10,
@@ -40,7 +42,7 @@ fn card_header(
         pos2(row.left() + 24., cy),
         Align2::LEFT_CENTER,
         title,
-        theme::strong(13.),
+        theme::strong(14.),
         p.text,
     );
     let mut right = row.right() - 2.;
@@ -61,8 +63,11 @@ fn card_header(
     if modified {
         ui.painter().circle_filled(pos2(right - 6., cy), 3., p.blue);
     }
-    ui.painter()
-        .hline(row.x_range(), row.bottom() + 2., Stroke::new(1_f32, p.edge));
+    ui.painter().hline(
+        row.x_range(),
+        row.bottom() + 2.,
+        Stroke::new(1_f32, p.divider),
+    );
     ui.add_space(4.);
     row
 }

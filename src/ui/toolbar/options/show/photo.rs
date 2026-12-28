@@ -116,7 +116,9 @@ fn photo_quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
     });
     if custom {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(Slider::new(&mut p.quality, 1..=100).suffix("%"));
+            ui.add(theme::slider(
+                Slider::new(&mut p.quality, 1..=100).suffix("%"),
+            ));
         });
     }
 }

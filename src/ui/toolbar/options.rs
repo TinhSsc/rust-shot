@@ -123,7 +123,7 @@ pub(super) fn slider<T: emath::Numeric>(
     ui.horizontal(|ui| {
         ui.label(name);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(Slider::new(value, range).suffix(unit).show_value(true));
+            ui.add(theme::slider(Slider::new(value, range).suffix(unit)));
         });
     });
 }
