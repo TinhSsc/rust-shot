@@ -27,7 +27,7 @@ pub enum Panel {
 pub enum Command {
     Close,
     Hide,
-    OpenExport,
+    OpenExport(ExportView),
     OpenExportOutput(usize),
     AddExportPresetOutput(&'static str),
     AddExportCustomOutput,

@@ -35,7 +35,11 @@ pub fn page(ui: &mut Ui, a: &mut State) -> Option<Command> {
         source_fps,
         bar_source,
     };
-    ui::page(ui, &mut ctx).map(command)
+    let cmd = ui::page(ui, &mut ctx).map(command);
+    if a.video_draft_base.is_some() && a.export.view == crate::ui::toolbar::ExportView::Basic {
+        a.group = 2;
+    }
+    cmd
 }
 
 fn command(action: Action) -> Command {

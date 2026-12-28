@@ -56,8 +56,13 @@ pub(super) fn outputs_card(
         false,
         false,
         |ui| {
+            if ui.button(t.change_2).clicked() {
+                cmd = Some(Command::OpenExport(ExportView::Library));
+            }
             for index in 0..count {
-                output_item(ui, a, pp, vi, index, &mut remove_at, &mut cmd);
+                ui.push_id(index, |ui| {
+                    output_item(ui, a, pp, vi, index, &mut remove_at, &mut cmd)
+                });
                 if remove_at.is_some() {
                     break;
                 }
@@ -114,7 +119,7 @@ fn output_item(
                 });
             });
             ui.label(RichText::new(summary).size(11.5).color(pp.muted));
-            quality_chips(ui, pp, vi, quality, a, index);
+            quality_row(ui, vi, quality, a, index);
         });
     ui.add_space(6.);
     if enabled != a.prefs.export.draft.outputs[index].enabled {
@@ -129,28 +134,29 @@ fn output_item(
     }
 }
 
-fn quality_chips(
-    ui: &mut Ui,
-    pp: &theme::Palette,
-    vi: bool,
-    quality: Quality,
-    a: &mut State,
-    index: usize,
-) {
+fn quality_row(ui: &mut Ui, vi: bool, quality: Quality, a: &mut State, index: usize) {
     let mut picked = quality;
-    ui.horizontal(|ui| {
-        for q in [Quality::Saving, Quality::Standard, Quality::High] {
-            ui.selectable_value(&mut picked, q, q.label(vi));
-        }
-        if !matches!(quality, Quality::Saving | Quality::Standard | Quality::High) {
-            ui.label(RichText::new(quality.label(vi)).size(11.5).color(pp.muted));
-        }
-    });
+    let mut items: Vec<_> = Quality::all_quick()
+        .into_iter()
+        .map(|q| (q, q.label(vi).to_owned()))
+        .collect();
+    if quality == Quality::Custom {
+        items.push((quality, quality.label(vi).to_owned()));
+    }
+    crate::ui::toolbar::panels::combo_row(
+        ui,
+        "output-quality",
+        crate::i18n::text(vi).quality,
+        &mut picked,
+        150.,
+        items,
+    );
     if picked != quality {
         let source = a
             .bar_source()
             .map(|r| (r.w.max(1) as u32, r.h.max(1) as u32));
         let fps = a.source_fps();
+        a.prefs.export.draft.template.clear();
         a.prefs
             .export
             .draft

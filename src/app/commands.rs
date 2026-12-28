@@ -17,11 +17,12 @@ impl App {
     }
     pub(super) fn execute(&mut self, c: Command) {
         match c {
-            Command::OpenExport => self.open_export(),
+            Command::OpenExport(view) => self.open_export(view),
             Command::ExportPersist => {}
             Command::ExportApply => self.apply_export(),
             Command::ExportCancel => {
                 self.bar.prefs.export.discard();
+                self.bar.video_draft_base = None;
                 self.bar.export.issues.clear();
                 self.bar.group = 2;
                 self.bar.panel = Panel::Settings;

@@ -110,7 +110,7 @@ fn export_cancel_restores_the_applied_set() {
 }
 
 #[test]
-fn settings_opens_export_from_sidebar_without_starting_capture() {
+fn settings_video_opens_templates_directly_without_starting_capture() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State {
@@ -123,11 +123,10 @@ fn settings_opens_export_from_sidebar_without_starting_capture() {
     let pos = text_rect(&out, "Quay video").center();
     let _ = click_at(&ctx, &mut s, pos);
     assert_eq!(s.group, 2);
-    let (out, _) = frame(&ctx, &mut s, vec![]);
-    let pos = text_rect(&out, "Cấu hình xuất…").center();
+    let pos = crate::ui::toolbar::tests::scroll_until(&ctx, &mut s, "Đổi mẫu").center();
     assert!(matches!(
         click_at(&ctx, &mut s, pos),
-        Some(Command::OpenExport)
+        Some(Command::OpenExport(crate::ui::toolbar::ExportView::Library))
     ));
     assert!(!s.selecting && s.status.is_none());
 }

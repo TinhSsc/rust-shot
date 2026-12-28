@@ -28,6 +28,7 @@ impl ExportSet {
     pub fn enabled_count(&self) -> usize {
         self.enabled().count()
     }
+    #[cfg(test)]
     pub fn common_quality(&self) -> Quality {
         let mut level: Option<Quality> = None;
         for output in self.enabled() {

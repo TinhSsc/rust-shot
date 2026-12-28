@@ -44,11 +44,11 @@ impl App {
             self.bar.export.issues.push(issue);
         }
     }
-    pub(super) fn open_export(&mut self) {
+    pub(super) fn open_export(&mut self, view: ExportView) {
         let len = self.bar.prefs.export.draft.outputs.len();
         self.bar.export.editing = self.bar.export.editing.min(len.saturating_sub(1));
         self.refresh_export_issues();
-        self.bar.export.view = ExportView::Basic;
+        self.bar.export.view = view;
         self.bar.export.editor = None;
         self.bar.export.large = false;
         self.bar.panel = Panel::Settings;
@@ -68,7 +68,8 @@ impl App {
             return;
         }
         if let Some(applied) = self.bar.prefs.export.applied.clone() {
-            export::migrate::sync_legacy(&applied, &mut self.bar.prefs.video);
+            export::migrate::sync_output_encoding(&applied, &mut self.bar.prefs.video);
+            self.bar.video_draft_base = None;
         }
         self.bar.panel = Panel::Settings;
         self.bar.group = 2;
