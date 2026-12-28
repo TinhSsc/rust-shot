@@ -148,13 +148,10 @@ pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) ->
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ctx, |ui| {
             if nav.is_positive() {
-                ui.painter().rect_filled(
-                    nav.translate(vec2(0., 2.)),
-                    theme::BAR_RADIUS as u8,
-                    p.shadow,
-                );
+                let radius = theme::BAR_RADIUS as u8;
+                ui.painter().add(p.elevation(3).as_shape(nav, radius));
                 ui.painter()
-                    .rect_filled(nav, theme::BAR_RADIUS as u8, p.surface);
+                    .rect(nav, radius, p.surface, (1., p.edge), StrokeKind::Inside);
                 action = controls::row(ui, app, nav, &p);
             }
             #[cfg(debug_assertions)]
@@ -203,15 +200,12 @@ pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) ->
             let draw_alpha = alpha.max(0.001);
             ui.set_opacity(draw_alpha);
             let body = if card { r } else { r.shrink(1.) };
-            ui.painter().rect_filled(
-                body,
-                if card { 16 } else { theme::PANEL_RADIUS as u8 },
-                p.surface,
-            );
+            let radius = if card { 16 } else { theme::PANEL_RADIUS as u8 };
+            ui.painter().rect_filled(body, radius, p.surface);
             if !card {
                 ui.painter().rect_stroke(
                     body,
-                    (theme::PANEL_RADIUS - 1.) as u8,
+                    radius,
                     Stroke::new(1_f32, p.edge),
                     StrokeKind::Inside,
                 );

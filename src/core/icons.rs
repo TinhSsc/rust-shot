@@ -45,6 +45,13 @@ pub enum Icon {
     Pencil,
     Trash,
 }
+// Align both texture edges, including odd physical widths at fractional DPI.
+fn icon_rect(center: Pos2, px: u32, ppp: f32) -> Rect {
+    let size = Vec2::splat(px as f32);
+    let min = (center.to_vec2() * ppp - size * 0.5).round();
+    Rect::from_min_size((min / ppp).to_pos2(), size / ppp)
+}
+
 impl Icon {
     pub(in crate::core) fn svg(self) -> &'static str {
         macro_rules! asset {
@@ -115,14 +122,9 @@ impl Icon {
         let ppp = ui.ctx().pixels_per_point();
         let px = ((size * ppp).round() as u32).max(1);
         let tex = self.texture(ui.ctx(), px);
-        let snapped = Pos2::new(
-            (center.x * ppp).round() / ppp,
-            (center.y * ppp).round() / ppp,
-        );
-        Image::new(&tex).tint(color).paint_at(
-            ui,
-            Rect::from_center_size(snapped, Vec2::splat(px as f32 / ppp)),
-        );
+        Image::new(&tex)
+            .tint(color)
+            .paint_at(ui, icon_rect(center, px, ppp));
     }
     pub fn paint_rotated(self, ui: &Ui, center: Pos2, color: Color32, size: f32, angle: f32) {
         #[cfg(debug_assertions)]
@@ -130,17 +132,10 @@ impl Icon {
         let ppp = ui.ctx().pixels_per_point();
         let px = ((size * ppp).round() as u32).max(1);
         let tex = self.texture(ui.ctx(), px);
-        let snapped = Pos2::new(
-            (center.x * ppp).round() / ppp,
-            (center.y * ppp).round() / ppp,
-        );
         Image::new(&tex)
             .tint(color)
             .rotate(angle, Vec2::splat(0.5))
-            .paint_at(
-                ui,
-                Rect::from_center_size(snapped, Vec2::splat(px as f32 / ppp)),
-            );
+            .paint_at(ui, icon_rect(center, px, ppp));
     }
     pub(crate) fn paint_morph(
         ui: &Ui,
@@ -218,6 +213,20 @@ fn raster_at(icon: Icon, px: u32) -> ColorImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn icon_rect_fractional_dpi_aligns_both_edges() {
+        for ppp in [1., 1.25, 1.5, 2.] {
+            for px in [15, 16, 21, 24] {
+                let r = icon_rect(pos2(17.25, 24.5), px, ppp);
+                for edge in [r.min, r.max] {
+                    let physical = edge.to_vec2() * ppp;
+                    assert!((physical - physical.round()).length() < 0.001);
+                }
+                assert!((r.width() * ppp - px as f32).abs() < 0.001);
+            }
+        }
+    }
+
     #[test]
     fn icons_are_visible() {
         use Icon::*;

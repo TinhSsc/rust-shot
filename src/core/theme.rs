@@ -4,7 +4,7 @@ mod options;
 mod style;
 pub use fonts::apply_font;
 pub use options::{font_label, theme_is_dark, theme_label, FONT_COUNT, THEME_COUNT};
-pub use style::{strong, style_panel};
+pub use style::{slider, strong, style_panel};
 
 pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
@@ -32,19 +32,30 @@ pub struct Palette {
     pub toggle_knob: Color32,
     pub on_accent: Color32,
 }
+impl Palette {
+    pub fn elevation(&self, blur: u8) -> Shadow {
+        Shadow {
+            offset: [0, 1],
+            blur,
+            spread: 0,
+            color: self.shadow.gamma_multiply(0.48),
+        }
+    }
+}
+
 pub fn palette(dark: bool) -> Palette {
     let c = Color32::from_rgb;
     if dark {
         Palette {
-            surface: c(38, 49, 64),
-            text: c(241, 245, 251),
-            muted: c(151, 164, 180),
-            muted_panel: c(151, 164, 180),
-            well: c(57, 71, 88),
-            blue: c(128, 182, 255),
-            edge: c(57, 71, 88),
-            divider: c(57, 71, 88),
-            tab_active: c(26, 64, 107),
+            surface: c(30, 32, 38),
+            text: c(239, 241, 247),
+            muted: c(169, 177, 195),
+            muted_panel: c(176, 184, 201),
+            well: c(43, 46, 55),
+            blue: c(146, 190, 255),
+            edge: c(65, 69, 81),
+            divider: c(51, 54, 64),
+            tab_active: c(40, 59, 88),
             danger: c(255, 99, 108),
             warning: c(255, 196, 104),
             pause: c(233, 152, 32),
@@ -52,20 +63,20 @@ pub fn palette(dark: bool) -> Palette {
             stop_bg: c(80, 43, 55),
             focus: c(47, 133, 255),
             shadow: c(15, 21, 29),
-            toggle_knob: c(38, 49, 64),
+            toggle_knob: c(24, 29, 40),
             on_accent: c(16, 29, 48),
         }
     } else {
         Palette {
-            surface: c(255, 255, 255),
-            text: c(36, 52, 72),
-            muted: c(132, 146, 166),
-            muted_panel: c(80, 99, 121),
-            well: c(223, 230, 239),
-            blue: c(19, 95, 213),
-            edge: c(223, 230, 239),
-            divider: c(223, 230, 239),
-            tab_active: c(228, 239, 255),
+            surface: c(253, 253, 255),
+            text: c(31, 36, 48),
+            muted: c(96, 106, 125),
+            muted_panel: c(84, 94, 114),
+            well: c(240, 242, 247),
+            blue: c(30, 86, 192),
+            edge: c(210, 215, 226),
+            divider: c(229, 232, 240),
+            tab_active: c(227, 237, 255),
             danger: c(213, 43, 64),
             warning: c(185, 106, 0),
             pause: c(233, 152, 32),
@@ -167,15 +178,15 @@ pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
         7 => {
             if system_dark {
                 Palette {
-                    surface: c(42, 30, 25),
-                    text: c(251, 239, 232),
-                    muted: c(192, 167, 154),
-                    muted_panel: c(192, 167, 154),
-                    well: c(58, 42, 35),
-                    blue: c(255, 147, 100),
-                    edge: c(58, 42, 35),
-                    divider: c(58, 42, 35),
-                    tab_active: c(74, 42, 28),
+                    surface: c(33, 31, 32),
+                    text: c(248, 243, 239),
+                    muted: c(186, 175, 171),
+                    muted_panel: c(193, 182, 178),
+                    well: c(48, 45, 46),
+                    blue: c(255, 164, 117),
+                    edge: c(71, 65, 65),
+                    divider: c(55, 51, 52),
+                    tab_active: c(77, 51, 41),
                     danger: c(255, 122, 122),
                     warning: c(255, 196, 104),
                     pause: c(240, 160, 58),
@@ -188,15 +199,15 @@ pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
                 }
             } else {
                 Palette {
-                    surface: c(255, 250, 246),
-                    text: c(43, 27, 20),
-                    muted: c(124, 103, 92),
-                    muted_panel: c(107, 83, 70),
-                    well: c(246, 231, 222),
-                    blue: c(184, 58, 15),
-                    edge: c(239, 220, 209),
-                    divider: c(239, 220, 209),
-                    tab_active: c(251, 224, 210),
+                    surface: c(255, 253, 251),
+                    text: c(43, 37, 36),
+                    muted: c(110, 98, 94),
+                    muted_panel: c(98, 87, 83),
+                    well: c(245, 241, 238),
+                    blue: c(171, 60, 19),
+                    edge: c(224, 216, 210),
+                    divider: c(237, 231, 227),
+                    tab_active: c(255, 232, 218),
                     danger: c(192, 39, 58),
                     warning: c(154, 91, 0),
                     pause: c(199, 122, 18),
@@ -385,6 +396,32 @@ pub fn install(ctx: &Context) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn panel_colors_default_and_system_themes_keep_text_readable() {
+        use super::*;
+        let contrast = |a: Color32, b: Color32| {
+            let luma = |color: Color32| {
+                let rgb = Rgba::from(color);
+                0.2126 * rgb.r() + 0.7152 * rgb.g() + 0.0722 * rgb.b() + 0.05
+            };
+            let (x, y) = (luma(a), luma(b));
+            x.max(y) / x.min(y)
+        };
+        for theme in [0, DEFAULT_THEME] {
+            for dark in [false, true] {
+                let p = palette_for(theme, dark);
+                for (fg, bg) in [
+                    (p.text, p.well),
+                    (p.muted_panel, p.surface),
+                    (p.blue, p.tab_active),
+                    (p.on_accent, p.blue),
+                ] {
+                    assert!(contrast(fg, bg) >= 4.5, "theme={theme}, dark={dark}");
+                }
+            }
+        }
+    }
+
     fn scan(dir: &std::path::Path, bad: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();

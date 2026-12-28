@@ -265,9 +265,21 @@ pub(crate) fn toggle_row(
     let track = Rect::from_center_size(pos2(r.right() - 22., cy), vec2(34., 19.));
     let t =
         super::super::motion::slide(ui, b.id.with("switch"), on, ui.style().animation_time <= 0.);
-    ui.painter()
-        .rect_filled(track, 10, if on { p.blue } else { p.muted });
-    ui.painter()
-        .circle_filled(pos2(track.left() + 9.5 + 15. * t, cy), 7., p.toggle_knob);
+    let off = p.muted.lerp_to_gamma(p.surface, 0.18);
+    let fill = off.lerp_to_gamma(p.blue, t);
+    let knob = pos2(track.left() + 9.5 + 15. * t, cy);
+    let radius = if b.is_pointer_button_down_on() {
+        6.5
+    } else {
+        7.5
+    };
+    let painter = ui.painter();
+    if b.hovered() {
+        painter.rect_filled(track.expand(2.), 12, fill.gamma_multiply(0.16));
+    }
+    painter.rect_filled(track, 10, fill);
+    let bounds = Rect::from_center_size(knob, Vec2::splat(radius * 2.));
+    painter.add(p.elevation(2).as_shape(bounds, 8));
+    painter.circle_filled(knob, radius, p.toggle_knob);
     b.clicked()
 }
