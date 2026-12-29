@@ -186,8 +186,14 @@ fn video_output_cards_support_edit_and_delete_without_leaving_page() {
     let labels = texts(&frame(&ctx, &mut s, vec![]).0);
     assert!(labels.iter().any(|l| l == "+ Thêm tùy chỉnh"), "{labels:?}");
     assert_eq!(s.group, 2);
-    let menu = text_rect(&frame(&ctx, &mut s, vec![]).0, "⋯").center();
-    click_at(&ctx, &mut s, menu);
+    frame(&ctx, &mut s, vec![]);
+    let more = crate::platform::tooltips::hints(&ctx)
+        .into_iter()
+        .filter(|(_, label)| label == crate::i18n::text(true).more)
+        .min_by(|(a, _), (b, _)| a.center().y.total_cmp(&b.center().y))
+        .map(|(r, _)| r.center())
+        .expect("more icon button tooltip");
+    click_at(&ctx, &mut s, more);
     let out = frame(&ctx, &mut s, vec![]).0;
     let delete = text_rect(&out, "Xóa").center();
     click_at(&ctx, &mut s, delete);

@@ -192,7 +192,7 @@ pub const EXTRA_KEYS: &[(Code, &str, &str)] = &[
     (Code::ArrowRight, "right", "→"),
     (Code::ArrowDown, "down", "↓"),
     (Code::NumpadAdd, "numpadadd", "Num +"),
-    (Code::NumpadSubtract, "numpadsubtract", "Num −"),
+    (Code::NumpadSubtract, "numpadsubtract", "Num -"),
     (Code::NumpadMultiply, "numpadmultiply", "Num *"),
     (Code::NumpadDivide, "numpaddivide", "Num /"),
     (Code::NumpadDecimal, "numpaddecimal", "Num ."),

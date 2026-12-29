@@ -139,13 +139,12 @@ fn output_item(
             pp.muted
         };
         let painter = ui.painter_at(r);
-        painter.text(
-            pos2(r.left() + 7., r.center().y),
-            Align2::CENTER_CENTER,
-            if open { "⌄" } else { "›" },
-            theme::strong(16.),
-            color,
-        );
+        let chevron = if open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        };
+        chevron.paint(ui, pos2(r.left() + 11., r.center().y), color, 14.);
         let badge = Rect::from_center_size(pos2(r.left() + 46., r.center().y), vec2(52., 23.));
         painter.rect_filled(badge, 6, pp.tab_active);
         painter.text(
@@ -179,7 +178,7 @@ fn output_item(
                 });
             });
         }
-        ui.menu_button("⋯", |ui| {
+        icon_menu_button(ui, Icon::More, t.more, 15., |ui| {
             if a.prefs.export.draft.outputs.len() < a.prefs.export.draft.limit()
                 && ui.button(t.flow_duplicate).clicked()
             {

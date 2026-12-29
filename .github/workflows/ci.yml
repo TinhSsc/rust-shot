@@ -53,6 +53,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Audit UI glyphs
+        shell: pwsh
+        run: ./tools/audit-glyphs.ps1 -Root src
+
       - name: Fetch bundled FFmpeg
         shell: pwsh
         run: |

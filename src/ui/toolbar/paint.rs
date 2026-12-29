@@ -4,7 +4,7 @@ pub(crate) use super::motion::NavTween;
 use super::state::*;
 #[cfg(debug_assertions)]
 use super::trace;
-use super::{controls, panels, tooltip_describe};
+use super::{controls, panels, tooltip_describe, Icon};
 use crate::core::theme;
 use eframe::egui::*;
 use std::sync::Arc;
@@ -13,6 +13,41 @@ pub(crate) use super::motion::PANEL_SLIDE_PX;
 
 pub fn setup(ctx: &Context) {
     theme::install(ctx);
+}
+pub(crate) fn icon_button(
+    ui: &mut Ui,
+    icon: Icon,
+    r: Rect,
+    label: &str,
+    p: &theme::Palette,
+    size: f32,
+) -> Response {
+    let btn = hit(ui, r, label, p);
+    icon.paint_motion(
+        ui,
+        btn.id,
+        r.center(),
+        if btn.hovered() { p.text } else { p.muted },
+        size,
+        btn.hovered(),
+        btn.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    btn
+}
+pub(crate) fn icon_menu_button<R>(
+    ui: &mut Ui,
+    icon: Icon,
+    label: &str,
+    size: f32,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<Option<R>> {
+    let resp = ui.menu_image_button(icon.button_image(ui.ctx(), size), add_contents);
+    tooltip_describe(ui, resp.response.rect, label);
+    resp.response
+        .widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+    resp
 }
 pub(crate) fn hit(ui: &mut Ui, r: Rect, label: &str, p: &theme::Palette) -> Response {
     tooltip_describe(ui, r, label);

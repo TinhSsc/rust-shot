@@ -213,7 +213,7 @@ impl Nav<'_> {
             a.prefs.sources,
         );
         let files = format!("{n} {}", t.files);
-        let scope = format!("{} ▾", t.flow_short);
+        let scope = t.flow_short.to_string();
         let mut cmd = None;
         for (id, x, w, label) in [
             ("scope", 54., 92., scope.as_str()),

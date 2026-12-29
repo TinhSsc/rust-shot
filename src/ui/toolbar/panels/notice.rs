@@ -33,19 +33,13 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
     }
     let y = card.center().y;
     let collapse = Rect::from_center_size(pos2(card.right() - 58., y), vec2(28., 28.));
-    if !quit && !pending_image {
-        ui.painter().text(
-            collapse.center(),
-            Align2::CENTER_CENTER,
-            "−",
-            theme::strong(16.),
-            p.muted,
-        );
-        if hit(ui, collapse, txt.notice_minimize, &p).clicked() {
-            n.collapsed = true;
-            n.shown = std::time::Duration::ZERO;
-            return None;
-        }
+    if !quit
+        && !pending_image
+        && icon_button(ui, Icon::Minus, collapse, txt.notice_minimize, &p, 14.).clicked()
+    {
+        n.collapsed = true;
+        n.shown = std::time::Duration::ZERO;
+        return None;
     }
     let close = Rect::from_center_size(pos2(card.right() - 24., y), vec2(32., 32.));
     let close_btn = hit(ui, close, txt.close, &p);
@@ -310,7 +304,7 @@ pub(crate) fn notice_rows(
                             if ui.link(t.open_path).clicked() {
                                 cmd = Some(Command::Open(path.clone()));
                             }
-                            ui.menu_button("⋯", |ui| {
+                            icon_menu_button(ui, Icon::More, t.more, 15., |ui| {
                                 if ui.button(t.copy_path).clicked() {
                                     cmd = Some(Command::CopyPath(path.clone()));
                                     ui.close_menu();

@@ -3,6 +3,21 @@ use crate::core::export::OutputDraft;
 use crate::core::source::SourceMode;
 use crate::ui::toolbar::panels::combo_row;
 
+fn clear_button(ui: &mut Ui, text: Option<&str>, tip: &str) -> Response {
+    let img = Icon::Close.button_image(ui.ctx(), 11.);
+    let button = match text {
+        Some(label) => Button::image_and_text(img, label),
+        None => Button::image(img),
+    };
+    let r = ui
+        .add(button.small().image_tint_follows_text_color(true))
+        .on_hover_text(tip);
+    if text.is_none() {
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip));
+    }
+    r
+}
+
 pub(super) fn height(cfg: &crate::core::export::ExportConfig) -> u32 {
     cfg.extra
         .get("shared_height")
@@ -150,11 +165,7 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
         ui.horizontal(|ui| {
             ui.label(t.source_rate);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui
-                    .small_button("×")
-                    .on_hover_text(t.common_output)
-                    .clicked()
-                {
+                if clear_button(ui, None, t.common_output).clicked() {
                     out.fps_source = true;
                 }
                 ui.add(DragValue::new(&mut out.fps).range(1..=240).suffix(" FPS"));
@@ -170,33 +181,20 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
             if prev != h {
                 resize(out, h);
             }
-            if ui
-                .small_button("×")
-                .on_hover_text(t.common_output)
-                .clicked()
-            {
+            if clear_button(ui, None, t.common_output).clicked() {
                 cfg.extra.remove(&size_key);
                 resize(out, common);
             }
         });
     }
-    if own
-        && !gif
-        && ui
-            .small_button(format!("× {}", t.quality))
-            .on_hover_text(t.common_output)
-            .clicked()
-    {
+    if own && !gif && clear_button(ui, Some(t.quality), t.common_output).clicked() {
         cfg.extra.remove(&quality_key);
         out.apply_quality(base, None, fps);
         own = false;
     }
     if !gif
         && out.audio.mode == AudioMode::Off
-        && ui
-            .small_button(format!("{} · ×", t.no_audio_short))
-            .on_hover_text(t.common_output)
-            .clicked()
+        && clear_button(ui, Some(t.no_audio_short), t.common_output).clicked()
     {
         out.audio.mode = AudioMode::IfPresent;
     }
@@ -204,7 +202,7 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
         ui.horizontal(|ui| {
             ui.label(t.suffix);
             ui.add(eframe::egui::TextEdit::singleline(&mut out.file.suffix).desired_width(110.));
-            if ui.small_button("×").clicked() {
+            if clear_button(ui, None, t.delete).clicked() {
                 out.file.suffix.clear();
             }
         });
