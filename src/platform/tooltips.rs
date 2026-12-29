@@ -125,6 +125,11 @@ impl Tooltips {
         self.scale = s;
     }
 }
+#[cfg(test)]
+pub fn hints(ctx: &egui::Context) -> Hints {
+    ctx.data(|d| d.get_temp::<Hints>(key()).cloned().unwrap_or_default())
+}
+
 impl Drop for Tooltips {
     fn drop(&mut self) {
         unsafe {

@@ -44,6 +44,8 @@ pub enum Icon {
     Plus,
     Pencil,
     Trash,
+    Minus,
+    Lock,
 }
 // Align both texture edges, including odd physical widths at fractional DPI.
 fn icon_rect(center: Pos2, px: u32, ppp: f32) -> Rect {
@@ -103,7 +105,14 @@ impl Icon {
             Self::Plus => asset!("plus"),
             Self::Pencil => asset!("pencil"),
             Self::Trash => asset!("trash"),
+            Self::Minus => asset!("minus"),
+            Self::Lock => asset!("lock"),
         }
+    }
+    pub(crate) fn button_image(self, ctx: &Context, size: f32) -> Image<'static> {
+        let px = ((size * ctx.pixels_per_point()).round() as u32).max(1);
+        let tex = self.texture(ctx, px);
+        Image::from_texture((tex.id(), tex.size_vec2())).fit_to_exact_size(Vec2::splat(size))
     }
     fn texture(self, ctx: &Context, px: u32) -> TextureHandle {
         let id = Id::new(("icon", self as u8, px));
@@ -266,6 +275,8 @@ mod tests {
             Plus,
             Pencil,
             Trash,
+            Minus,
+            Lock,
         ] {
             for px in [13, 15, 19, 23] {
                 assert!(raster_at(i, px).pixels.iter().any(|p| p.a() > 200));

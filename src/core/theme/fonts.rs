@@ -2,6 +2,8 @@ use super::FONT_COUNT;
 use eframe::egui::*;
 
 const ACTIVE_FONT: &str = "active-font";
+const SYMBOL_FONT: &str = "seguisym.ttf";
+const SYMBOL_KEY: &str = "UiSymbol";
 
 pub fn apply_font(ctx: &Context, font: u8) {
     let font = if font < FONT_COUNT { font } else { 0 };
@@ -80,5 +82,46 @@ fn install_fonts(ctx: &Context, font: u8) {
     fonts
         .families
         .insert(FontFamily::Name("Strong".into()), strong);
+    append_symbol_fallback(&mut fonts, &dir);
     ctx.set_fonts(fonts);
+}
+
+fn append_symbol_fallback(fonts: &mut FontDefinitions, dir: &Option<std::path::PathBuf>) -> bool {
+    if !load_font(fonts, dir, SYMBOL_FONT, SYMBOL_KEY) {
+        return false;
+    }
+    for family in [
+        FontFamily::Proportional,
+        FontFamily::Monospace,
+        FontFamily::Name("Strong".into()),
+    ] {
+        if let Some(list) = fonts.families.get_mut(&family) {
+            if !list.iter().any(|name| name == SYMBOL_KEY) {
+                list.push(SYMBOL_KEY.into());
+            }
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbol_fallback_is_last_in_text_families() {
+        let mut fonts = FontDefinitions::default();
+        let dir = std::env::var("WINDIR")
+            .ok()
+            .map(|w| std::path::Path::new(&w).join("Fonts"));
+        if dir.as_ref().is_some_and(|d| d.join(SYMBOL_FONT).is_file()) {
+            assert!(append_symbol_fallback(&mut fonts, &dir));
+            for family in [FontFamily::Proportional, FontFamily::Name("Strong".into())] {
+                assert_eq!(
+                    fonts.families[&family].last().map(String::as_str),
+                    Some(SYMBOL_KEY)
+                );
+            }
+        }
+    }
 }

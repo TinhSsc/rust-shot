@@ -55,7 +55,11 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         return None;
     }
     if !crate::settings::Settings::audio_available() {
-        ui.label(RichText::new(t.audio_not_supported).size(13.).color(p.text));
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(16., 16.), Sense::hover());
+            Icon::Lock.paint(ui, r.center(), p.muted, 13.);
+            ui.label(RichText::new(t.audio_not_supported).size(13.).color(p.text));
+        });
         ui.label(
             RichText::new(
                 t.microphone_and_system_audio_are_not_captured_in_this_build_saved_choices_are_kept,

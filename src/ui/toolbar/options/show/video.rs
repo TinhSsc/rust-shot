@@ -155,9 +155,13 @@ fn audio_card(
             });
         });
         if !available {
-            ui.weak(
-                t.audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
-            );
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16., 16.), Sense::hover());
+                Icon::Lock.paint(ui, r.center(), pp.muted, 13.);
+                ui.weak(
+                    t.audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
+                );
+            });
         }
     });
     ui.separator();

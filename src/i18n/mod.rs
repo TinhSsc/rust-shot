@@ -186,6 +186,8 @@ text! {
     back_2,
     frame_editor,
     zoom,
+    zoom_out,
+    zoom_in,
     centre,
     custom,
     detail,
@@ -700,6 +702,22 @@ mod tests {
         for t in [Language::En.text(), Language::Vi.text()] {
             for s in t.all() {
                 assert!(!s.trim().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn translations_have_no_emoji_or_control_glyphs() {
+        let prose = "·…—–«»×≈≥•←→↑↓";
+        for t in [Language::En.text(), Language::Vi.text()] {
+            for s in t.all() {
+                for ch in s.chars() {
+                    assert!(
+                        ch.is_ascii() || ch.is_alphabetic() || prose.contains(ch),
+                        "non-text glyph {ch:?} (U+{:04X}) in {s:?}",
+                        ch as u32
+                    );
+                }
             }
         }
     }

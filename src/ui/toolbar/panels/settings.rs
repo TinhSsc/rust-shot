@@ -154,7 +154,9 @@ fn settings_content(
                     ui.colored_label(p.danger, format!("{} / {limit}", t.outputs_title));
                 } else if a.video_draft_base.as_ref().is_some_and(|base| base == set) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.weak(format!("✓ {}", t.changes_saved));
+                        let (r, _) = ui.allocate_exact_size(vec2(16., 16.), Sense::hover());
+                        Icon::Check.paint(ui, r.center(), p.blue, 12.);
+                        ui.weak(t.changes_saved);
                     });
                 }
             });

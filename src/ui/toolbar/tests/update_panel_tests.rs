@@ -1,4 +1,4 @@
-﻿use super::*;
+use super::*;
 
 #[test]
 fn update_panel_shows_new_version_details_and_install_action() {

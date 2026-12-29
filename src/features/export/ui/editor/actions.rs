@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::toolbar::icon_button;
 
 pub(crate) fn editor_actions(ui: &mut Ui, a: &mut Ctx, cmd: &mut Option<Action>) {
     let toggle = if a.export.large {
@@ -139,8 +140,11 @@ pub(crate) fn editor_sync_staged(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState,
 
 pub(crate) fn editor_zoom_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
     ui.horizontal(|ui| {
-        ui.label(a.prefs.lang.text().zoom);
-        if ui.button("−").clicked() {
+        let p = theme::active(ui.ctx());
+        let t = a.prefs.lang.text();
+        ui.label(t.zoom);
+        let (minus, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
+        if icon_button(ui, Icon::Minus, minus, t.zoom_out, &p, 13.).clicked() {
             let z = ed.draft.comp().zoom;
             set_zoom(ed, z * 0.88);
         }
@@ -153,7 +157,8 @@ pub(crate) fn editor_zoom_row(ui: &mut Ui, a: &mut Ctx, ed: &mut EditorState) {
         {
             set_zoom(ed, z);
         }
-        if ui.button("+").clicked() {
+        let (plus, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
+        if icon_button(ui, Icon::Plus, plus, t.zoom_in, &p, 13.).clicked() {
             let z = ed.draft.comp().zoom;
             set_zoom(ed, z * 1.14);
         }
