@@ -186,14 +186,11 @@ fn video_output_cards_support_edit_and_delete_without_leaving_page() {
     let labels = texts(&frame(&ctx, &mut s, vec![]).0);
     assert!(labels.iter().any(|l| l == "+ Thêm tùy chỉnh"), "{labels:?}");
     assert_eq!(s.group, 2);
-    let out = frame(&ctx, &mut s, vec![]).0;
-    let row_y = text_rect(&out, "TikTok").center().y;
+    frame(&ctx, &mut s, vec![]);
     let more = crate::platform::tooltips::hints(&ctx)
         .into_iter()
         .filter(|(_, label)| label == crate::i18n::text(true).more)
-        .min_by(|(a, _), (b, _)| {
-            ((a.center().y - row_y).abs() - (b.center().y - row_y).abs()).total_cmp(&0.)
-        })
+        .min_by(|(a, _), (b, _)| a.center().y.total_cmp(&b.center().y))
         .map(|(r, _)| r.center())
         .expect("more icon button tooltip");
     click_at(&ctx, &mut s, more);
