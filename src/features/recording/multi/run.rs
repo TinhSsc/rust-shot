@@ -221,6 +221,7 @@ pub fn run_sources(
         ready_control.mark_ready();
     });
     let mut produced = 0u64;
+    let mut captured = 0u64;
     let fps = plan.capture_fps.max(1);
     let layout: MergeLayout = plan.merge_layout;
     loop {
@@ -245,6 +246,7 @@ pub fn run_sources(
                 control.stop();
                 break;
             }
+            captured += 1;
             produced = due;
             for (feed_pos, feed) in feeds.iter().enumerate() {
                 match feed_keys[feed_pos] {
@@ -286,8 +288,19 @@ pub fn run_sources(
     }
     drop(bitmaps);
     drop(canvas);
+    crate::logging::event(
+        "VIDEO",
+        &format!("fps={fps} ticks={produced} captured={captured}"),
+    );
     for handle in handles {
         if let Ok(result) = handle.join() {
+            crate::logging::event(
+                "VIDEO",
+                &format!(
+                    "frames={} duplicated={} skipped={}",
+                    result.frames, result.duplicated, result.skipped
+                ),
+            );
             if let Some(index) = plan
                 .outputs
                 .iter()

@@ -38,7 +38,7 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
     let mut outputs = Vec::new();
     let mut used = std::collections::BTreeSet::new();
     let specs = build_specs(set, &sources, input);
-    if specs.len() > MAX_OUTPUTS {
+    if specs.len() > set.limit() || sources.len() > 1 && specs.len() > MAX_OUTPUTS {
         return Err(vec![validate::Issue {
             output: String::new(),
             code: validate::IssueCode::TooManyOutputs,
@@ -65,6 +65,12 @@ pub fn resolve(set: &ExportSet, input: &PlanInput) -> Result<ResolvedPlan, Vec<v
         .min(input.source_fps.max(1));
     let mode = if sources.len() > 1 {
         RunMode::Simultaneous
+    } else if outputs.iter().any(|o| o.container == Container::Gif)
+        || (set.mode == RunMode::Auto
+            && outputs.len() > 1
+            && outputs.iter().any(|o| o.encoder.starts_with("lib")))
+    {
+        RunMode::Deferred
     } else {
         match set.mode {
             RunMode::Auto => decide_auto_mode(input, outputs.len()),
@@ -258,6 +264,12 @@ fn build_plan(
         (shape.width, shape.height),
         shape.fps,
     );
+    let graph = if draft.encode.container == Container::Gif {
+        let base = graph.trim_end_matches("[out]");
+        format!("{base},fps={},split[g1][g2];[g1]palettegen=stats_mode=single[p];[g2][p]paletteuse=new=1[out]", shape.fps)
+    } else {
+        graph
+    };
     let bg_inputs =
         compose::background_inputs(&composition, (shape.width, shape.height), shape.fps);
     let (final_path, temp) = paths;
@@ -272,7 +284,9 @@ fn build_plan(
         fps: shape.fps,
         video_kbps: shape.video_kbps,
         audio_kbps: draft.audio.kbps,
-        audio: draft.audio.mode != AudioMode::Off && crate::settings::Settings::audio_available(),
+        audio: draft.encode.container != Container::Gif
+            && draft.audio.mode != AudioMode::Off
+            && crate::settings::Settings::audio_available(),
         audio_mono: draft.audio.mono,
         audio_split: false,
         codec: draft.encode.codec,

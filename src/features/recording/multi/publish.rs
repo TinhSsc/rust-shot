@@ -64,5 +64,9 @@ pub fn valid_container(path: &Path, ext: &str) -> bool {
     std::fs::File::open(path)
         .and_then(|mut f| f.read_exact(&mut head))
         .is_ok()
-        && head == [0x1A, 0x45, 0xDF, 0xA3]
+        && if ext == "gif" {
+            head == *b"GIF8"
+        } else {
+            head == [0x1A, 0x45, 0xDF, 0xA3]
+        }
 }

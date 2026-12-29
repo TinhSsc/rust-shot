@@ -147,7 +147,10 @@ impl App {
         self.hidden = false;
         self.temp_open = false;
         match effect {
-            lifecycle::ShowEffect::None => {}
+            lifecycle::ShowEffect::None => {
+                // Visible also includes an obscured window or a stale native state.
+                self.window_visible = self.shell.bus.show_and_focus();
+            }
             lifecycle::ShowEffect::Focus => {
                 self.window_visible = self.shell.bus.show_and_focus();
             }
@@ -180,6 +183,14 @@ impl App {
         if self.jobs.pending.is_some() || self.jobs.video.is_some() && mode == Mode::Video {
             if from_hotkey {
                 crate::logging::event("HOTKEY", "ignored: busy");
+                let t = self.bar.prefs.lang.text();
+                self.notice_kind(
+                    crate::ui::toolbar::NoticeKind::Warning,
+                    t.capture_busy.to_owned(),
+                    t.wait_or_cancel.to_owned(),
+                    None,
+                    None,
+                );
             }
             return;
         }

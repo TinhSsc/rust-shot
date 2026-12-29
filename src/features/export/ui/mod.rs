@@ -99,7 +99,7 @@ pub(crate) fn open_advanced(a: &mut Ctx, index: usize) {
 
 pub(crate) fn open_detail(a: &mut Ctx, index: usize, adding: bool) {
     let len = a.prefs.export.draft.outputs.len();
-    if adding && len >= crate::features::export::MAX_OUTPUTS {
+    if adding && len >= a.prefs.export.draft.limit() {
         return;
     }
     if !adding && index >= len {
@@ -137,17 +137,7 @@ pub(crate) fn open_detail(a: &mut Ctx, index: usize, adding: bool) {
     a.export.view = ExportView::Detail;
 }
 
-pub(crate) fn free_output_id(outputs: &[OutputDraft]) -> (String, String) {
-    let free = (1..)
-        .map(|i| format!("out{i}"))
-        .find(|id| {
-            outputs
-                .iter()
-                .all(|o| o.id != *id && !o.file.suffix.eq_ignore_ascii_case(id))
-        })
-        .unwrap();
-    (free.clone(), free)
-}
+pub(crate) use crate::core::export::free_output_id;
 
 pub(crate) fn discard_detail(a: &mut Ctx) {
     if let Some(backup) = a.export.detail_backup.take() {

@@ -135,7 +135,7 @@ pub fn validate(set: &ExportSet) -> Vec<Issue> {
         });
         return issues;
     }
-    if set.outputs.len() > MAX_OUTPUTS {
+    if set.outputs.len() > set.limit() {
         issues.push(Issue {
             output: String::new(),
             code: IssueCode::TooManyOutputs,

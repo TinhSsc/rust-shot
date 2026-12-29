@@ -1,6 +1,18 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) fn free_output_id(outputs: &[OutputDraft]) -> (String, String) {
+    let free = (1..)
+        .map(|i| format!("out{i}"))
+        .find(|id| {
+            outputs
+                .iter()
+                .all(|o| o.id != *id && !o.file.suffix.eq_ignore_ascii_case(id))
+        })
+        .unwrap();
+    (free.clone(), free)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExportSet {
@@ -22,6 +34,13 @@ impl Default for ExportSet {
     }
 }
 impl ExportSet {
+    pub fn limit(&self) -> usize {
+        if self.mode == RunMode::Deferred {
+            8
+        } else {
+            MAX_OUTPUTS
+        }
+    }
     pub fn enabled(&self) -> impl Iterator<Item = &OutputDraft> {
         self.outputs.iter().filter(|o| o.enabled)
     }

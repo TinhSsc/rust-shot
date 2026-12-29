@@ -123,7 +123,11 @@ fn show_window_now(hwnd: isize, focus: bool) -> bool {
         if focus && !crate::core::qa::active() {
             let cmd = if iconic { SW_RESTORE } else { SW_SHOW };
             ShowWindow(hwnd as _, cmd);
-            SetForegroundWindow(hwnd as _);
+            let accepted = SetForegroundWindow(hwnd as _) != 0;
+            let foreground = GetForegroundWindow() == hwnd as _;
+            if !accepted || !foreground {
+                crate::logging::event("WINDOW", "foreground not confirmed");
+            }
         } else {
             let cmd = if iconic {
                 SW_RESTORE
@@ -135,27 +139,29 @@ fn show_window_now(hwnd: isize, focus: bool) -> bool {
         if IsWindowVisible(hwnd as _) == 0 {
             ShowWindow(hwnd as _, SW_SHOW);
         }
-        IsWindowVisible(hwnd as _) != 0
+        IsWindowVisible(hwnd as _) != 0 && IsIconic(hwnd as _) == 0
     }
 }
 impl Bus {
     pub fn send(&self, action: Action) {
-        let focus = raises_window(&action, self.dragging.load(Ordering::Relaxed));
+        let dragging = self.dragging.load(Ordering::Relaxed);
+        let focus = raises_window(&action, dragging);
+        let wake = should_wake_hidden(&action, dragging)
+            || matches!(action, Action::ToggleShow | Action::Toggle | Action::Stop);
         if self.tx.send(action).is_ok() {
             if focus {
                 show_window_now(self.hwnd, true);
+            } else if wake && unsafe { IsWindowVisible(self.hwnd as _) == 0 } {
+                // Queue first. A synchronous show can itself trigger a repaint.
+                self.show_no_activate();
             }
             self.ctx.request_repaint();
         }
     }
-    /// Global hotkey entry point (off the UI thread): show/focus the window
-    /// before queuing the action, so a hidden NAV wakes and `App::update` runs.
+    /// Wake without stealing focus until the UI resolves the requested action.
     pub fn hotkey_pressed(&self, id: u32) {
-        let action = Action::Key(id);
-        if should_wake_hidden(&action, self.dragging.load(Ordering::Relaxed)) {
-            show_window_now(self.hwnd, true);
-        }
-        self.send(action);
+        crate::logging::event("HOTKEY", "received");
+        self.send(Action::Key(id));
     }
     pub fn show_no_activate(&self) -> bool {
         show_window_now(self.hwnd, false)

@@ -56,7 +56,7 @@ pub(crate) fn remove_output(a: &mut Ctx, index: usize) {
 
 pub(crate) fn select_platform(a: &mut Ctx, index: usize, key: &str) {
     let outputs = &a.prefs.export.draft.outputs;
-    if index > outputs.len() || index >= crate::features::export::MAX_OUTPUTS {
+    if index > outputs.len() || index >= a.prefs.export.draft.limit() {
         return;
     }
     let (id, suffix, level) = if let Some(o) = outputs.get(index) {

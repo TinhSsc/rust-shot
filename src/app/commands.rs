@@ -237,7 +237,7 @@ impl App {
                     if self.jobs.video.is_some() && self.bar.mode == Mode::Photo {
                         self.bar.restore_video();
                     }
-                    continue;
+                    break;
                 }
                 Drag::Move(x, y) | Drag::End(x, y) => (x, y),
             };
