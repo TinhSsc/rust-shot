@@ -306,11 +306,7 @@ pub(crate) fn notice_rows(
                         )
                         .on_hover_text(tip);
                         ui.colored_label(color, status);
-                        if let Some(session) = &row.retry {
-                            if ui.link(t.retry).clicked() {
-                                cmd = Some(Command::RetryDeferred(session.clone()));
-                            }
-                        } else if let Some(path) = &row.path {
+                        if let Some(path) = &row.path {
                             if ui.link(t.open_path).clicked() {
                                 cmd = Some(Command::Open(path.clone()));
                             }
@@ -329,8 +325,25 @@ pub(crate) fn notice_rows(
                 });
             }
         });
+    let mut action_x = left;
+    if let Some(session) = rows.iter().find_map(|row| row.retry.as_ref()) {
+        let r = rect(action_x, card.bottom() - 44., 112., 32.);
+        ui.painter().rect_filled(r, 10, p.blue);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            t.retry,
+            theme::strong(14.),
+            p.on_accent,
+        );
+        if hit(ui, r, t.retry, p).clicked() {
+            cmd = Some(Command::RetryDeferred(session.clone()));
+            a.notices.remove(idx);
+        }
+        action_x += 120.;
+    }
     if let Some(path) = rows.iter().find_map(|r| r.path.as_ref()) {
-        let r = rect(left, card.bottom() - 44., 140., 32.);
+        let r = rect(action_x, card.bottom() - 44., 140., 32.);
         let label = if rows.len() == 1 {
             t.flow_view
         } else {

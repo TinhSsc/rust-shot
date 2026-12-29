@@ -88,6 +88,32 @@ fn multi_result_card_lists_every_file_and_grows() {
 }
 
 #[test]
+fn session_retry_multiple_failures_offers_one_action() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    let mut n = notice("0/2", "", true);
+    for label in ["MP4", "WebM"] {
+        n.rows.push(NoticeRow {
+            label: label.into(),
+            path: None,
+            error: Some("disk full".into()),
+            retry: Some("session-a".into()),
+        });
+    }
+    s.notices.push(n);
+    let out = frame(&ctx, &mut s, vec![]).0;
+    let retry = s.prefs.lang.text().retry;
+    assert_eq!(texts(&out).iter().filter(|l| *l == retry).count(), 1);
+    let pos = text_rect(&out, retry).center();
+    assert!(matches!(
+        click_at(&ctx, &mut s, pos),
+        Some(Command::RetryDeferred(id)) if id == "session-a"
+    ));
+}
+
+#[test]
 fn export_panel_expands_nav_to_its_own_width_and_renders() {
     let ctx = Context::default();
     setup(&ctx);
