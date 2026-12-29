@@ -22,6 +22,13 @@ impl Default for ExportSet {
     }
 }
 impl ExportSet {
+    pub fn limit(&self) -> usize {
+        if self.mode == RunMode::Deferred {
+            8
+        } else {
+            MAX_OUTPUTS
+        }
+    }
     pub fn enabled(&self) -> impl Iterator<Item = &OutputDraft> {
         self.outputs.iter().filter(|o| o.enabled)
     }

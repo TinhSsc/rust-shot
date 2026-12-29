@@ -57,6 +57,14 @@ impl Feed {
     /// the previous frame, its allocation is returned to the pool instead of
     /// being freed — amortizing the per-frame 4K allocation under sustained load.
     pub(super) fn publish_bytes(&self, seq: u64, src: &[u8]) {
+        // A full desktop copy must not block every encoder reading the previous frame.
+        let mut buf = self
+            .lock()
+            .pool
+            .pop()
+            .unwrap_or_else(|| Vec::with_capacity(src.len()));
+        buf.clear();
+        buf.extend_from_slice(src);
         let mut state = self.lock();
         if let Some(prev) = state.frame.take() {
             state.dropped = state.dropped.saturating_add(1);
@@ -67,12 +75,6 @@ impl Feed {
                 }
             }
         }
-        let mut buf = state
-            .pool
-            .pop()
-            .unwrap_or_else(|| Vec::with_capacity(src.len()));
-        buf.clear();
-        buf.extend_from_slice(src);
         state.seq = seq;
         state.frame = Some(Arc::new(buf));
         drop(state);
@@ -124,6 +126,15 @@ impl Feed {
 mod tests {
     use super::*;
     use std::time::Instant;
+    #[test]
+    fn publish_bytes_slow_reader_keeps_original_pixels() {
+        let feed = Feed::new();
+        feed.publish_bytes(1, &[1, 2]);
+        let first = feed.latest().1.unwrap();
+        feed.publish_bytes(2, &[3, 4]);
+        assert_eq!(first.as_slice(), &[1, 2]);
+        assert_eq!(feed.latest().1.unwrap().as_slice(), &[3, 4]);
+    }
     #[test]
     fn publish_overwrite_counts_dropped_until_taken() {
         let feed = Feed::new();

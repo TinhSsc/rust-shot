@@ -73,12 +73,13 @@ impl App {
         }
         let now = Instant::now();
         let total = Duration::from_secs(self.bar.prefs.seconds.into());
-        if kind == NoticeKind::Success && self.bar.prefs.notice_group {
+        if kind == NoticeKind::Success && self.bar.prefs.notice_group && image.is_some() {
             let is_video = path
                 .as_ref()
                 .is_some_and(|p| p.extension().is_some_and(|e| e == "mp4"));
             if let Some(existing) = self.bar.notices.iter_mut().rev().find(|n| {
                 n.kind == NoticeKind::Success
+                    && n.image.is_some()
                     && !n.collapsed
                     && !n.error
                     && now.duration_since(n.created) <= Duration::from_secs(2)

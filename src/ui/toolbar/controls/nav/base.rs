@@ -271,9 +271,19 @@ impl Nav<'_> {
 }
 
 pub(crate) fn record_tip(a: &State, t: &crate::i18n::Text) -> String {
-    let count = a.prefs.export.applied_outputs();
+    let regions = a.sources.len();
+    let groups = if a.prefs.video.multi_source && regions > 1 {
+        match a.prefs.sources {
+            crate::core::source::SourceMode::Separate => regions,
+            crate::core::source::SourceMode::Both => regions + 1,
+            _ => 1,
+        }
+    } else {
+        1
+    };
+    let count = a.prefs.export.draft.enabled_count() * groups;
     if count > 1 {
-        format!("{} · {count} {}", t.record, a.prefs.lang.text().outputs)
+        format!("{} · {count} {}", t.record, t.files)
     } else {
         t.record.to_owned()
     }

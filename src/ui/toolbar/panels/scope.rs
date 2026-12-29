@@ -264,12 +264,12 @@ fn source_list(ui: &mut Ui, a: &mut State) {
             FontId::proportional(12.5),
             if selected { p.text } else { p.muted },
         );
-        let tr = Rect::from_center_size(pos2(r.right() - 16., r.center().y), vec2(24., 24.));
-        let tb = ui.interact(tr, ui.id().with(("remove-source", id)), Sense::click());
+        let trash = Rect::from_center_size(pos2(r.right() - 16., r.center().y), vec2(24., 24.));
+        let tb = ui.interact(trash, ui.id().with(("remove-source", id)), Sense::click());
         Icon::Trash.paint_motion(
             ui,
             tb.id,
-            tr.center(),
+            trash.center(),
             if tb.hovered() { p.text } else { p.muted },
             13.,
             tb.hovered(),

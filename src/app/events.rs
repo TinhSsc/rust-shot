@@ -11,9 +11,13 @@ impl App {
                 crate::logging::event("HOTKEY", &format!("pressed id={id}"));
                 if let Some(action) = self.shell.resolve(id) {
                     self.event(action)
+                } else {
+                    crate::logging::event("HOTKEY", "unbound event");
                 }
             }
             Action::Show => {
+                self.bar.folded = false;
+                self.bar.idle_since = None;
                 self.window_action(lifecycle::WindowAction::ShowWindow);
                 if self.bar.pending_update_panel {
                     self.bar.pending_update_panel = false;

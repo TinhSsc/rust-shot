@@ -1,6 +1,8 @@
 use crate::core::export::{AudioMode, ExportSet, Quality};
 use crate::ui::toolbar::panels::section_card;
 use crate::ui::toolbar::*;
+mod shared;
+pub(super) use shared::shared;
 
 type PresetRow = (
     &'static str,
@@ -56,8 +58,22 @@ pub(super) fn outputs_card(
         false,
         false,
         |ui| {
-            if ui.button(t.change_2).clicked() {
-                cmd = Some(Command::OpenExport(ExportView::Library));
+            let n = a.prefs.export.draft.enabled_count();
+            let regions = if a.prefs.video.multi_source {
+                a.sources.len().max(1)
+            } else {
+                1
+            };
+            let files = shared::file_count(n, regions, a.prefs.sources);
+            ui.label(format!("{files} {}", t.files));
+            if files
+                > if regions > 1 {
+                    crate::core::export::MAX_OUTPUTS
+                } else {
+                    a.prefs.export.draft.limit()
+                }
+            {
+                ui.colored_label(pp.danger, t.max_outputs_reached);
             }
             for index in 0..count {
                 ui.push_id(index, |ui| {
@@ -91,7 +107,8 @@ fn output_item(
         let out = &a.prefs.export.draft.outputs[index];
         (out.enabled, out.name.clone(), out.quality)
     };
-    let allowed = a.prefs.export.draft.outputs.len() > 1;
+    let multiple = a.prefs.export.draft.outputs.len() > 1;
+    let allowed = !enabled || a.prefs.export.draft.enabled_count() > 1;
     let summary = output_line(a, index, vi);
     let mut edit = false;
     let mut trash = false;
@@ -101,25 +118,45 @@ fn output_item(
         .corner_radius(8.)
         .inner_margin(Margin::symmetric(8, 7))
         .show(ui, |ui| {
+            let id = ui.id().with("open-output");
+            let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
             ui.horizontal(|ui| {
-                ui.checkbox(
-                    &mut enabled,
-                    RichText::new(&name).size(13.).strong().color(pp.text),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add_enabled(allowed, Button::new(RichText::new(t.delete).size(12.)))
-                        .clicked()
+                if multiple {
+                    ui.add_enabled(allowed, eframe::egui::Checkbox::new(&mut enabled, ""));
+                }
+                if ui.selectable_label(open, &name).clicked() {
+                    open = !open;
+                    ui.data_mut(|d| d.insert_temp(id, open));
+                }
+                ui.menu_button("⋯", |ui| {
+                    if a.prefs.export.draft.outputs.len() < a.prefs.export.draft.limit()
+                        && ui.button(t.copy).clicked()
                     {
-                        trash = true;
+                        let outputs = &mut a.prefs.export.draft.outputs;
+                        let mut copy = outputs[index].clone();
+                        (copy.id, copy.file.suffix) =
+                            crate::features::export::ui::free_output_id(outputs);
+                        copy.name = format!("{} ({})", copy.name, copy.id);
+                        outputs.push(copy);
+                        ui.close_menu();
                     }
-                    if ui.small_button(RichText::new(t.fix).size(12.)).clicked() {
+                    if ui.button(t.advanced).clicked() {
                         edit = true;
+                        ui.close_menu();
+                    }
+                    if multiple && allowed && ui.button(t.delete).clicked() {
+                        trash = true;
+                        ui.close_menu();
                     }
                 });
             });
-            ui.label(RichText::new(summary).size(11.5).color(pp.muted));
-            quality_row(ui, vi, quality, a, index);
+            if open {
+                if shared::overrides(ui, a, index, vi) {
+                    quality_row(ui, vi, quality, a, index);
+                }
+            } else {
+                ui.label(RichText::new(summary).size(11.5).color(pp.muted));
+            }
         });
     ui.add_space(6.);
     if enabled != a.prefs.export.draft.outputs[index].enabled {
@@ -167,6 +204,9 @@ fn quality_row(ui: &mut Ui, vi: bool, quality: Quality, a: &mut State, index: us
 pub(super) fn output_line(a: &State, index: usize, vi: bool) -> String {
     let t = crate::i18n::text(vi);
     let out = &a.prefs.export.draft.outputs[index];
+    if out.fps_source && out.follow_source && out.audio.mode != AudioMode::Off {
+        return format!("{} · {}", out.encode.container.label(), t.common_output);
+    }
     let source = a
         .bar_source()
         .map(|r| (r.w.max(1) as u32, r.h.max(1) as u32));
@@ -195,14 +235,14 @@ pub(super) fn output_line(a: &State, index: usize, vi: bool) -> String {
 
 fn add_button(ui: &mut Ui, a: &State, pp: &theme::Palette, vi: bool, cmd: &mut Option<Command>) {
     let t = crate::i18n::text(vi);
-    let full = a.prefs.export.draft.outputs.len() >= crate::core::export::MAX_OUTPUTS;
+    let full = a.prefs.export.draft.outputs.len() >= a.prefs.export.draft.limit();
     let button = Button::new(RichText::new(t.add_output).color(pp.on_accent))
         .fill(pp.blue)
         .min_size(vec2(ui.available_width(), 28.));
     if full {
         ui.add_enabled(false, button);
         ui.label(
-            RichText::new(t.max_outputs_reached)
+            RichText::new(format!("{} {}", a.prefs.export.draft.limit(), t.outputs))
                 .size(11.)
                 .color(pp.muted),
         );

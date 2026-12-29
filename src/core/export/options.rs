@@ -221,6 +221,7 @@ pub enum Container {
     Mp4,
     Mkv,
     Webm,
+    Gif,
 }
 impl Container {
     pub fn ext(self) -> &'static str {
@@ -228,6 +229,7 @@ impl Container {
             Self::Mp4 => "mp4",
             Self::Mkv => "mkv",
             Self::Webm => "webm",
+            Self::Gif => "gif",
         }
     }
     pub fn muxer(self) -> &'static str {
@@ -235,6 +237,7 @@ impl Container {
             Self::Mp4 => "mp4",
             Self::Mkv => "matroska",
             Self::Webm => "webm",
+            Self::Gif => "gif",
         }
     }
     pub fn codec(self) -> Codec {
@@ -252,17 +255,18 @@ impl Container {
     pub fn supports(self, codec: Codec) -> bool {
         matches!(
             (self, codec),
-            (Self::Webm, Codec::Vp9) | (Self::Mp4 | Self::Mkv, Codec::H264)
+            (Self::Webm, Codec::Vp9) | (Self::Mp4 | Self::Mkv | Self::Gif, Codec::H264)
         )
     }
-    pub fn all() -> [Self; 3] {
-        [Self::Mp4, Self::Mkv, Self::Webm]
+    pub fn all() -> [Self; 4] {
+        [Self::Mp4, Self::Mkv, Self::Webm, Self::Gif]
     }
     pub fn label(self) -> &'static str {
         match self {
             Self::Mp4 => "MP4",
             Self::Mkv => "MKV",
             Self::Webm => "WebM",
+            Self::Gif => "GIF",
         }
     }
 }

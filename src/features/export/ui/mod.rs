@@ -99,7 +99,7 @@ pub(crate) fn open_advanced(a: &mut Ctx, index: usize) {
 
 pub(crate) fn open_detail(a: &mut Ctx, index: usize, adding: bool) {
     let len = a.prefs.export.draft.outputs.len();
-    if adding && len >= crate::features::export::MAX_OUTPUTS {
+    if adding && len >= a.prefs.export.draft.limit() {
         return;
     }
     if !adding && index >= len {

@@ -6,6 +6,21 @@ fn source(w: i32, h: i32) -> Region {
     Region { x: 0, y: 0, w, h }
 }
 
+#[test]
+fn gif_single_source_queues_silent_palette_conversion() {
+    let mut set = ExportSet::default();
+    set.outputs[0].encode.container = Container::Gif;
+    let plan = resolve(&set, &input(Path::new("."))).unwrap();
+    assert_eq!(plan.mode, RunMode::Deferred);
+    let output = &plan.outputs[0];
+    assert!(!output.audio);
+    assert!(output.graph.contains("paletteuse"));
+    assert!(output
+        .convert_args(Path::new("sample.mp4"))
+        .iter()
+        .any(|s| s == "gif"));
+}
+
 fn input(dir: &Path) -> PlanInput {
     PlanInput {
         source: source(1920, 1080),

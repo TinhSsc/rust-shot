@@ -294,11 +294,7 @@ impl App {
         let audio_syncing = Arc::new(std::sync::atomic::AtomicBool::new(false));
         if video {
             self.feedback.saved = None;
-            let set = p
-                .export
-                .applied
-                .clone()
-                .unwrap_or_else(|| p.export.draft.clone());
+            let set = p.export.draft.clone();
             match self.resolve_plan(&set, &p, r, id, t) {
                 Ok((pl, st)) => {
                     plan = Some(pl);
@@ -389,6 +385,7 @@ impl App {
                         )> = pl
                             .outputs
                             .iter()
+                            .filter(|o| o.audio)
                             .map(|o| {
                                 (
                                     o.output_id.clone(),
@@ -435,18 +432,19 @@ impl App {
                                     if let Some((_, container, kbps, mono, _)) =
                                         audio_meta.iter().find(|(id, ..)| id == &result.output_id)
                                     {
-                                        if let Err(e) = recording::audio::mux(
+                                        if recording::audio::mux(
                                             &result.path,
                                             &tracks,
                                             *container,
                                             *kbps,
                                             *mono,
                                             audio_cfg.split,
-                                        ) {
-                                            crate::logging::event(
-                                                "AUDIO",
-                                                &format!("mux failed: {e}"),
-                                            );
+                                        )
+                                        .is_err()
+                                        {
+                                            result.error = Some(t.missing_sound.to_owned());
+                                            out.interrupted = true;
+                                            crate::logging::event("AUDIO", "mux failed");
                                         }
                                     }
                                 }

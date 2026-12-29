@@ -98,6 +98,12 @@ impl OutputPlan {
     }
 
     fn tail_args(&self) -> Vec<String> {
+        if self.container == Container::Gif {
+            return ["-an", "-c:v", "gif", "-loop", "0", "-f", "gif"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+        }
         let mut a: Vec<String> = vec![
             "-an".into(),
             "-c:v".into(),

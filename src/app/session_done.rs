@@ -121,7 +121,13 @@ impl App {
                 .iter()
                 .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
                 .collect();
-            let title = if out.saved() == out.outputs.len() {
+            let audio_failed = out
+                .outputs
+                .iter()
+                .any(|o| o.state == BranchState::Saved && o.error.is_some());
+            let title = if audio_failed {
+                self.bar.prefs.lang.text().missing_sound.to_owned()
+            } else if out.saved() == out.outputs.len() {
                 self.bar.prefs.lang.text().videos_saved.to_owned()
             } else {
                 format!(
@@ -152,7 +158,7 @@ impl App {
                 .as_ref()
                 .is_some_and(|p| p.mode == crate::features::export::RunMode::Deferred);
             let retry = (deferred && out.source.is_some()).then(|| out.session_id.clone());
-            let partial = out.saved() != out.outputs.len();
+            let partial = audio_failed || out.saved() != out.outputs.len();
             self.notice(title, message, partial, saved_paths.first().cloned(), None);
             let rows = self.output_rows(&out.outputs, retry.as_deref());
             if let Some(notice) = self.bar.visible_notice_mut() {
@@ -195,7 +201,7 @@ impl App {
                     toolbar::NoticeRow {
                         label,
                         path: Some(o.path.clone()),
-                        error: None,
+                        error: o.error.clone(),
                         retry: None,
                     }
                 } else {

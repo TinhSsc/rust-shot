@@ -27,16 +27,7 @@ pub(super) fn video_page(
             anchor(ui, "video.top", |ui| {
                 video_blocks::source_rate_row(ui, a, pp, vi)
             });
-            slider(
-                ui,
-                t.countdown,
-                &mut a.prefs.video.countdown_secs,
-                0..=10,
-                " s",
-            );
-            anchor(ui, "video.pointer", |ui| {
-                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
-            });
+            video_outputs::shared(ui, a, vi);
         },
     );
     let mut test = std::mem::take(&mut a.audio_test);
@@ -55,7 +46,27 @@ pub(super) fn video_page(
         "video.advanced",
         advanced_open,
         |ui| {
+            slider(
+                ui,
+                t.countdown,
+                &mut a.prefs.video.countdown_secs,
+                0..=10,
+                " s",
+            );
+            anchor(ui, "video.pointer", |ui| {
+                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
+            });
             video_blocks::intermediate_row(ui, a, vi);
+            use crate::core::export::RunMode;
+            let mode = &mut a.prefs.export.draft.mode;
+            let mut queued = *mode == RunMode::Deferred;
+            if ui.checkbox(&mut queued, t.export_after_stop).changed() {
+                *mode = if queued {
+                    RunMode::Deferred
+                } else {
+                    RunMode::Auto
+                };
+            }
             if ui.button(t.export_options).clicked() {
                 cmd = Some(Command::OpenExport(ExportView::Advanced));
             }
@@ -96,9 +107,11 @@ fn audio_card(
                 audio_source(ui, &mut a.prefs, pp, vi, test, recording, true);
                 ui.separator();
                 audio_source(ui, &mut a.prefs, pp, vi, test, recording, false);
-                ui.separator();
-                toggle(ui, pp, t.audio_split_track, &mut a.prefs.video.split_track);
-                ui.label(RichText::new(t.split_track_hint).size(11.).color(pp.muted));
+                if a.prefs.video.mic && a.prefs.video.system_audio {
+                    ui.separator();
+                    toggle(ui, pp, t.audio_split_track, &mut a.prefs.video.split_track);
+                    ui.label(RichText::new(t.split_track_hint).size(11.).color(pp.muted));
+                }
             });
         },
     );
@@ -134,7 +147,12 @@ fn audio_source(
         }
     }
     if enabled {
-        ui.push_id(mic, |ui| {
+        let device_label = if mic {
+            t.audio_input_device
+        } else {
+            t.audio_output_device
+        };
+        ui.collapsing(device_label, |ui| {
             audio_device_row(ui, vi, p, mic);
             let mut volume = if mic {
                 p.video.mic_volume

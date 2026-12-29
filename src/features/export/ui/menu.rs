@@ -105,7 +105,7 @@ pub(crate) fn add_output_from_menu(a: &mut Ctx, key: &str) -> bool {
     let Some(item) = MENU_PRESETS.iter().find(|p| p.key == key) else {
         return false;
     };
-    if a.prefs.export.draft.outputs.len() >= crate::features::export::MAX_OUTPUTS {
+    if a.prefs.export.draft.outputs.len() >= a.prefs.export.draft.limit() {
         return false;
     }
     let (id, suffix) = free_output_id(&a.prefs.export.draft.outputs);
@@ -129,7 +129,7 @@ pub(crate) fn add_output_from_menu(a: &mut Ctx, key: &str) -> bool {
 }
 
 pub(crate) fn add_menu(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette) {
-    let full = a.prefs.export.draft.outputs.len() >= crate::features::export::MAX_OUTPUTS;
+    let full = a.prefs.export.draft.outputs.len() >= a.prefs.export.draft.limit();
     let t = a.prefs.lang.text();
     let button = Button::new(RichText::new(t.add_output).color(p.on_accent)).fill(p.blue);
     if full {

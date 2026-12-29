@@ -1,6 +1,12 @@
 use super::*;
 
 #[test]
+fn show_explicit_request_wakes_without_drag() {
+    assert!(shell::should_wake_hidden(&shell::Action::Show, false));
+    assert!(!shell::should_wake_hidden(&shell::Action::Show, true));
+}
+
+#[test]
 fn hidden_hotkey_wakes_window_unless_dragging() {
     assert!(shell::should_wake_hidden(
         &shell::Action::Key(34078757),
