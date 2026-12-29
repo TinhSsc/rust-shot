@@ -32,6 +32,8 @@ impl Nav<'_> {
             self.reduce || self.moving,
         );
         if a.mode == Mode::Video
+            && a.selecting
+            && a.panel != Panel::Scope
             && a.can_start()
             && !a.starting()
             && !a.folded
@@ -221,13 +223,36 @@ impl Nav<'_> {
         ] {
             let r = self.slot(x, w);
             let fill = if id == "record" {
-                self.red()
+                self.p.blue
             } else {
-                self.p.tab_active
+                Color32::TRANSPARENT
             };
             let hit = self.button_visual(id, r, r, label, true, false, fill, fill, 16, 1.);
+            let icon = match id {
+                "scope" => Some(Icon::Maximize),
+                "outputs" => Some(Icon::Folder),
+                "record" => Some(Icon::Video),
+                _ => None,
+            };
+            if let Some(icon) = icon {
+                icon.paint_motion(
+                    self.ui,
+                    Id::new(("selected", id)),
+                    self.at(x - 26.),
+                    if id == "record" {
+                        self.p.on_accent
+                    } else {
+                        hit.fg
+                    },
+                    16.,
+                    hit.hovered,
+                    hit.clicked,
+                    0.,
+                    self.reduce,
+                );
+            }
             self.text(
-                x,
+                x + if icon.is_some() { 10. } else { 0. },
                 label,
                 14.,
                 if id == "record" {

@@ -228,6 +228,8 @@ impl App {
             self.cue(Cue::Stop);
         }
         let v = self.jobs.video.take().unwrap();
+        self.bar.session_mic = None;
+        self.bar.session_system = None;
         let elapsed = v.control.snapshot().elapsed;
         self.bar.folded = false;
         let cancelled = result.as_deref().is_ok_and(|s| s == recording::CANCELLED);

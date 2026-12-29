@@ -686,6 +686,7 @@ fn video_mode_has_audio_button_before_recording_photo_does_not() {
     setup(&ctx);
     let mut s = State {
         mode: Mode::Video,
+        selecting: true,
         selection: Region::between((0, 0), (340, 250)),
         ..Default::default()
     };

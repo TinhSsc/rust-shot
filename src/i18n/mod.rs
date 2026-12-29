@@ -469,7 +469,6 @@ text! {
     audio_test_recording,
     audio_input_device,
     audio_output_device,
-    audio_section,
     split_track_hint,
     audio_test_limit,
     search_shortcuts_2,

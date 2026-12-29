@@ -496,7 +496,6 @@ pub static TEXT: Text = Text {
     audio_test_recording: "Recording",
     audio_input_device: "Input device",
     audio_output_device: "Output device",
-    audio_section: "Audio",
     split_track_hint: "Save microphone and system audio as separate tracks in the video.",
     audio_test_limit: "Up to 10 seconds",
     tray_ready: "Rust Shot — Ready",

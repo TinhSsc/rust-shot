@@ -133,6 +133,19 @@ impl App {
         let Some(v) = self.jobs.video.as_ref() else {
             return;
         };
+        let current = &self.bar.prefs.video;
+        let mic = self.bar.session_mic.unwrap_or(current.mic);
+        let system = self.bar.session_system.unwrap_or(current.system_audio);
+        let Ok(audio) = v.audio.try_lock() else {
+            return;
+        };
+        if audio
+            .as_ref()
+            .is_none_or(|live| live.matches_sources(mic, system))
+        {
+            return;
+        }
+        drop(audio);
         // Syncing audio can block on WASAPI device start/stop and join the
         // capture thread indefinitely. Never do that on the UI thread: dispatch
         // to a single-flight worker and let the next frame pick up new settings.
@@ -142,9 +155,9 @@ impl App {
         {
             return;
         }
-        let mut settings = self.bar.prefs.video.clone();
-        settings.mic = self.bar.session_mic.unwrap_or(settings.mic);
-        settings.system_audio = self.bar.session_system.unwrap_or(settings.system_audio);
+        let mut settings = current.clone();
+        settings.mic = mic;
+        settings.system_audio = system;
         let cfg = recording::audio::Config::from_settings(
             &settings,
             &v.audio_session,

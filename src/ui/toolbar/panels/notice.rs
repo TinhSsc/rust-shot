@@ -255,7 +255,8 @@ pub(crate) fn notice_rows(
         p.text,
     );
     let info = match failed {
-        Some(row) if row.retry.is_none() => format!("{} · {}", row.label, t.flow_missing),
+        Some(row) if row.path.is_some() => format!("{} · {}", t.missing_sound, row.label),
+        Some(row) if row.retry.is_none() => format!("{} · {}", t.flow_missing, row.label),
         Some(row) => format!(
             "{} · {}",
             row.label,
@@ -287,7 +288,9 @@ pub(crate) fn notice_rows(
                 ui.push_id(i, |ui| {
                     ui.horizontal(|ui| {
                         ui.set_min_height(37.);
-                        let (status, color) = if row.error.is_some() {
+                        let (status, color) = if row.error.is_some() && row.path.is_some() {
+                            (t.missing_sound, p.warning)
+                        } else if row.error.is_some() {
                             (t.flow_error, p.danger)
                         } else {
                             (t.flow_saved, p.blue)

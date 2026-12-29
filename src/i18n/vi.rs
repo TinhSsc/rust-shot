@@ -496,7 +496,6 @@ pub static TEXT: Text = Text {
     audio_test_recording: "Đang thu",
     audio_input_device: "Thiết bị đầu vào",
     audio_output_device: "Thiết bị đầu ra",
-    audio_section: "Âm thanh",
     split_track_hint: "Lưu micrô và âm thanh máy tính thành các track riêng trong video.",
     audio_test_limit: "Tối đa 10 giây",
     tray_ready: "Rust Shot — Sẵn sàng",
