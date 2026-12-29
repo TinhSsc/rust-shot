@@ -127,7 +127,7 @@ impl Tooltips {
 }
 #[cfg(test)]
 pub fn hints(ctx: &egui::Context) -> Hints {
-    ctx.data(|d| d.get_temp::<Hints>(key()).cloned().unwrap_or_default())
+    ctx.data(|d| d.get_temp::<Hints>(key()).unwrap_or_default())
 }
 
 impl Drop for Tooltips {
