@@ -65,7 +65,12 @@ pub(super) fn outputs_card(
                 1
             };
             let files = shared::file_count(n, regions, a.prefs.sources);
-            ui.label(format!("{files} {}", t.files));
+            ui.horizontal(|ui| {
+                ui.label(format!("{files} {}", t.files));
+                if ui.small_button(t.change_2).clicked() {
+                    cmd = Some(Command::OpenExport(ExportView::Library));
+                }
+            });
             if files
                 > if regions > 1 {
                     crate::core::export::MAX_OUTPUTS
@@ -127,6 +132,12 @@ fn output_item(
                 if ui.selectable_label(open, &name).clicked() {
                     open = !open;
                     ui.data_mut(|d| d.insert_temp(id, open));
+                }
+                if super::video_blocks::draft_dirty(a) {
+                    edit = ui.small_button(t.fix).clicked();
+                    if multiple && allowed {
+                        trash = ui.small_button(t.delete).clicked();
+                    }
                 }
                 ui.menu_button("⋯", |ui| {
                     if a.prefs.export.draft.outputs.len() < a.prefs.export.draft.limit()

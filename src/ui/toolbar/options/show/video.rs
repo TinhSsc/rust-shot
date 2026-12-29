@@ -14,6 +14,7 @@ pub(super) fn video_page(
     if a.video_draft_base.is_none() {
         a.video_draft_base = Some(a.prefs.export.draft.clone());
     }
+    let pending = video_blocks::draft_dirty(a);
     let t = crate::i18n::text(vi);
     section_card(
         ui,
@@ -28,12 +29,26 @@ pub(super) fn video_page(
                 video_blocks::source_rate_row(ui, a, pp, vi)
             });
             video_outputs::shared(ui, a, vi);
+            slider(
+                ui,
+                t.countdown,
+                &mut a.prefs.video.countdown_secs,
+                0..=10,
+                " s",
+            );
+            anchor(ui, "video.pointer", |ui| {
+                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
+            });
         },
     );
     let mut test = std::mem::take(&mut a.audio_test);
     audio_card(ui, a, pp, vi, &mut test, recording);
     a.audio_test = test;
-    let mut cmd = video_blocks::draft_bar(ui, a, pp, vi);
+    let mut cmd = if pending {
+        video_blocks::draft_bar(ui, a, pp, vi)
+    } else {
+        None
+    };
     cmd = cmd.or(anchor(ui, "video.export", |ui| {
         anchor(ui, "video.quality", |ui| {
             video_outputs::outputs_card(ui, a, pp, vi)
@@ -46,16 +61,6 @@ pub(super) fn video_page(
         "video.advanced",
         advanced_open,
         |ui| {
-            slider(
-                ui,
-                t.countdown,
-                &mut a.prefs.video.countdown_secs,
-                0..=10,
-                " s",
-            );
-            anchor(ui, "video.pointer", |ui| {
-                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
-            });
             video_blocks::intermediate_row(ui, a, vi);
             use crate::core::export::RunMode;
             let mode = &mut a.prefs.export.draft.mode;
@@ -74,6 +79,23 @@ pub(super) fn video_page(
             toggle(ui, pp, t.multiple_sources, &mut a.prefs.video.multi_source);
         },
     );
+    if !pending && video_blocks::draft_dirty(a) {
+        let fps = a.source_fps();
+        let area = a.bar_source();
+        let export = &mut a.prefs.export;
+        let valid = area.is_none_or(|r| {
+            crate::core::export::validate::validate_source(
+                &export.draft,
+                (r.w.max(2) as u32, r.h.max(2) as u32),
+                fps,
+            )
+            .iter()
+            .all(|issue| !issue.is_error())
+        });
+        if valid && export.apply().is_empty() {
+            a.video_draft_base = Some(export.draft.clone());
+        }
+    }
     cmd
 }
 

@@ -108,13 +108,6 @@ pub(super) fn draft_bar(
         .find(|i| i.is_error())
         .map(|i| labels::issue_code(i.code, Language::from_vi(vi)));
     let mut cmd = None;
-    if error.is_none() && !ui.ctx().wants_keyboard_input() {
-        let export = &mut a.prefs.export;
-        if export.apply().iter().all(|issue| !issue.is_error()) {
-            a.video_draft_base = Some(export.draft.clone());
-            return None;
-        }
-    }
     Frame::new()
         .fill(pp.tab_active)
         .corner_radius(8.)

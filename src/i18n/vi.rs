@@ -360,7 +360,7 @@ pub static TEXT: Text = Text {
     capture_on_release: "Chụp khi thả chuột",
     protect_clipboard: "Bảo vệ clipboard",
     file_name_template: "Mẫu tên tệp",
-    source_rate: "Tốc độ khung hình",
+    source_rate: "Tốc độ nguồn",
     show_pointer: "Quay con trỏ",
     countdown: "Đếm ngược",
     audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build: "Âm thanh: Chưa hỗ trợ 🔒 — chưa thu được micrô hoặc âm thanh máy tính trong bản này.",

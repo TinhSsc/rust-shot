@@ -237,8 +237,13 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
         Err(_) => false,
     } && valid_container(&output.temp, output.container.ext())
         && super::verify_decode(&output.temp);
-    match (ok, publish(&output.temp, &output.final_path)) {
-        (true, Ok(path)) => OutputResult {
+    let published = if ok {
+        publish(&output.temp, &output.final_path)
+    } else {
+        Err(t.capture_fail.to_owned())
+    };
+    match published {
+        Ok(path) => OutputResult {
             output_id: output.output_id.clone(),
             path,
             state: BranchState::Saved,
@@ -248,16 +253,13 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
             error: None,
             recoverable: false,
         },
-        (_, publish) => {
+        Err(reason) => {
             let mut error = match &run {
                 Ok(o) => String::from_utf8_lossy(&o.stderr).trim().to_owned(),
                 Err(e) => e.to_string(),
             };
             if error.is_empty() {
-                error = match publish {
-                    Err(e) => e,
-                    _ => t.capture_fail.to_owned(),
-                };
+                error = reason;
             }
             OutputResult {
                 output_id: output.output_id.clone(),
