@@ -16,16 +16,23 @@ fn camera_and_region_are_independent_even_while_saving() {
             ctl.stop();
         }
         s.status = Some(ctl.snapshot());
-        assert!(matches!(click(&ctx, &mut s, 195.), Some(Command::Snapshot)));
-        assert!(matches!(click(&ctx, &mut s, 231.), Some(Command::Reset)));
+        let (camera, scope) = if i == 2 { (195., 231.) } else { (314., 347.) };
+        assert!(matches!(
+            click(&ctx, &mut s, camera),
+            Some(Command::Snapshot)
+        ));
+        assert!(matches!(click(&ctx, &mut s, scope), Some(Command::Reset)));
         s.mode = Mode::Photo;
         s.selecting = true;
         s.selection = Region::between((10, 10), (500, 400));
-        assert!(matches!(click(&ctx, &mut s, 195.), Some(Command::Snapshot)));
-        click(&ctx, &mut s, 231.);
+        assert!(matches!(
+            click(&ctx, &mut s, camera),
+            Some(Command::Snapshot)
+        ));
+        click(&ctx, &mut s, scope);
         assert_eq!(s.selection, s.source);
         s.processing = true;
-        assert!(click(&ctx, &mut s, 195.).is_none());
+        assert!(click(&ctx, &mut s, camera).is_none());
         s.processing = false;
     }
 }

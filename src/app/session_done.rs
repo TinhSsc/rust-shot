@@ -88,6 +88,8 @@ impl App {
             return;
         }
         let v = self.jobs.video.take().unwrap();
+        self.bar.session_mic = None;
+        self.bar.session_system = None;
         let elapsed = v.control.snapshot().elapsed;
         self.bar.folded = false;
         self.bar.idle_since = None;

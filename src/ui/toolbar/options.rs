@@ -4,6 +4,7 @@ use super::*;
 mod search;
 mod show;
 pub(crate) use search::{search_hits, search_hits_cached};
+pub(crate) use show::file_count;
 pub(super) use show::show;
 
 pub const PAGE_COUNT: usize = 7;

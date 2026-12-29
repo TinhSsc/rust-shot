@@ -31,6 +31,14 @@ impl Nav<'_> {
             4,
             self.reduce || self.moving,
         );
+        if a.mode == Mode::Video
+            && a.can_start()
+            && !a.starting()
+            && !a.folded
+            && self.r.width() >= 480.
+        {
+            return self.selection_strip(a);
+        }
         let (video, ready) = self.idle_tabs(a);
         let narrow = a.narrow;
         let x = if narrow { 88. } else { 192. };
@@ -188,6 +196,69 @@ impl Nav<'_> {
             }
         }
         (video, ready)
+    }
+
+    fn selection_strip(&mut self, a: &mut State) -> Option<Command> {
+        let t = a.prefs.lang.text();
+        let regions = if a.prefs.video.multi_source {
+            a.sources.len().max(1)
+        } else {
+            1
+        };
+        let n = options::file_count(
+            a.prefs.export.draft.enabled_count(),
+            regions,
+            a.prefs.sources,
+        );
+        let files = format!("{n} {}", t.files);
+        let scope = format!("{} ▾", t.flow_short);
+        let mut cmd = None;
+        for (id, x, w, label) in [
+            ("scope", 54., 92., scope.as_str()),
+            ("outputs", 155., 92., files.as_str()),
+            ("record", 331., 96., t.flow_record),
+            ("cancel", 418., 68., t.cancel),
+        ] {
+            let r = self.slot(x, w);
+            let fill = if id == "record" {
+                self.red()
+            } else {
+                self.p.tab_active
+            };
+            let hit = self.button_visual(id, r, r, label, true, false, fill, fill, 16, 1.);
+            self.text(
+                x,
+                label,
+                14.,
+                if id == "record" {
+                    self.p.on_accent
+                } else {
+                    hit.fg
+                },
+            );
+            if hit.clicked {
+                match id {
+                    "scope" => a.panel(Panel::Scope),
+                    "outputs" => {
+                        a.panel(Panel::Settings);
+                        a.group = 2;
+                    }
+                    "record" => cmd = Some(Command::Start),
+                    _ => {
+                        a.session_mic = None;
+                        a.clear_selection(false);
+                        a.selecting = false;
+                        a.panel = Panel::None;
+                    }
+                }
+            }
+        }
+        let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
+        if self.tool("session-mic", 241., Icon::Mic, t.microphone, mic, true, 1.) {
+            a.session_mic = Some(!mic);
+        }
+        self.fold(a);
+        cmd
     }
 
     fn idle_scope(

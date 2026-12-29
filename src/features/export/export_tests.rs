@@ -74,9 +74,17 @@ fn multi_result_card_lists_every_file_and_grows() {
         retry: None,
     });
     let (_, h) = s.dimensions(&ctx, 850.);
-    assert_eq!(h, 98.);
+    assert_eq!(h, 200.);
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(!out.shapes.is_empty());
+    let labels = texts(&out);
+    for row in [
+        "A · one.mp4",
+        "B · two.mp4",
+        s.prefs.lang.text().flow_saved,
+        s.prefs.lang.text().flow_error,
+    ] {
+        assert!(labels.iter().any(|l| l == row), "{labels:?}");
+    }
 }
 
 #[test]
@@ -110,7 +118,7 @@ fn export_cancel_restores_the_applied_set() {
 }
 
 #[test]
-fn settings_video_opens_templates_directly_without_starting_capture() {
+fn settings_video_add_menu_keeps_capture_idle() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State {
@@ -123,11 +131,11 @@ fn settings_video_opens_templates_directly_without_starting_capture() {
     let pos = text_rect(&out, "Quay video").center();
     let _ = click_at(&ctx, &mut s, pos);
     assert_eq!(s.group, 2);
-    let pos = crate::ui::toolbar::tests::scroll_until(&ctx, &mut s, "Đổi mẫu").center();
-    assert!(matches!(
-        click_at(&ctx, &mut s, pos),
-        Some(Command::OpenExport(crate::ui::toolbar::ExportView::Library))
-    ));
+    let pos = crate::ui::toolbar::tests::scroll_until(&ctx, &mut s, "+ Thêm").center();
+    assert!(click_at(&ctx, &mut s, pos).is_none());
+    let labels = texts(&frame(&ctx, &mut s, vec![]).0);
+    assert!(labels.iter().any(|l| l == "Đổi mẫu"), "{labels:?}");
+    assert_eq!(s.group, 2);
     assert!(!s.selecting && s.status.is_none());
 }
 

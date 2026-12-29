@@ -128,7 +128,15 @@ fn settings_content(
     } else if export_mode {
         cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
     } else {
+        let video = group == 2;
+        let available = ui.available_height();
         ScrollArea::vertical()
+            .max_height(if video {
+                (available - 43.).max(64.)
+            } else {
+                available
+            })
+            .auto_shrink([false, !video])
             .id_salt(("settings", group))
             .show(ui, |ui| {
                 if group == SHORTCUTS_GROUP {
@@ -141,6 +149,30 @@ fn settings_content(
                         });
                 }
             });
+        if video {
+            let t = a.prefs.lang.text();
+            let regions = if a.prefs.video.multi_source {
+                a.sources.len().max(1)
+            } else {
+                1
+            };
+            let set = &a.prefs.export.draft;
+            let count = options::file_count(set.enabled_count(), regions, a.prefs.sources);
+            let limit = if regions > 1 {
+                crate::core::export::MAX_OUTPUTS
+            } else {
+                set.limit()
+            };
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("{count} {}", t.flow_per_recording));
+                if count > limit {
+                    ui.colored_label(p.danger, format!("{} / {limit}", t.outputs_title));
+                } else if a.video_draft_base.as_ref().is_some_and(|base| base == set) {
+                    ui.weak(t.changes_saved);
+                }
+            });
+        }
     }
     cmd
 }

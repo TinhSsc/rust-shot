@@ -37,7 +37,7 @@ pub(super) fn append(a: &mut State, container: crate::core::export::Container) {
     cfg.draft.outputs.push(out);
 }
 
-pub(super) fn file_count(outputs: usize, regions: usize, mode: SourceMode) -> usize {
+pub(crate) fn file_count(outputs: usize, regions: usize, mode: SourceMode) -> usize {
     let groups = match mode {
         SourceMode::Separate => regions,
         SourceMode::Both if regions > 1 => regions + 1,
@@ -140,58 +140,100 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
         out.encode.codec = out.encode.container.codec();
         out.encode.encoder = Default::default();
     }
-    let mut fixed = !out.fps_source;
-    if ui.checkbox(&mut fixed, t.source_rate).changed() {
-        out.fps_source = !fixed;
-        out.fps = fps;
+    let gif = out.encode.container == Container::Gif;
+    let size_key = format!("size:{}", out.id);
+    let quality_key = format!("quality:{}", out.id);
+    let mut h = if out.follow_source { 0 } else { out.height };
+    let size = cfg.extra.contains_key(&size_key) || h != common;
+    let mut own = cfg.extra.contains_key(&quality_key) || out.quality != base;
+    if !out.fps_source {
+        ui.horizontal(|ui| {
+            ui.label(t.source_rate);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text(t.common_output)
+                    .clicked()
+                {
+                    out.fps_source = true;
+                }
+                ui.add(DragValue::new(&mut out.fps).range(1..=240).suffix(" FPS"));
+            });
+        });
     }
-    if fixed {
-        ui.add(
-            DragValue::new(&mut out.fps)
-                .range(1..=fps.max(1))
-                .suffix(" FPS"),
-        );
+    if size {
+        ui.horizontal(|ui| {
+            let prev = h;
+            ui.allocate_ui(vec2((ui.available_width() - 32.).max(80.), 32.), |ui| {
+                resolution(ui, vi, &mut h)
+            });
+            if prev != h {
+                resize(out, h);
+            }
+            if ui
+                .small_button("×")
+                .on_hover_text(t.common_output)
+                .clicked()
+            {
+                cfg.extra.remove(&size_key);
+                resize(out, common);
+            }
+        });
     }
-    let key = format!("size:{}", out.id);
-    let mut height = if out.follow_source { 0 } else { out.height };
-    let mut separate = cfg.extra.contains_key(&key) || height != common;
-    if ui.checkbox(&mut separate, t.resolution).changed() {
-        if separate {
-            cfg.extra.insert(key, true.into());
-        } else {
-            cfg.extra.remove(&key);
-            resize(out, common);
+    if own
+        && !gif
+        && ui
+            .small_button(format!("× {}", t.quality))
+            .on_hover_text(t.common_output)
+            .clicked()
+    {
+        cfg.extra.remove(&quality_key);
+        out.apply_quality(base, None, fps);
+        own = false;
+    }
+    if !gif
+        && out.audio.mode == AudioMode::Off
+        && ui
+            .small_button(format!("{} · ×", t.no_audio_short))
+            .on_hover_text(t.common_output)
+            .clicked()
+    {
+        out.audio.mode = AudioMode::IfPresent;
+    }
+    if !out.file.suffix.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label(t.suffix);
+            ui.add(eframe::egui::TextEdit::singleline(&mut out.file.suffix).desired_width(110.));
+            if ui.small_button("×").clicked() {
+                out.file.suffix.clear();
+            }
+        });
+    }
+    ui.menu_button(t.flow_override, |ui| {
+        if out.fps_source && ui.button(t.source_rate).clicked() {
+            out.fps_source = false;
+            out.fps = fps;
+            ui.close_menu();
         }
-    }
-    if separate {
-        let prev = height;
-        resolution(ui, vi, &mut height);
-        if height != prev {
-            resize(out, height);
+        if !size && ui.button(t.resolution).clicked() {
+            cfg.extra.insert(size_key, true.into());
+            ui.close_menu();
         }
-    }
-    let mut audio = out.audio.mode != AudioMode::Off;
-    if out.encode.container == Container::Gif {
-        return false;
-    }
-    if ui.checkbox(&mut audio, t.audio).changed() {
-        out.audio.mode = if audio {
-            AudioMode::IfPresent
-        } else {
-            AudioMode::Off
-        };
-    }
-    let key = format!("quality:{}", out.id);
-    let mut own = cfg.extra.contains_key(&key) || out.quality != base;
-    if ui.checkbox(&mut own, t.quality).changed() {
-        if own {
-            cfg.extra.insert(key, true.into());
-        } else {
-            cfg.extra.remove(&key);
-            out.apply_quality(base, None, fps);
+        if !own && !gif && ui.button(t.quality).clicked() {
+            cfg.extra.insert(quality_key, true.into());
+            own = true;
+            ui.close_menu();
         }
-    }
-    own
+        if !gif && out.audio.mode != AudioMode::Off && ui.button(t.no_audio_short).clicked() {
+            out.audio.mode = AudioMode::Off;
+            ui.close_menu();
+        }
+        if out.file.suffix.is_empty() && ui.button(t.suffix).clicked() {
+            out.file.suffix = out.id.clone();
+            ui.close_menu();
+        }
+    });
+    own && !gif
 }
 
 #[cfg(test)]

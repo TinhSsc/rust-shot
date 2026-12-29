@@ -12,14 +12,15 @@ fn persistent_record_controls() {
         s.status = Some(ctl.snapshot());
         s.folded = i % 4 < 2;
         assert_eq!(s.target_width(), if s.folded { 242. } else { 434. });
-        assert!(matches!(click(&ctx, &mut s, 111.), Some(Command::Toggle)));
-        assert!(matches!(click(&ctx, &mut s, 147.), Some(Command::Stop)));
+        let (pause, stop) = if s.folded { (111., 147.) } else { (203., 272.) };
+        assert!(matches!(click(&ctx, &mut s, pause), Some(Command::Toggle)));
+        assert!(matches!(click(&ctx, &mut s, stop), Some(Command::Stop)));
         ctl.toggle();
     }
 }
 
 #[test]
-fn recording_utilities_keep_nav_width_with_wide_panels() {
+fn recording_audio_toggles_keep_nav_width_and_saved_preferences() {
     let ctx = Context::default();
     setup(&ctx);
     let ctl = crate::core::clock::Control::default();
@@ -29,19 +30,19 @@ fn recording_utilities_keep_nav_width_with_wide_panels() {
         ..Default::default()
     };
     s.prefs.reduce_motion = true;
-    for (x, panel, width) in [
-        (267., Panel::Audio, 434.),
-        (303., Panel::FolderMenu, 434.),
-        (339., Panel::Settings, 434.),
-    ] {
+    let saved = (s.prefs.video.mic, s.prefs.video.system_audio);
+    for x in [112., 145.] {
         click(&ctx, &mut s, x);
-        assert_eq!(s.panel, panel);
-        assert_eq!(s.target_width(), width);
+        assert_eq!(s.panel, Panel::None);
+        assert_eq!(s.target_width(), 434.);
     }
+    assert_eq!(s.session_mic, Some(!saved.0));
+    assert_eq!(s.session_system, Some(!saved.1));
+    assert_eq!((s.prefs.video.mic, s.prefs.video.system_audio), saved);
 }
 
 #[test]
-fn actual_frames_keep_stop_fixed_through_reversal() {
+fn actual_frames_show_stop_in_both_layouts_through_reversal() {
     let ctx = Context::default();
     setup(&ctx);
     let ctl = crate::core::clock::Control::default();
@@ -82,7 +83,7 @@ fn actual_frames_keep_stop_fixed_through_reversal() {
         assert!(
             out.shapes
                 .iter()
-                .any(|sh| matches!(&sh.shape,Shape::Rect(rc) if rc.rect==rect(131.,8.,32.,32.))),
+                .any(|sh| matches!(&sh.shape,Shape::Rect(rc) if rc.rect==if width>=432. {rect(246.,8.,52.,32.)}else{rect(131.,8.,32.,32.)})),
             "stop disappeared in frame {frame}"
         );
         previous = width;
