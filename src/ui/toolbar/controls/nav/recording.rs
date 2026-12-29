@@ -7,7 +7,9 @@ impl Nav<'_> {
         self.layout = NavLayout::new(self.r.width(), a.narrow);
         let stopped = a.status.is_none_or(|s| s.stopped);
         let mut cmd = self.recording_status(a, stopped);
-        cmd = self.recording_controls(a, stopped).or(cmd);
+        if stopped || self.r.width() < 396. {
+            cmd = self.recording_controls(a, stopped).or(cmd);
+        }
         self.fold(a);
         cmd
     }
@@ -99,7 +101,7 @@ impl Nav<'_> {
         let p = self.p;
         self.spinner(26., 1.);
         let label = match a.saving_progress {
-            Some((saved, total)) if total > 1 => format!("{} · {saved}/{total}", t.saving),
+            Some((saved, total)) if total > 1 => format!("{} · {saved}/{total}", t.flow_export),
             _ => t.saving.to_owned(),
         };
         self.text(104., &label, 14., p.text);
@@ -146,6 +148,9 @@ impl Nav<'_> {
         } else {
             (Icon::Pause, t.pause)
         };
+        if self.r.width() >= 396. {
+            return self.live_strip(a, tip);
+        }
         if self.tool("pause_resume", 111., icon, tip, false, true, 1.) {
             cmd = Some(Command::Toggle);
         }
@@ -169,6 +174,82 @@ impl Nav<'_> {
             instant_icons,
         );
         cmd
+    }
+
+    fn live_strip(&mut self, a: &mut State, pause: &str) -> Option<Command> {
+        let t = a.prefs.lang.text();
+        let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
+        let sound = a.session_system.unwrap_or(a.prefs.video.system_audio);
+        self.line(94., 1.);
+        if self.tool("live-mic", 112., Icon::Mic, t.microphone, mic, true, 1.) {
+            a.session_mic = Some(!mic);
+        }
+        if self.tool(
+            "live-system",
+            145.,
+            Icon::Volume,
+            t.system_audio,
+            sound,
+            true,
+            1.,
+        ) {
+            a.session_system = Some(!sound);
+        }
+        let toggle = self.slot(203., 82.);
+        let hit = self.button_visual(
+            "pause_resume",
+            toggle,
+            toggle,
+            pause,
+            true,
+            false,
+            self.p.tab_active,
+            self.p.tab_active,
+            16,
+            1.,
+        );
+        self.text(203., pause, 13., hit.fg);
+        if hit.clicked {
+            return Some(Command::Toggle);
+        }
+        let stop = self.slot(272., 52.);
+        let hit = self.button_visual(
+            "stop",
+            stop,
+            stop,
+            t.stop,
+            true,
+            false,
+            self.red(),
+            self.red(),
+            16,
+            1.,
+        );
+        self.text(272., t.flow_stop, 13., self.p.on_accent);
+        if hit.clicked {
+            return Some(Command::Stop);
+        }
+        if a.processing {
+            self.spinner(314., 1.);
+        } else if self.tool("snap", 314., Icon::Camera, t.snap, false, true, 1.) {
+            return Some(Command::Snapshot);
+        }
+        if self.tool(
+            "scope",
+            347.,
+            Icon::Maximize,
+            t.scope_region,
+            a.selecting,
+            true,
+            1.,
+        ) {
+            if a.selecting {
+                a.restore_video();
+            } else {
+                return Some(Command::Reset);
+            }
+        }
+        None
     }
 
     fn recording_controls(&mut self, a: &mut State, stopped: bool) -> Option<Command> {

@@ -686,13 +686,19 @@ fn video_mode_has_audio_button_before_recording_photo_does_not() {
     setup(&ctx);
     let mut s = State {
         mode: Mode::Video,
+        selecting: true,
         selection: Region::between((0, 0), (340, 250)),
         ..Default::default()
     };
     s.prefs.reduce_motion = true;
-    let cmd = click(&ctx, &mut s, 374.);
+    let original = s.prefs.video.mic;
+    let cmd = click(&ctx, &mut s, 241.);
     assert!(cmd.is_none());
-    assert_eq!(s.panel, Panel::Audio);
+    assert_eq!(s.session_mic, Some(!original));
+    assert_eq!(s.prefs.video.mic, original);
+    click(&ctx, &mut s, 155.);
+    assert_eq!(s.panel, Panel::Settings);
+    assert_eq!(s.group, 2);
     s.panel = Panel::None;
     s.mode = Mode::Photo;
     click(&ctx, &mut s, 372.);

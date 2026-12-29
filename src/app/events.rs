@@ -174,6 +174,7 @@ impl App {
                     }
                 }
                 let title = self.bar.prefs.lang.text().re_exported.to_owned();
+                let previous_notice = self.bar.notice_next;
                 self.notice(
                     title,
                     format!("{saved}/{}", outputs.len()),
@@ -183,7 +184,12 @@ impl App {
                 );
                 let retry = (saved != outputs.len()).then_some(session.as_str());
                 let rows = self.output_rows(&outputs, retry);
-                if let Some(notice) = self.bar.visible_notice_mut() {
+                if let Some(notice) = self
+                    .bar
+                    .notices
+                    .last_mut()
+                    .filter(|n| n.id > previous_notice)
+                {
                     notice.rows = rows;
                 }
             }

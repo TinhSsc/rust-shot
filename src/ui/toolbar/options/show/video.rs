@@ -1,6 +1,6 @@
 use super::super::{anchor, slider};
 use super::{video_blocks, video_outputs};
-use crate::ui::toolbar::panels::{collapsible_card, combo, combo_row, section_card, toggle_row};
+use crate::ui::toolbar::panels::{collapsible_card, combo, combo_row, toggle_row};
 use crate::ui::toolbar::*;
 
 pub(super) fn video_page(
@@ -16,31 +16,15 @@ pub(super) fn video_page(
     }
     let pending = video_blocks::draft_dirty(a);
     let t = crate::i18n::text(vi);
-    section_card(
-        ui,
-        vi,
-        Icon::Video,
-        t.sec_smoothness,
-        Some("video.smooth"),
-        false,
-        false,
-        |ui| {
-            anchor(ui, "video.top", |ui| {
-                video_blocks::source_rate_row(ui, a, pp, vi)
-            });
-            video_outputs::shared(ui, a, vi);
-            slider(
-                ui,
-                t.countdown,
-                &mut a.prefs.video.countdown_secs,
-                0..=10,
-                " s",
-            );
-            anchor(ui, "video.pointer", |ui| {
-                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
-            });
-        },
-    );
+    ui.label(RichText::new(t.record_video).strong().size(19.));
+    ui.spacing_mut().item_spacing.y = 6.;
+    anchor(ui, "video.smooth", |ui| {
+        anchor(ui, "video.top", |ui| {
+            video_blocks::source_rate_row(ui, a, pp, vi)
+        });
+        video_outputs::shared(ui, a, vi);
+    });
+    ui.separator();
     let mut test = std::mem::take(&mut a.audio_test);
     audio_card(ui, a, pp, vi, &mut test, recording);
     a.audio_test = test;
@@ -63,6 +47,16 @@ pub(super) fn video_page(
         |ui| {
             video_blocks::intermediate_row(ui, a, vi);
             anchor(ui, "video.keep", |ui| keep_row(ui, &mut a.prefs, vi));
+            slider(
+                ui,
+                t.countdown,
+                &mut a.prefs.video.countdown_secs,
+                0..=10,
+                " s",
+            );
+            anchor(ui, "video.pointer", |ui| {
+                toggle(ui, pp, t.show_pointer, &mut a.prefs.video.show_cursor)
+            });
             use crate::core::export::RunMode;
             let mode = &mut a.prefs.export.draft.mode;
             let mut queued = *mode == RunMode::Deferred;
@@ -109,92 +103,64 @@ fn audio_card(
 ) {
     let t = crate::i18n::text(vi);
     let available = crate::settings::Settings::audio_available();
-    section_card(
-        ui,
-        vi,
-        Icon::Mic,
-        t.audio_section,
-        Some("video.audio"),
-        false,
-        false,
-        |ui| {
-            if !available {
-                ui.label(
-                RichText::new(t.audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build)
-                    .size(12.)
-                    .color(pp.muted),
-            );
+    anchor(ui, "video.audio", |ui| {
+        ui.add_enabled_ui(available, |ui| {
+            let p = &mut a.prefs;
+            if ui.available_width() >= 310. {
+                ui.columns(2, |columns| {
+                    toggle(
+                        &mut columns[0],
+                        pp,
+                        t.system_audio,
+                        &mut p.video.system_audio,
+                    );
+                    toggle(&mut columns[1], pp, t.microphone, &mut p.video.mic);
+                });
+            } else {
+                toggle(ui, pp, t.system_audio, &mut p.video.system_audio);
+                toggle(ui, pp, t.microphone, &mut p.video.mic);
             }
-            ui.add_enabled_ui(available, |ui| {
-                audio_source(ui, &mut a.prefs, pp, vi, test, recording, true);
-                ui.separator();
-                audio_source(ui, &mut a.prefs, pp, vi, test, recording, false);
-                if a.prefs.video.mic && a.prefs.video.system_audio {
-                    ui.separator();
-                    toggle(ui, pp, t.audio_split_track, &mut a.prefs.video.split_track);
-                    ui.label(RichText::new(t.split_track_hint).size(11.).color(pp.muted));
-                }
+            use crate::features::recording::audio::Source;
+            if (test.source == Source::Mic && !p.video.mic)
+                || (test.source == Source::System && !p.video.system_audio)
+            {
+                test.clear();
+            }
+            ui.add_enabled_ui(p.video.mic || p.video.system_audio, |ui| {
+                ui.collapsing(t.flow_devices, |ui| {
+                    for mic in [false, true] {
+                        if !(if mic {
+                            p.video.mic
+                        } else {
+                            p.video.system_audio
+                        }) {
+                            continue;
+                        }
+                        ui.push_id(mic, |ui| {
+                            audio_device_row(ui, vi, p, mic);
+                            let (volume, device) = if mic {
+                                (&mut p.video.mic_volume, p.video.mic_device.as_deref())
+                            } else {
+                                (&mut p.video.system_volume, p.video.system_device.as_deref())
+                            };
+                            slider(ui, t.volume, volume, 0..=100, "%");
+                            audio_test_area(ui, pp, t, test, mic, device, *volume, recording);
+                        });
+                    }
+                    if p.video.mic && p.video.system_audio {
+                        toggle(ui, pp, t.audio_split_track, &mut p.video.split_track);
+                        ui.weak(t.split_track_hint);
+                    }
+                });
             });
-        },
-    );
-}
-
-fn audio_source(
-    ui: &mut Ui,
-    p: &mut Preferences,
-    pp: &theme::Palette,
-    vi: bool,
-    test: &mut crate::features::recording::audio::AudioTest,
-    recording: bool,
-    mic: bool,
-) {
-    let t = crate::i18n::text(vi);
-    let mut enabled = if mic {
-        p.video.mic
-    } else {
-        p.video.system_audio
-    };
-    let label = if mic { t.microphone } else { t.system_audio };
-    if toggle_row(ui, pp, None, label, enabled) {
-        enabled = !enabled;
-        use crate::features::recording::audio::Source;
-        let source = if mic { Source::Mic } else { Source::System };
-        if !enabled && test.source == source {
-            test.clear();
-        }
-        if mic {
-            p.video.mic = enabled;
-        } else {
-            p.video.system_audio = enabled;
-        }
-    }
-    if enabled {
-        let device_label = if mic {
-            t.audio_input_device
-        } else {
-            t.audio_output_device
-        };
-        ui.collapsing(device_label, |ui| {
-            audio_device_row(ui, vi, p, mic);
-            let mut volume = if mic {
-                p.video.mic_volume
-            } else {
-                p.video.system_volume
-            };
-            slider(ui, t.volume, &mut volume, 0..=100, "%");
-            if mic {
-                p.video.mic_volume = volume;
-            } else {
-                p.video.system_volume = volume;
-            }
-            let device = if mic {
-                p.video.mic_device.clone()
-            } else {
-                p.video.system_device.clone()
-            };
-            audio_test_area(ui, pp, t, test, mic, device.as_deref(), volume, recording);
         });
-    }
+        if !available {
+            ui.weak(
+                t.audio_not_supported_microphone_and_system_audio_are_not_captured_in_this_build,
+            );
+        }
+    });
+    ui.separator();
 }
 
 fn audio_device_row(ui: &mut Ui, vi: bool, p: &mut Preferences, mic: bool) {

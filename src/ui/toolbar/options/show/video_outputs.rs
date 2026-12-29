@@ -1,7 +1,8 @@
 use crate::core::export::{AudioMode, ExportSet, Quality};
-use crate::ui::toolbar::panels::section_card;
+use crate::ui::toolbar::panels::toggle_row;
 use crate::ui::toolbar::*;
 mod shared;
+pub(crate) use shared::file_count;
 pub(super) use shared::shared;
 
 type PresetRow = (
@@ -49,66 +50,49 @@ pub(super) fn outputs_card(
     let count = a.prefs.export.draft.outputs.len();
     let mut cmd = None;
     let mut remove_at = None;
-    section_card(
-        ui,
-        vi,
-        Icon::Grid,
-        t.outputs_title,
-        Some("video.outputs"),
-        false,
-        false,
-        |ui| {
-            let n = a.prefs.export.draft.enabled_count();
-            let regions = if a.prefs.video.multi_source {
-                a.sources.len().max(1)
-            } else {
-                1
-            };
-            let files = shared::file_count(n, regions, a.prefs.sources);
-            if ui.button(t.change_2).clicked() {
-                cmd = Some(Command::OpenExport(ExportView::Library));
-            }
-            if files
-                > if regions > 1 {
-                    crate::core::export::MAX_OUTPUTS
-                } else {
-                    a.prefs.export.draft.limit()
-                }
-            {
-                ui.colored_label(pp.danger, t.max_outputs_reached);
-            }
-            for index in 0..count {
-                ui.push_id(index, |ui| {
-                    output_item(ui, a, pp, vi, index, &mut remove_at, &mut cmd)
-                });
-                if remove_at.is_some() {
-                    break;
-                }
-            }
-            let undo = ui.id().with("removed-output");
-            if let Some(index) = remove_at {
-                let snapshot = a.prefs.export.draft.clone();
-                remove_output_draft(&mut a.prefs.export.draft, &mut a.export.editing, index);
-                ui.data_mut(|d| d.insert_temp(undo, (snapshot, a.prefs.export.draft.clone())));
-            }
-            if let Some((before, after)) = ui.data(|d| d.get_temp::<(ExportSet, ExportSet)>(undo)) {
-                if after == a.prefs.export.draft && ui.small_button(t.undo).clicked() {
-                    a.prefs.export.draft = before;
-                    ui.data_mut(|d| d.remove::<(ExportSet, ExportSet)>(undo));
-                }
-            }
-            add_button(ui, a, pp, vi, &mut cmd);
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(17., 20.), Sense::hover());
+        Icon::Grid.paint_motion(
+            ui,
+            ui.id().with("outputs-grid"),
+            r.center(),
+            pp.blue,
+            16.,
+            false,
+            false,
+            0.,
+            true,
+        );
+        ui.label(RichText::new(t.outputs_title).size(15.).strong());
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            add_button(ui, a, pp, vi, &mut cmd)
+        });
+    });
+    for index in 0..count {
+        if index > 0 {
             ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                ui.strong(format!("{files} {}", t.files));
-                if !super::video_blocks::draft_dirty(a) {
-                    ui.weak(t.changes_saved);
-                }
-            });
-            ui.weak(t.video_folder)
-                .on_hover_text(a.prefs.directories[1].display().to_string());
-        },
-    );
+        }
+        let id = a.prefs.export.draft.outputs[index].id.clone();
+        ui.push_id(id, |ui| {
+            output_item(ui, a, pp, vi, index, &mut remove_at, &mut cmd)
+        });
+        if remove_at.is_some() {
+            break;
+        }
+    }
+    let undo = ui.id().with("removed-output");
+    if let Some(index) = remove_at {
+        let snapshot = a.prefs.export.draft.clone();
+        remove_output_draft(&mut a.prefs.export.draft, &mut a.export.editing, index);
+        ui.data_mut(|d| d.insert_temp(undo, (snapshot, a.prefs.export.draft.clone())));
+    }
+    if let Some((before, after)) = ui.data(|d| d.get_temp::<(ExportSet, ExportSet)>(undo)) {
+        if after == a.prefs.export.draft && ui.small_button(t.undo).clicked() {
+            a.prefs.export.draft = before;
+            ui.data_mut(|d| d.remove::<(ExportSet, ExportSet)>(undo));
+        }
+    }
+    ui.separator();
     cmd
 }
 
@@ -132,58 +116,101 @@ fn output_item(
     let summary = output_line(a, index, vi);
     let mut edit = false;
     let mut trash = false;
-    Frame::new()
-        .fill(pp.surface)
-        .stroke(Stroke::new(1_f32, pp.edge))
-        .corner_radius(8.)
-        .inner_margin(Margin::symmetric(8, 7))
-        .show(ui, |ui| {
-            let id = ui.id().with("open-output");
-            let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
-            ui.horizontal(|ui| {
-                if multiple {
-                    ui.add_enabled(allowed, eframe::egui::Checkbox::new(&mut enabled, ""));
-                }
-                if ui.selectable_label(open, &name).clicked() {
-                    open = !open;
-                    ui.data_mut(|d| d.insert_temp(id, open));
-                }
-                if super::video_blocks::draft_dirty(a) {
-                    edit = ui.small_button(t.fix).clicked();
-                    if multiple && allowed {
-                        trash = ui.small_button(t.delete).clicked();
-                    }
-                }
-                ui.menu_button("⋯", |ui| {
-                    if a.prefs.export.draft.outputs.len() < a.prefs.export.draft.limit()
-                        && ui.button(t.copy).clicked()
-                    {
-                        let outputs = &mut a.prefs.export.draft.outputs;
-                        let mut copy = outputs[index].clone();
-                        (copy.id, copy.file.suffix) = crate::core::export::free_output_id(outputs);
-                        copy.name = format!("{} ({})", copy.name, copy.id);
-                        outputs.push(copy);
-                        ui.close_menu();
-                    }
-                    if ui.button(t.advanced).clicked() {
-                        edit = true;
-                        ui.close_menu();
-                    }
-                    if multiple && allowed && ui.button(t.delete).clicked() {
-                        trash = true;
-                        ui.close_menu();
+    let key = ui.id().with("open-output");
+    let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
+    let out = &a.prefs.export.draft.outputs[index];
+    let format = out.encode.container.label();
+    let summary = summary
+        .split_once(" · ")
+        .map_or(summary.as_str(), |(_, s)| s);
+    ui.horizontal(|ui| {
+        let reserve = if multiple { 95. } else { 46. };
+        let width = (ui.available_width() - reserve).max(80.);
+        let (r, hit) = ui.allocate_exact_size(vec2(width, 46.), Sense::click());
+        if hit.clicked() {
+            open = !open;
+            ui.data_mut(|d| d.insert_temp(key, open));
+        }
+        let color = if hit.hovered() || open {
+            pp.blue
+        } else if enabled {
+            pp.text
+        } else {
+            pp.muted
+        };
+        let painter = ui.painter_at(r);
+        painter.text(
+            pos2(r.left() + 7., r.center().y),
+            Align2::CENTER_CENTER,
+            if open { "⌄" } else { "›" },
+            theme::strong(16.),
+            color,
+        );
+        let badge = Rect::from_center_size(pos2(r.left() + 46., r.center().y), vec2(52., 23.));
+        painter.rect_filled(badge, 6, pp.tab_active);
+        painter.text(
+            badge.center(),
+            Align2::CENTER_CENTER,
+            format,
+            theme::strong(11.),
+            pp.blue,
+        );
+        painter.text(
+            pos2(r.left() + 81., r.center().y - 9.),
+            Align2::LEFT_CENTER,
+            &name,
+            theme::strong(14.),
+            color,
+        );
+        painter.text(
+            pos2(r.left() + 81., r.center().y + 10.),
+            Align2::LEFT_CENTER,
+            summary,
+            FontId::proportional(12.),
+            pp.muted,
+        );
+        hit.on_hover_text(format!("{name} · {summary}"));
+        if multiple {
+            ui.allocate_ui(vec2(42., 32.), |ui| {
+                ui.add_enabled_ui(allowed, |ui| {
+                    if toggle_row(ui, pp, None, "", enabled) {
+                        enabled = !enabled;
                     }
                 });
             });
-            if open {
+        }
+        ui.menu_button("⋯", |ui| {
+            if a.prefs.export.draft.outputs.len() < a.prefs.export.draft.limit()
+                && ui.button(t.flow_duplicate).clicked()
+            {
+                let outputs = &mut a.prefs.export.draft.outputs;
+                let mut copy = outputs[index].clone();
+                (copy.id, copy.file.suffix) = crate::core::export::free_output_id(outputs);
+                copy.name = format!("{} ({})", copy.name, copy.id);
+                outputs.push(copy);
+                ui.close_menu();
+            }
+            if ui.button(t.advanced).clicked() {
+                edit = true;
+                ui.close_menu();
+            }
+            if multiple && allowed && ui.button(t.delete).clicked() {
+                trash = true;
+                ui.close_menu();
+            }
+        });
+    });
+    if open {
+        Frame::new()
+            .fill(pp.tab_active.gamma_multiply(0.45))
+            .corner_radius(9.)
+            .inner_margin(9.)
+            .show(ui, |ui| {
                 if shared::overrides(ui, a, index, vi) {
                     quality_row(ui, vi, quality, a, index);
                 }
-            } else {
-                ui.label(RichText::new(summary).size(11.5).color(pp.muted));
-            }
-        });
-    ui.add_space(6.);
+            });
+    }
     if enabled != a.prefs.export.draft.outputs[index].enabled {
         a.prefs.export.draft.outputs[index].enabled = enabled;
         a.prefs.export.draft.template.clear();
@@ -252,6 +279,9 @@ pub(super) fn output_line(a: &State, index: usize, vi: bool) -> String {
             parts.push(t.no_audio_short.into());
         }
     }
+    if !out.enabled {
+        parts.insert(1, t.disabled.into());
+    }
     if parts.len() == 1 {
         parts.push(t.common_output.into());
     }
@@ -267,16 +297,9 @@ fn add_button(
 ) {
     let t = crate::i18n::text(vi);
     let full = a.prefs.export.draft.outputs.len() >= a.prefs.export.draft.limit();
-    let button = Button::new(RichText::new(t.add_output).color(pp.on_accent))
-        .fill(pp.blue)
-        .min_size(vec2(ui.available_width(), 28.));
+    let button = Button::new(RichText::new(t.flow_add).color(pp.blue).strong()).frame(false);
     if full {
         ui.add_enabled(false, button);
-        ui.label(
-            RichText::new(format!("{} {}", a.prefs.export.draft.limit(), t.outputs))
-                .size(11.)
-                .color(pp.muted),
-        );
         return;
     }
     let mut picked: Option<&'static str> = None;
@@ -299,6 +322,10 @@ fn add_button(
         }
         ui.separator();
         custom_menu_row(ui, pp, t.custom_ellipsis, &mut custom);
+        if ui.button(t.change_2).clicked() {
+            *cmd = Some(Command::OpenExport(ExportView::Library));
+            ui.close_menu();
+        }
     });
     if let Some(key) = picked {
         *cmd = Some(Command::AddExportPresetOutput(key));

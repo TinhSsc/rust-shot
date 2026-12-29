@@ -136,43 +136,30 @@ fn video_page_groups_controls_and_keeps_advanced_collapsed_by_default() {
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let mut all = texts(&out);
     all.extend(collect_scrolled_texts(&ctx, &mut s, 14));
-    assert!(all.iter().any(|t| t == "Đếm ngược"));
-    assert!(all.iter().any(|t| t == "Quay con trỏ"));
-    assert!(!all.iter().any(|t| matches!(
-        t.as_str(),
-        "Cấu hình xuất…" | "Chất lượng nhanh" | "Ghi trung gian"
-    )));
-    scroll_to_top(&ctx, &mut s);
-    let countdown_frame = texts(&frame(&ctx, &mut s, vec![]).0);
-    assert_eq!(
-        countdown_frame
-            .iter()
-            .filter(|t| t.as_str() == "Đếm ngược")
-            .count(),
-        1
-    );
-    let cursor_frame = texts(&frame(&ctx, &mut s, vec![]).0);
-    assert_eq!(
-        cursor_frame
-            .iter()
-            .filter(|t| t.as_str() == "Quay con trỏ")
-            .count(),
-        1
-    );
-    assert!(!all.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
     for label in [
-        "Ghi hình",
-        "Tốc độ nguồn",
-        "Chất lượng",
+        "Đếm ngược",
+        "Quay con trỏ",
+        "Ghi trung gian",
         "Đổi mẫu",
-        "Âm thanh",
+        "Giữ nguồn sau khi xuất",
+    ] {
+        assert!(!all.iter().any(|x| x == label), "unexpected {label}");
+    }
+    for label in [
+        "Tốc độ khung hình",
+        "Chất lượng",
+        "Thiết bị và âm lượng",
         "Đầu ra",
-        "+ Thêm đầu ra",
+        "+ Thêm",
         "Nâng cao",
     ] {
-        assert!(all.iter().any(|t| t == label), "missing {label}");
+        assert!(all.iter().any(|x| x == label), "missing {label}: {all:?}");
     }
-    assert!(!all.iter().any(|t| t == "Giữ nguồn sau khi xuất"));
+    scroll_to_top(&ctx, &mut s);
+    let labels = texts(&frame(&ctx, &mut s, vec![]).0);
+    for label in ["Tốc độ khung hình", "Chất lượng"] {
+        assert_eq!(labels.iter().filter(|l| l.as_str() == label).count(), 1);
+    }
 
     s.settings_jump = Some(SettingsJump {
         section: SettingsSection::VideoAdvanced,
@@ -192,19 +179,20 @@ fn video_output_cards_support_edit_and_delete_without_leaving_page() {
         name: "TikTok".into(),
         ..Default::default()
     };
-    let base = s.prefs.export.draft.clone();
     s.prefs.export.draft.outputs.push(second);
-    s.video_draft_base = Some(base);
-    let bar = scroll_until(&ctx, &mut s, "Thay đổi xuất chưa áp dụng");
-    assert!(bar.height() > 0.);
-
-    let edit_btn = scroll_until(&ctx, &mut s, "Sửa").center();
-    let cmd = click_at(&ctx, &mut s, edit_btn);
-    assert!(matches!(cmd, Some(Command::OpenExportOutput(0))));
-
-    let del_btn = scroll_until(&ctx, &mut s, "Xóa").center();
-    let _ = click_at(&ctx, &mut s, del_btn);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let row = text_rect(&out, "TikTok").center();
+    assert!(click_at(&ctx, &mut s, row).is_none());
+    let labels = texts(&frame(&ctx, &mut s, vec![]).0);
+    assert!(labels.iter().any(|l| l == "+ Thêm tùy chỉnh"), "{labels:?}");
+    assert_eq!(s.group, 2);
+    let menu = text_rect(&frame(&ctx, &mut s, vec![]).0, "⋯").center();
+    click_at(&ctx, &mut s, menu);
+    let out = frame(&ctx, &mut s, vec![]).0;
+    let delete = text_rect(&out, "Xóa").center();
+    click_at(&ctx, &mut s, delete);
     assert_eq!(s.prefs.export.draft.outputs.len(), 1);
+    assert_eq!(s.prefs.export.draft.outputs[0].id, "out2");
 }
 
 #[test]

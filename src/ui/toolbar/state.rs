@@ -76,6 +76,8 @@ pub struct State {
     pub settings_search_prev: Option<usize>,
     pub settings_jump: Option<SettingsJump>,
     pub video_draft_base: Option<crate::core::export::ExportSet>,
+    pub session_mic: Option<bool>,
+    pub session_system: Option<bool>,
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
@@ -612,7 +614,11 @@ impl State {
                         136.
                     } else {
                         let rows = n.rows.len();
-                        (46. + 26. * rows as f32).max(74.)
+                        if rows == 0 {
+                            74.
+                        } else {
+                            124. + 38. * rows.min(5) as f32
+                        }
                     }
                 } else {
                     (46. + 24. * self.bell_count() as f32).max(74.)

@@ -88,6 +88,8 @@ impl App {
             return;
         }
         let v = self.jobs.video.take().unwrap();
+        self.bar.session_mic = None;
+        self.bar.session_system = None;
         let elapsed = v.control.snapshot().elapsed;
         self.bar.folded = false;
         self.bar.idle_since = None;
@@ -100,7 +102,11 @@ impl App {
         if self.bar.confirm_open() {
             self.bar.panel = Panel::None;
         }
-        let full_success = out.saved() == out.outputs.len() && !out.interrupted;
+        let audio_failed = out
+            .outputs
+            .iter()
+            .any(|o| o.state == BranchState::Saved && o.error.is_some());
+        let full_success = out.all_saved() && !out.interrupted && !audio_failed;
         self.hidden = (self.tray_hidden || self.temp_open) && full_success;
         if full_success {
             self.temp_open = false;
@@ -113,18 +119,16 @@ impl App {
             }
         }
         self.remember_session(&out);
-        if out.saved() > 0 {
-            if out.all_saved() && !out.interrupted {
+        if out.saved() > 0 || out.outputs.iter().any(|o| o.recoverable) {
+            if full_success {
                 self.feedback.saved = Some((v.area, Instant::now()));
+            } else {
+                self.cancel_wait_quit();
             }
             let names: Vec<String> = saved_paths
                 .iter()
                 .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
                 .collect();
-            let audio_failed = out
-                .outputs
-                .iter()
-                .any(|o| o.state == BranchState::Saved && o.error.is_some());
             let title = if audio_failed {
                 self.bar.prefs.lang.text().missing_sound.to_owned()
             } else if out.saved() == out.outputs.len() {
@@ -159,10 +163,16 @@ impl App {
                 .is_some_and(|p| p.mode == crate::features::export::RunMode::Deferred);
             let retry = (deferred && out.source.as_ref().is_some_and(|p| p.is_file()))
                 .then(|| out.session_id.clone());
-            let partial = audio_failed || out.saved() != out.outputs.len();
+            let partial = !full_success;
+            let previous_notice = self.bar.notice_next;
             self.notice(title, message, partial, saved_paths.first().cloned(), None);
             let rows = self.output_rows(&out.outputs, retry.as_deref());
-            if let Some(notice) = self.bar.visible_notice_mut() {
+            if let Some(notice) = self
+                .bar
+                .notices
+                .last_mut()
+                .filter(|n| n.id > previous_notice)
+            {
                 notice.rows = rows;
                 if partial {
                     notice.kind = crate::ui::toolbar::NoticeKind::Warning;
@@ -226,6 +236,8 @@ impl App {
             self.cue(Cue::Stop);
         }
         let v = self.jobs.video.take().unwrap();
+        self.bar.session_mic = None;
+        self.bar.session_system = None;
         let elapsed = v.control.snapshot().elapsed;
         self.bar.folded = false;
         let cancelled = result.as_deref().is_ok_and(|s| s == recording::CANCELLED);

@@ -206,95 +206,163 @@ pub(crate) fn notice_rows(
     rows: &[NoticeRow],
 ) -> Option<Command> {
     let t = a.prefs.lang.text();
+    let idx = a.visible_notice_index()?;
+    let message = a.notices[idx].message.clone();
+    let id = a.notices[idx].id;
+    a.notice_hover = ui.rect_contains_pointer(card);
+    a.notice_paused = a.notice_hover && ui.input(|i| i.pointer.any_down());
     let mut cmd = None;
-    let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
-    let close_btn = hit(ui, close, t.close, p);
+    let failed = rows.iter().find(|r| r.error.is_some());
+    let (icon, color) = if failed.is_some() {
+        (Icon::Warning, p.warning)
+    } else {
+        (Icon::Check, p.blue)
+    };
+    let left = card.left() + 14.;
+    let top = card.top();
+    let close = Rect::from_center_size(pos2(card.right() - 23., top + 22.), vec2(32., 32.));
+    let response = hit(ui, close, t.close, p);
     Icon::Close.paint_motion(
         ui,
-        close_btn.id,
+        response.id,
         close.center(),
         p.text,
         16.,
-        close_btn.hovered(),
-        close_btn.clicked(),
+        response.hovered(),
+        response.clicked(),
         0.,
-        ui.style().animation_time <= 0.,
+        true,
     );
-    if close_btn.clicked() {
-        a.notices.pop();
+    if response.clicked() {
+        a.notices.remove(idx);
         return None;
     }
-    ui.painter().text(
-        pos2(card.left() + 16., card.top() + 17.),
+    icon.paint_reveal_once(
+        ui,
+        Id::new(("session", id)),
+        pos2(left + 10., top + 22.),
+        color,
+        19.,
+        ui.style().animation_time <= 0.,
+    );
+    let header = rect(left + 28., top + 6., card.width() - 88., 60.);
+    let painter = ui.painter().with_clip_rect(header);
+    painter.text(
+        header.left_top() + vec2(0., 16.),
         Align2::LEFT_CENTER,
         title,
         theme::strong(15.),
         p.text,
     );
-    for (i, row) in rows.iter().enumerate() {
-        let y = card.top() + 40. + i as f32 * 26.;
-        let color = if row.error.is_some() {
-            p.danger
-        } else {
-            p.text
-        };
-        let actions = if row.path.is_some() {
-            130.
-        } else if row.retry.is_some() {
-            76.
-        } else {
-            16.
-        };
-        let clip = Rect::from_min_max(
-            pos2(card.left() + 16., y - 12.),
-            pos2(card.right() - actions - 8., y + 12.),
-        );
-        let label = match &row.error {
-            Some(e) => format!("{} · {e}", row.label),
-            None => row.label.clone(),
-        };
-        ui.painter().with_clip_rect(clip).text(
-            pos2(card.left() + 16., y),
-            Align2::LEFT_CENTER,
-            &label,
-            FontId::proportional(12.5),
-            color,
-        );
-        if let Some(err) = &row.error {
-            ui.interact(clip, Id::new(("row.tip", i)), Sense::hover())
-                .on_hover_text(err);
-        }
-        if let Some(session) = &row.retry {
-            let r = Rect::from_center_size(pos2(card.right() - 44., y), vec2(64., 22.));
-            ui.painter().text(
-                r.center(),
-                Align2::CENTER_CENTER,
-                t.retry,
-                theme::strong(12.),
-                p.blue,
-            );
-            if hit(ui, r, t.retry, p).clicked() {
-                cmd = Some(Command::RetryDeferred(session.clone()));
+    let info = match failed {
+        Some(row) if row.path.is_some() => format!("{} · {}", t.missing_sound, row.label),
+        Some(row) if row.retry.is_none() => format!("{} · {}", t.flow_missing, row.label),
+        Some(row) => format!(
+            "{} · {}",
+            row.label,
+            row.error.as_deref().unwrap_or_default()
+        ),
+        None => message,
+    };
+    painter.text(
+        header.left_top() + vec2(0., 41.),
+        Align2::LEFT_CENTER,
+        &info,
+        FontId::proportional(12.),
+        p.muted,
+    );
+    ui.interact(header, Id::new(("summary", id)), Sense::hover())
+        .on_hover_text(info);
+    let list = rect(left, top + 66., card.width() - 28., card.height() - 120.);
+    let mut body = ui.new_child(
+        eframe::egui::UiBuilder::new()
+            .max_rect(list)
+            .layout(eframe::egui::Layout::top_down(eframe::egui::Align::Min)),
+    );
+    body.spacing_mut().item_spacing.y = 0.;
+    eframe::egui::ScrollArea::vertical()
+        .id_salt(id)
+        .max_height(list.height())
+        .show(&mut body, |ui| {
+            for (i, row) in rows.iter().enumerate() {
+                ui.push_id(i, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.set_min_height(37.);
+                        let (status, color) = if row.error.is_some() && row.path.is_some() {
+                            (t.missing_sound, p.warning)
+                        } else if row.error.is_some() {
+                            (t.flow_error, p.danger)
+                        } else {
+                            (t.flow_saved, p.blue)
+                        };
+                        let tip = row
+                            .error
+                            .clone()
+                            .or_else(|| row.path.as_ref().map(|p| p.display().to_string()))
+                            .unwrap_or_default();
+                        ui.add_sized(
+                            [(ui.available_width() - 180.).max(60.), 34.],
+                            eframe::egui::Label::new(&row.label).truncate(),
+                        )
+                        .on_hover_text(tip);
+                        ui.colored_label(color, status);
+                        if let Some(path) = &row.path {
+                            if ui.link(t.open_path).clicked() {
+                                cmd = Some(Command::Open(path.clone()));
+                            }
+                            ui.menu_button("⋯", |ui| {
+                                if ui.button(t.copy_path).clicked() {
+                                    cmd = Some(Command::CopyPath(path.clone()));
+                                    ui.close_menu();
+                                }
+                                if ui.button(t.reveal_path).clicked() {
+                                    cmd = Some(Command::Reveal(path.clone()));
+                                    ui.close_menu();
+                                }
+                            });
+                        }
+                    });
+                });
             }
+        });
+    let mut action_x = left;
+    if let Some(session) = rows.iter().find_map(|row| row.retry.as_ref()) {
+        let r = rect(action_x, card.bottom() - 44., 112., 32.);
+        ui.painter().rect_filled(r, 10, p.blue);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            t.retry,
+            theme::strong(14.),
+            p.on_accent,
+        );
+        if hit(ui, r, t.retry, p).clicked() {
+            cmd = Some(Command::RetryDeferred(session.clone()));
+            a.notices.remove(idx);
         }
-        if let Some(path) = &row.path {
-            for (dx, label, command) in [
-                (118., t.copy_path, Command::CopyPath(path.clone())),
-                (76., t.reveal_path, Command::Reveal(path.clone())),
-                (32., t.open_path, Command::Open(path.clone())),
-            ] {
-                let r = Rect::from_center_size(pos2(card.right() - dx, y), vec2(40., 22.));
-                ui.painter().text(
-                    r.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    theme::strong(12.),
-                    p.blue,
-                );
-                if hit(ui, r, label, p).clicked() {
-                    cmd = Some(command);
-                }
-            }
+        action_x += 120.;
+    }
+    if let Some(path) = rows.iter().find_map(|r| r.path.as_ref()) {
+        let r = rect(action_x, card.bottom() - 44., 140., 32.);
+        let label = if rows.len() == 1 {
+            t.flow_view
+        } else {
+            t.flow_files
+        };
+        ui.painter().rect_filled(r, 16, p.tab_active);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            label,
+            theme::strong(14.),
+            p.blue,
+        );
+        if hit(ui, r, label, p).clicked() {
+            cmd = Some(if rows.len() == 1 {
+                Command::Open(path.clone())
+            } else {
+                Command::Reveal(path.clone())
+            });
         }
     }
     cmd

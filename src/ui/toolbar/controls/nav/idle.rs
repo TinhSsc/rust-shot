@@ -31,6 +31,16 @@ impl Nav<'_> {
             4,
             self.reduce || self.moving,
         );
+        if a.mode == Mode::Video
+            && a.selecting
+            && a.panel != Panel::Scope
+            && a.can_start()
+            && !a.starting()
+            && !a.folded
+            && self.r.width() >= 480.
+        {
+            return self.selection_strip(a);
+        }
         let (video, ready) = self.idle_tabs(a);
         let narrow = a.narrow;
         let x = if narrow { 88. } else { 192. };
@@ -190,6 +200,92 @@ impl Nav<'_> {
         (video, ready)
     }
 
+    fn selection_strip(&mut self, a: &mut State) -> Option<Command> {
+        let t = a.prefs.lang.text();
+        let regions = if a.prefs.video.multi_source {
+            a.sources.len().max(1)
+        } else {
+            1
+        };
+        let n = options::file_count(
+            a.prefs.export.draft.enabled_count(),
+            regions,
+            a.prefs.sources,
+        );
+        let files = format!("{n} {}", t.files);
+        let scope = format!("{} ▾", t.flow_short);
+        let mut cmd = None;
+        for (id, x, w, label) in [
+            ("scope", 54., 92., scope.as_str()),
+            ("outputs", 155., 92., files.as_str()),
+            ("record", 331., 96., t.flow_record),
+            ("cancel", 418., 68., t.cancel),
+        ] {
+            let r = self.slot(x, w);
+            let fill = if id == "record" {
+                self.p.blue
+            } else {
+                Color32::TRANSPARENT
+            };
+            let hit = self.button_visual(id, r, r, label, true, false, fill, fill, 16, 1.);
+            let icon = match id {
+                "scope" => Some(Icon::Maximize),
+                "outputs" => Some(Icon::Folder),
+                "record" => Some(Icon::Video),
+                _ => None,
+            };
+            if let Some(icon) = icon {
+                icon.paint_motion(
+                    self.ui,
+                    Id::new(("selected", id)),
+                    self.at(x - 26.),
+                    if id == "record" {
+                        self.p.on_accent
+                    } else {
+                        hit.fg
+                    },
+                    16.,
+                    hit.hovered,
+                    hit.clicked,
+                    0.,
+                    self.reduce,
+                );
+            }
+            self.text(
+                x + if icon.is_some() { 10. } else { 0. },
+                label,
+                14.,
+                if id == "record" {
+                    self.p.on_accent
+                } else {
+                    hit.fg
+                },
+            );
+            if hit.clicked {
+                match id {
+                    "scope" => a.panel(Panel::Scope),
+                    "outputs" => {
+                        a.panel(Panel::Settings);
+                        a.group = 2;
+                    }
+                    "record" => cmd = Some(Command::Start),
+                    _ => {
+                        a.session_mic = None;
+                        a.clear_selection(false);
+                        a.selecting = false;
+                        a.panel = Panel::None;
+                    }
+                }
+            }
+        }
+        let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
+        if self.tool("session-mic", 241., Icon::Mic, t.microphone, mic, true, 1.) {
+            a.session_mic = Some(!mic);
+        }
+        self.fold(a);
+        cmd
+    }
+
     fn idle_scope(
         &mut self,
         a: &mut State,
@@ -212,7 +308,13 @@ impl Nav<'_> {
                 ScopeKind::Screen | ScopeKind::Monitor => Icon::Monitor,
                 _ => Icon::Maximize,
             };
-            let scope = self.slot(x + 32., 48.);
+            let labelled =
+                !ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none();
+            let scope = if labelled {
+                self.slot(x + 47., 86.)
+            } else {
+                self.slot(x + 32., 48.)
+            };
             let selected = a.selecting
                 || a.panel == Panel::Scope
                 || a.dragging
@@ -247,10 +349,13 @@ impl Nav<'_> {
                 0.,
                 instant_icons,
             );
+            if labelled {
+                self.text_a(x + 51., t.flow_short, 13., p.text, alpha);
+            }
             Icon::ChevronDown.paint_motion(
                 self.ui,
                 Id::new("nav.scope.chevron"),
-                self.at(x + 46.),
+                self.at(x + if labelled { 81. } else { 46. }),
                 p.text.gamma_multiply(alpha),
                 14.,
                 hit.hovered,
@@ -259,7 +364,9 @@ impl Nav<'_> {
                 instant_icons,
             );
         }
-        let reset_alpha = if photo_countdown {
+        let reset_alpha = if photo_countdown
+            || (!ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none())
+        {
             0.
         } else {
             self.layout.alpha(x + 89.)

@@ -181,6 +181,7 @@ pub fn start(
     path: &Path,
     meter: Meter,
     control: Control,
+    resume: bool,
 ) -> Result<Track, String> {
     let _ = wasapi::initialize_mta();
     let stop = Arc::new(AtomicBool::new(false));
@@ -197,6 +198,7 @@ pub fn start(
                 device_id.as_deref(),
                 volume,
                 &thread_path,
+                resume,
                 &stop_thread,
                 &meter,
                 &control,
@@ -230,12 +232,21 @@ pub fn start(
     }
 }
 
+fn resume_frames(bytes: u64) -> std::io::Result<u64> {
+    bytes
+        .checked_sub(44)
+        .filter(|n| n.is_multiple_of(BYTES_PER_FRAME as u64))
+        .map(|n| n / BYTES_PER_FRAME as u64)
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidData))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_capture(
     source: Source,
     device_id: Option<&str>,
     volume: u8,
     path: &Path,
+    resume: bool,
     stop: &AtomicBool,
     meter: &Meter,
     control: &Control,
@@ -267,8 +278,21 @@ fn run_capture(
         .map_err(|e| e.to_string())?;
     let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
     let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
-    let mut file = File::create(path).map_err(|e| e.to_string())?;
-    file.write_all(&wav_header(0)).map_err(|e| e.to_string())?;
+    let (mut file, mut written_frames) = if resume {
+        let file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        let frames = file
+            .metadata()
+            .and_then(|m| resume_frames(m.len()))
+            .map_err(|e| e.to_string())?;
+        (file, frames)
+    } else {
+        let mut file = File::create(path).map_err(|e| e.to_string())?;
+        file.write_all(&wav_header(0)).map_err(|e| e.to_string())?;
+        (file, 0)
+    };
     let _ = ready.send(Ok(()));
     // Wait until the first video frame is written so audio starts with the picture.
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -278,12 +302,11 @@ fn run_capture(
         }
         thread::sleep(Duration::from_millis(5));
     }
-    let mut written_frames: u64 = 0;
     // A source enabled mid-recording starts with silence up to the shared clock.
-    let lead = silence_frames_needed(0, control.snapshot().elapsed);
+    let lead = silence_frames_needed(written_frames, control.snapshot().elapsed);
     if lead > 0 {
         write_silence(&mut file, lead).map_err(|e| e.to_string())?;
-        written_frames = lead;
+        written_frames += lead;
     }
     client.start_stream().map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
@@ -843,6 +866,10 @@ impl Live {
             done: Vec::new(),
         }
     }
+    pub fn matches_sources(&self, mic: bool, system: bool) -> bool {
+        self.tracks.iter().any(|(s, _)| *s == Source::Mic) == mic
+            && self.tracks.iter().any(|(s, _)| *s == Source::System) == system
+    }
     pub fn sync(&mut self, cfg: &Config) {
         self.set(
             Source::Mic,
@@ -876,8 +903,12 @@ impl Live {
                 &path,
                 self.meter.clone(),
                 self.control.clone(),
+                self.done.contains(&path),
             ) {
-                Ok(track) => self.tracks.push((source, track)),
+                Ok(track) => {
+                    self.done.retain(|p| p != &path);
+                    self.tracks.push((source, track));
+                }
                 Err(e) => crate::logging::event("AUDIO", &format!("{name} start failed: {e}")),
             }
         } else if !want && running {
@@ -903,6 +934,15 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_microphone_after_mute_only_pads_the_gap() {
+        let frames = resume_frames(44 + SAMPLE_RATE as u64 * BYTES_PER_FRAME as u64).unwrap();
+        assert_eq!(frames, 48000);
+        assert_eq!(silence_frames_needed(frames, Duration::from_secs(3)), 96000);
+        assert!(resume_frames(43).is_err());
+        assert!(resume_frames(45).is_err());
+    }
 
     #[test]
     fn wav_header_has_riff_wave_and_float_format() {

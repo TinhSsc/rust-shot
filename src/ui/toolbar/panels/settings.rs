@@ -8,13 +8,10 @@ pub(crate) fn settings_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     let compact = ui.available_width() < 510.;
     let large = a.export_large();
     let show_sidebar = !compact && !large;
-    let (close, toggle_clicked, searching) = settings_header(ui, a, &p, show_sidebar);
+    let (close, searching) = settings_header(ui, a, &p, show_sidebar);
     if close {
         a.panel = Panel::None;
         a.section = false;
-    }
-    if toggle_clicked {
-        a.prefs.sidebar_collapsed = !a.prefs.sidebar_collapsed;
     }
     ui.separator();
     let items = options::group_items_cached(ui, a.prefs.lang);
@@ -62,7 +59,7 @@ fn settings_header(
     a: &mut State,
     p: &theme::Palette,
     show_sidebar: bool,
-) -> (bool, bool, bool) {
+) -> (bool, bool) {
     let t = a.prefs.lang.text();
     let collapsed = a.prefs.sidebar_collapsed;
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.), Sense::hover());
@@ -74,11 +71,7 @@ fn settings_header(
         p.text,
     );
     let close_x = r.right() - 15.;
-    let buttons_left = if show_sidebar {
-        close_x - 32. - 14.
-    } else {
-        close_x - 14.
-    };
+    let buttons_left = close_x - 14.;
     let search_right = buttons_left - 8.;
     // With an expanded sidebar, start the search bar at the content column so
     // the header lines up with the two-column body instead of straddling the
@@ -102,16 +95,7 @@ fn settings_header(
         false
     };
     let close = header_button(ui, p, pos2(close_x, r.center().y), Icon::Close, t.close_2);
-    let mut toggle_clicked = false;
-    if show_sidebar {
-        let (icon, tip) = if collapsed {
-            (Icon::ChevronRight, t.expand_sidebar)
-        } else {
-            (Icon::ChevronLeft, t.collapse_sidebar)
-        };
-        toggle_clicked = header_button(ui, p, pos2(close_x - 32., r.center().y), icon, tip);
-    }
-    (close, toggle_clicked, searching)
+    (close, searching)
 }
 
 fn settings_content(
@@ -128,7 +112,15 @@ fn settings_content(
     } else if export_mode {
         cmd = a.export_page.and_then(|page| page(ui, a)).or(cmd.take());
     } else {
+        let video = group == 2;
+        let available = ui.available_height();
         ScrollArea::vertical()
+            .max_height(if video {
+                (available - 43.).max(64.)
+            } else {
+                available
+            })
+            .auto_shrink([false, !video])
             .id_salt(("settings", group))
             .show(ui, |ui| {
                 if group == SHORTCUTS_GROUP {
@@ -141,6 +133,32 @@ fn settings_content(
                         });
                 }
             });
+        if video {
+            let t = a.prefs.lang.text();
+            let regions = if a.prefs.video.multi_source {
+                a.sources.len().max(1)
+            } else {
+                1
+            };
+            let set = &a.prefs.export.draft;
+            let count = options::file_count(set.enabled_count(), regions, a.prefs.sources);
+            let limit = if regions > 1 {
+                crate::core::export::MAX_OUTPUTS
+            } else {
+                set.limit()
+            };
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("{count} {}", t.flow_per_recording));
+                if count > limit {
+                    ui.colored_label(p.danger, format!("{} / {limit}", t.outputs_title));
+                } else if a.video_draft_base.as_ref().is_some_and(|base| base == set) {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.weak(format!("✓ {}", t.changes_saved));
+                    });
+                }
+            });
+        }
     }
     cmd
 }
@@ -155,6 +173,10 @@ fn settings_sidebar(
 ) {
     let collapsed = a.prefs.sidebar_collapsed;
     let side_w = if collapsed { 46. } else { 148. };
+    let bottom = ui.max_rect().bottom();
+    let area = Rect::from_min_max(ui.cursor().min, pos2(ui.cursor().left() + side_w, bottom));
+    ui.painter()
+        .rect_filled(area, 6, p.well.gamma_multiply(0.42));
     ScrollArea::vertical()
         .id_salt("settings-sidebar")
         .max_width(side_w)
@@ -167,13 +189,6 @@ fn settings_sidebar(
                     let (r, _) =
                         ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
                     let b = interactive_row(ui, p, r, name, sel);
-                    if sel {
-                        ui.painter().rect_filled(
-                            Rect::from_min_size(r.min + vec2(2., 8.), vec2(3., 14.)),
-                            2.,
-                            p.blue,
-                        );
-                    }
                     if collapsed {
                         b.clone().on_hover_text(name.clone());
                     }
@@ -220,6 +235,47 @@ fn settings_sidebar(
                         a.settings_search_prev = None;
                         a.settings_jump = None;
                     }
+                }
+                let t = a.prefs.lang.text();
+                let gap = (bottom - ui.cursor().top() - 38.).max(0.);
+                ui.add_space(gap);
+                let (r, _) = ui.allocate_exact_size(vec2(side_w, 32.), Sense::hover());
+                let (icon, tip) = if collapsed {
+                    (Icon::ChevronRight, t.expand_sidebar)
+                } else {
+                    (Icon::ChevronLeft, t.collapse_sidebar)
+                };
+                let response = interactive_row(ui, p, r, tip, false).on_hover_text(tip);
+                icon.paint_motion(
+                    ui,
+                    response.id,
+                    pos2(
+                        if collapsed {
+                            r.center().x
+                        } else {
+                            r.left() + 14.
+                        },
+                        r.center().y,
+                    ),
+                    p.muted,
+                    16.,
+                    response.hovered(),
+                    response.clicked(),
+                    0.,
+                    ui.style().animation_time <= 0.,
+                );
+                if !collapsed {
+                    label(
+                        ui,
+                        r.left_center() + vec2(30., 0.),
+                        Align2::LEFT_CENTER,
+                        t.collapse,
+                        13.,
+                        p.muted,
+                    );
+                }
+                if response.clicked() {
+                    a.prefs.sidebar_collapsed = !collapsed;
                 }
             });
         });
