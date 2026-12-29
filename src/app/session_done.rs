@@ -157,7 +157,8 @@ impl App {
                 .plan
                 .as_ref()
                 .is_some_and(|p| p.mode == crate::features::export::RunMode::Deferred);
-            let retry = (deferred && out.source.is_some()).then(|| out.session_id.clone());
+            let retry = (deferred && out.source.as_ref().is_some_and(|p| p.is_file()))
+                .then(|| out.session_id.clone());
             let partial = audio_failed || out.saved() != out.outputs.len();
             self.notice(title, message, partial, saved_paths.first().cloned(), None);
             let rows = self.output_rows(&out.outputs, retry.as_deref());

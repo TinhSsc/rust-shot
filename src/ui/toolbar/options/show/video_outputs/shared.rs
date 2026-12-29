@@ -3,6 +3,40 @@ use crate::core::export::OutputDraft;
 use crate::core::source::SourceMode;
 use crate::ui::toolbar::panels::combo_row;
 
+pub(super) fn height(cfg: &crate::core::export::ExportConfig) -> u32 {
+    cfg.extra
+        .get("shared_height")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32
+}
+
+pub(super) fn quality(cfg: &crate::core::export::ExportConfig) -> Quality {
+    cfg.extra
+        .get("shared_quality")
+        .and_then(|q| serde_json::from_value(q.clone()).ok())
+        .unwrap_or_default()
+}
+
+pub(super) fn append(a: &mut State, container: crate::core::export::Container) {
+    let fps = a.source_fps();
+    let cfg = &mut a.prefs.export;
+    let (id, suffix) = crate::core::export::free_output_id(&cfg.draft.outputs);
+    let mut out = OutputDraft {
+        name: format!("{} ({id})", container.label()),
+        id,
+        ..Default::default()
+    };
+    out.file.suffix = suffix;
+    out.encode.container = container;
+    out.encode.codec = container.codec();
+    resize(&mut out, height(cfg));
+    out.apply_quality(quality(cfg), None, fps);
+    cfg.extra.remove(&format!("size:{}", out.id));
+    cfg.extra.remove(&format!("quality:{}", out.id));
+    cfg.draft.template.clear();
+    cfg.draft.outputs.push(out);
+}
+
 pub(super) fn file_count(outputs: usize, regions: usize, mode: SourceMode) -> usize {
     let groups = match mode {
         SourceMode::Separate => regions,
@@ -42,18 +76,10 @@ pub(in crate::ui::toolbar::options::show) fn shared(ui: &mut Ui, a: &mut State, 
     let t = crate::i18n::text(vi);
     let fps = a.source_fps();
     let cfg = &mut a.prefs.export;
-    let prev = cfg
-        .extra
-        .get("shared_height")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) as u32;
+    let prev = height(cfg);
     let mut height = prev;
     resolution(ui, vi, &mut height);
-    let old: Quality = cfg
-        .extra
-        .get("shared_quality")
-        .and_then(|q| serde_json::from_value(q.clone()).ok())
-        .unwrap_or_default();
+    let old = quality(cfg);
     let mut quality = old;
     combo_row(
         ui,
@@ -94,6 +120,8 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
     let fps = a.source_fps();
     let t = crate::i18n::text(vi);
     let cfg = &mut a.prefs.export;
+    let common = height(cfg);
+    let base = quality(cfg);
     let out = &mut cfg.draft.outputs[index];
     ui.text_edit_singleline(&mut out.name);
     let container = out.encode.container;
@@ -125,11 +153,6 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
         );
     }
     let key = format!("size:{}", out.id);
-    let common = cfg
-        .extra
-        .get("shared_height")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) as u32;
     let mut height = if out.follow_source { 0 } else { out.height };
     let mut separate = cfg.extra.contains_key(&key) || height != common;
     if ui.checkbox(&mut separate, t.resolution).changed() {
@@ -159,11 +182,6 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
         };
     }
     let key = format!("quality:{}", out.id);
-    let base: Quality = cfg
-        .extra
-        .get("shared_quality")
-        .and_then(|q| serde_json::from_value(q.clone()).ok())
-        .unwrap_or_default();
     let mut own = cfg.extra.contains_key(&key) || out.quality != base;
     if ui.checkbox(&mut own, t.quality).changed() {
         if own {
@@ -179,6 +197,22 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn add_webm_shared_config_inherits_without_mutating_first() {
+        let mut a = State::default();
+        a.prefs.export.draft = ExportSet::default();
+        let first = a.prefs.export.draft.outputs[0].clone();
+        a.prefs
+            .export
+            .extra
+            .insert("shared_height".into(), 720.into());
+        append(&mut a, crate::core::export::Container::Webm);
+        let outputs = &a.prefs.export.draft.outputs;
+        assert_eq!(first, outputs[0]);
+        assert!(outputs[1].fps_source);
+        assert_eq!((outputs[1].width, outputs[1].height), (1280, 720));
+        assert_eq!(outputs[1].encode.codec, crate::core::export::Codec::Vp9);
+    }
     #[test]
     fn count_multiple_regions_matches_expansion() {
         assert_eq!(file_count(2, 2, SourceMode::Separate), 4);

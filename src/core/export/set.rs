@@ -1,6 +1,18 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) fn free_output_id(outputs: &[OutputDraft]) -> (String, String) {
+    let free = (1..)
+        .map(|i| format!("out{i}"))
+        .find(|id| {
+            outputs
+                .iter()
+                .all(|o| o.id != *id && !o.file.suffix.eq_ignore_ascii_case(id))
+        })
+        .unwrap();
+    (free.clone(), free)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExportSet {
