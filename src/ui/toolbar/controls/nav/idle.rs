@@ -308,7 +308,13 @@ impl Nav<'_> {
                 ScopeKind::Screen | ScopeKind::Monitor => Icon::Monitor,
                 _ => Icon::Maximize,
             };
-            let scope = self.slot(x + 32., 48.);
+            let labelled =
+                !ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none();
+            let scope = if labelled {
+                self.slot(x + 47., 86.)
+            } else {
+                self.slot(x + 32., 48.)
+            };
             let selected = a.selecting
                 || a.panel == Panel::Scope
                 || a.dragging
@@ -343,10 +349,13 @@ impl Nav<'_> {
                 0.,
                 instant_icons,
             );
+            if labelled {
+                self.text_a(x + 51., t.flow_short, 13., p.text, alpha);
+            }
             Icon::ChevronDown.paint_motion(
                 self.ui,
                 Id::new("nav.scope.chevron"),
-                self.at(x + 46.),
+                self.at(x + if labelled { 81. } else { 46. }),
                 p.text.gamma_multiply(alpha),
                 14.,
                 hit.hovered,
@@ -355,7 +364,9 @@ impl Nav<'_> {
                 instant_icons,
             );
         }
-        let reset_alpha = if photo_countdown {
+        let reset_alpha = if photo_countdown
+            || (!ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none())
+        {
             0.
         } else {
             self.layout.alpha(x + 89.)

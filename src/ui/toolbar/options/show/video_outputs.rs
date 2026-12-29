@@ -51,6 +51,18 @@ pub(super) fn outputs_card(
     let mut cmd = None;
     let mut remove_at = None;
     ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(17., 20.), Sense::hover());
+        Icon::Grid.paint_motion(
+            ui,
+            ui.id().with("outputs-grid"),
+            r.center(),
+            pp.blue,
+            16.,
+            false,
+            false,
+            0.,
+            true,
+        );
         ui.label(RichText::new(t.outputs_title).size(15.).strong());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             add_button(ui, a, pp, vi, &mut cmd)
@@ -266,6 +278,9 @@ pub(super) fn output_line(a: &State, index: usize, vi: bool) -> String {
         if out.audio.mode == AudioMode::Off {
             parts.push(t.no_audio_short.into());
         }
+    }
+    if !out.enabled {
+        parts.insert(1, t.disabled.into());
     }
     if parts.len() == 1 {
         parts.push(t.common_output.into());

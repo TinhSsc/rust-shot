@@ -126,7 +126,7 @@ fn audio_card(
             {
                 test.clear();
             }
-            if p.video.mic || p.video.system_audio {
+            ui.add_enabled_ui(p.video.mic || p.video.system_audio, |ui| {
                 ui.collapsing(t.flow_devices, |ui| {
                     for mic in [false, true] {
                         if !(if mic {
@@ -152,7 +152,7 @@ fn audio_card(
                         ui.weak(t.split_track_hint);
                     }
                 });
-            }
+            });
         });
         if !available {
             ui.weak(

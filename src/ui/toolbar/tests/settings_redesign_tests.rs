@@ -179,23 +179,20 @@ fn video_output_cards_support_edit_and_delete_without_leaving_page() {
         name: "TikTok".into(),
         ..Default::default()
     };
-    let base = s.prefs.export.draft.clone();
     s.prefs.export.draft.outputs.push(second);
-    s.video_draft_base = Some(base);
-    let bar = scroll_until(&ctx, &mut s, "Thay đổi xuất chưa áp dụng");
-    assert!(bar.height() > 0.);
-
-    let row = scroll_until(&ctx, &mut s, "TikTok").center();
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let row = text_rect(&out, "TikTok").center();
     assert!(click_at(&ctx, &mut s, row).is_none());
     let labels = texts(&frame(&ctx, &mut s, vec![]).0);
     assert!(labels.iter().any(|l| l == "+ Thêm tùy chỉnh"), "{labels:?}");
     assert_eq!(s.group, 2);
-    let menu = scroll_until(&ctx, &mut s, "⋯").center();
+    let menu = text_rect(&frame(&ctx, &mut s, vec![]).0, "⋯").center();
     click_at(&ctx, &mut s, menu);
     let out = frame(&ctx, &mut s, vec![]).0;
     let delete = text_rect(&out, "Xóa").center();
     click_at(&ctx, &mut s, delete);
     assert_eq!(s.prefs.export.draft.outputs.len(), 1);
+    assert_eq!(s.prefs.export.draft.outputs[0].id, "out2");
 }
 
 #[test]

@@ -162,9 +162,15 @@ impl App {
             let retry = (deferred && out.source.as_ref().is_some_and(|p| p.is_file()))
                 .then(|| out.session_id.clone());
             let partial = audio_failed || out.saved() != out.outputs.len();
+            let previous_notice = self.bar.notice_next;
             self.notice(title, message, partial, saved_paths.first().cloned(), None);
             let rows = self.output_rows(&out.outputs, retry.as_deref());
-            if let Some(notice) = self.bar.visible_notice_mut() {
+            if let Some(notice) = self
+                .bar
+                .notices
+                .last_mut()
+                .filter(|n| n.id > previous_notice)
+            {
                 notice.rows = rows;
                 if partial {
                     notice.kind = crate::ui::toolbar::NoticeKind::Warning;
