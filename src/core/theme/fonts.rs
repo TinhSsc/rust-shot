@@ -95,10 +95,9 @@ fn append_symbol_fallback(fonts: &mut FontDefinitions, dir: &Option<std::path::P
         FontFamily::Monospace,
         FontFamily::Name("Strong".into()),
     ] {
-        if let Some(list) = fonts.families.get_mut(&family) {
-            if !list.iter().any(|name| name == SYMBOL_KEY) {
-                list.push(SYMBOL_KEY.into());
-            }
+        let list = fonts.families.entry(family).or_default();
+        if !list.iter().any(|name| name == SYMBOL_KEY) {
+            list.push(SYMBOL_KEY.into());
         }
     }
     true

@@ -190,7 +190,7 @@ fn video_output_cards_support_edit_and_delete_without_leaving_page() {
     let row_y = text_rect(&out, "TikTok").center().y;
     let more = crate::platform::tooltips::hints(&ctx)
         .into_iter()
-        .filter(|(_, label)| label == crate::i18n::text(false).more)
+        .filter(|(_, label)| label == crate::i18n::text(true).more)
         .min_by(|(a, _), (b, _)| {
             ((a.center().y - row_y).abs() - (b.center().y - row_y).abs()).total_cmp(&0.)
         })
