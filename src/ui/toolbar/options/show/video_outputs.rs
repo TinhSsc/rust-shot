@@ -105,8 +105,8 @@ pub(super) fn outputs_card(
                     ui.weak(t.changes_saved);
                 }
             });
-            ui.label(t.video_folder);
-            ui.weak(a.prefs.directories[1].display().to_string());
+            ui.weak(t.video_folder)
+                .on_hover_text(a.prefs.directories[1].display().to_string());
         },
     );
     cmd

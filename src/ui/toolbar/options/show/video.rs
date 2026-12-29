@@ -62,6 +62,7 @@ pub(super) fn video_page(
         advanced_open,
         |ui| {
             video_blocks::intermediate_row(ui, a, vi);
+            anchor(ui, "video.keep", |ui| keep_row(ui, &mut a.prefs, vi));
             use crate::core::export::RunMode;
             let mode = &mut a.prefs.export.draft.mode;
             let mut queued = *mode == RunMode::Deferred;
@@ -75,7 +76,6 @@ pub(super) fn video_page(
             if ui.button(t.export_options).clicked() {
                 cmd = Some(Command::OpenExport(ExportView::Advanced));
             }
-            anchor(ui, "video.keep", |ui| keep_row(ui, &mut a.prefs, vi));
             toggle(ui, pp, t.multiple_sources, &mut a.prefs.video.multi_source);
         },
     );
