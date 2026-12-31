@@ -19,11 +19,7 @@ pub(crate) fn ratio_key(draft: &OutputDraft) -> String {
 
 pub(crate) fn ratio_text(draft: &OutputDraft, vi: bool) -> String {
     if draft.follow_source && crate::core::export::frame::ratio_parts(&draft.ratio).is_none() {
-        if vi {
-            "Theo vùng quay".into()
-        } else {
-            "Follows capture area".into()
-        }
+        crate::i18n::labels::ratio_follow_source(crate::i18n::Language::from_vi(vi)).into()
     } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
         draft.ratio.clone()
     } else {

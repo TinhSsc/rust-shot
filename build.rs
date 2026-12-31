@@ -43,12 +43,12 @@ fn generate_i18n() {
     let fields = read("fields.txt");
     let en = read("en.txt");
     let vi = read("vi.txt");
-    let keys = |lines: &[String]| -> Vec<&str> {
+    fn keys(lines: &[String]) -> Vec<&str> {
         lines
             .iter()
             .map(|l| l.split(':').next().unwrap_or("").trim())
             .collect()
-    };
+    }
     let mut field_keys = keys(&fields);
     let mut en_keys = keys(&en);
     let mut vi_keys = keys(&vi);

@@ -1,44 +1,24 @@
-use super::{LoadIssue, MotionLevel};
 use crate::i18n::Language;
 
-pub fn motion_level(m: MotionLevel, lang: Language) -> &'static str {
-    match (m, lang) {
-        (MotionLevel::System, Language::Vi) => "Theo Windows",
-        (MotionLevel::System, Language::En) => "Follow Windows",
-        (MotionLevel::Full, Language::Vi) => "Đầy đủ",
-        (MotionLevel::Full, Language::En) => "Full",
-        (MotionLevel::Reduced, Language::Vi) => "Giảm",
-        (MotionLevel::Reduced, Language::En) => "Reduced",
-        (MotionLevel::Off, Language::Vi) => "Tắt",
-        (MotionLevel::Off, Language::En) => "Off",
-    }
+pub fn motion_level(m: super::MotionLevel, lang: Language) -> &'static str {
+    crate::i18n::labels::preferences::motion_level(&format!("{m:?}"), lang)
 }
 
-pub fn load_issue(issue: &LoadIssue, lang: Language) -> String {
-    match (issue, lang) {
-        (LoadIssue::NewerVersion(v), Language::Vi) => format!(
-            "Tệp cấu hình thuộc phiên bản mới hơn ({v}). Đang dùng mặc định và không ghi đè tệp này."
+pub fn load_issue(issue: &super::LoadIssue, lang: Language) -> String {
+    let (key, arg) = match issue {
+        super::LoadIssue::NewerVersion(v) => ("NewerVersion", v.to_string()),
+        other => (
+            match other {
+                super::LoadIssue::CorruptRecovered => "CorruptRecovered",
+                _ => "",
+            },
+            String::new(),
         ),
-        (LoadIssue::NewerVersion(v), Language::En) => format!(
-            "The settings file is from a newer version ({v}). Running on defaults and keeping the file untouched."
-        ),
-        (LoadIssue::CorruptRecovered, Language::Vi) => {
-            "Tệp cấu hình bị hỏng; đã dùng bản dự phòng hợp lệ gần nhất.".into()
-        }
-        (LoadIssue::CorruptRecovered, Language::En) => {
-            "The settings file was corrupt; restored the last valid backup.".into()
-        }
-        (LoadIssue::CorruptReset, Language::Vi) => {
-            "Tệp cấu hình bị hỏng và không có bản dự phòng; đang dùng mặc định.".into()
-        }
-        (LoadIssue::CorruptReset, Language::En) => {
-            "The settings file was corrupt and no backup was available; using defaults.".into()
-        }
-        (LoadIssue::BackupRecovered, Language::Vi) => {
-            "Đã khôi phục cấu hình từ bản dự phòng hợp lệ gần nhất.".into()
-        }
-        (LoadIssue::BackupRecovered, Language::En) => {
-            "Settings were restored from the last valid backup.".into()
-        }
-    }
+    };
+    let key = if key.is_empty() {
+        format!("{issue:?}")
+    } else {
+        key.into()
+    };
+    crate::i18n::labels::preferences::load_issue(&key, &arg, lang)
 }

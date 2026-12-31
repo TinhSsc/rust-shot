@@ -1,3 +1,8 @@
+mod export_options;
+mod issue_code;
+mod preferences;
+mod shortcuts;
+
 use super::Language;
 
 pub fn theme(theme: u8, lang: Language) -> &'static str {
@@ -165,5 +170,12 @@ pub fn update_channel(tag_channel: bool, lang: Language) -> &'static str {
         (false, _) => "Beta",
         (true, Language::Vi) => "Ổn định",
         (true, Language::En) => "Stable",
+    }
+}
+
+pub fn ratio_follow_source(lang: Language) -> &'static str {
+    match lang {
+        Language::Vi => "Theo vùng quay",
+        Language::En => "Follows capture area",
     }
 }
