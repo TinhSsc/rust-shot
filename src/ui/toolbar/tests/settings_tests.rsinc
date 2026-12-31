@@ -1,0 +1,268 @@
+#[test]
+fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.panel = Panel::Settings;
+    s.group = 6;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
+    for label in [
+        "Thư mục log",
+        "Sao chép thông tin chẩn đoán",
+        "Thông tin kỹ thuật",
+        "Phiên bản Windows",
+        "Kiến trúc",
+        "Đường dẫn dữ liệu",
+    ] {
+        assert!(
+            all.iter().any(|t| t.contains(label)),
+            "missing {label}: {all:?}"
+        );
+    }
+}
+
+#[test]
+fn about_copy_diagnostics_emits_copy_text_command() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 6;
+    s.settings_jump = Some(SettingsJump {
+        section: SettingsSection::AboutAdvanced,
+        anchor: "about.advanced",
+    });
+    let _ = frame(&ctx, &mut s, vec![]);
+    let copy = scroll_until(&ctx, &mut s, "Copy").center();
+    let cmd = click_at(&ctx, &mut s, copy);
+    match cmd {
+        Some(Command::CopyText(text)) => {
+            assert!(text.contains("rust-shot v"), "{text}");
+            assert!(text.contains("Windows version:"), "{text}");
+            assert!(text.contains("Architecture:"), "{text}");
+            assert!(text.contains("Data path:"), "{text}");
+        }
+        _ => panic!("expected CopyText command"),
+    }
+}
+
+#[test]
+fn settings_groups_and_keyboard_fields_follow_both_themes() {
+    for dark in [false, true] {
+        let ctx = Context::default();
+        setup(&ctx);
+        ctx.set_theme(if dark {
+            ThemePreference::Dark
+        } else {
+            ThemePreference::Light
+        });
+        let mut a = State {
+            panel: Panel::Settings,
+            ..Default::default()
+        };
+        a.prefs.lang = Language::Vi;
+        a.prefs.reduce_motion = true;
+        let descriptions = [
+            "Khởi động, đóng cửa sổ, giao diện và thông báo.",
+            "Định dạng, tự lưu, sao chép và hẹn giờ chụp.",
+            "Chất lượng, tốc độ khung hình, âm thanh và xuất video.",
+            "Thư mục, mẫu tên tệp và dữ liệu tạm.",
+            "Bật/tắt và đổi phím tắt toàn cục.",
+            "Thông tin về ứng dụng.",
+            "Thông báo và âm báo hệ thống.",
+        ];
+        for group in 0..options::PAGE_COUNT {
+            a.group = group;
+            let (out, _) = frame(&ctx, &mut a, vec![]);
+            let all = texts(&out);
+            assert!(
+                !all.iter().any(|t| t == descriptions[group]),
+                "page header description should be removed: {}",
+                descriptions[group]
+            );
+            if group == 0 {
+                assert!(!all.iter().any(|t| t == "Cài đặt chung"));
+                let mut all = all;
+                all.extend(texts_after_scroll(&ctx, &mut a));
+                for label in ["Chủ đề", "Loại chữ", "Ghim mở rộng", "Khi đóng cửa sổ"]
+                {
+                    assert!(
+                        all.iter().any(|t| t == label),
+                        "missing {label} in merged general page"
+                    );
+                }
+                assert!(!all.iter().any(|t| t == "Kích thước NAV"));
+            }
+            let p = theme::palette(dark);
+            assert!(out.shapes.iter().any(
+                |sh| matches!(&sh.shape,Shape::Rect(r) if r.rect.width()>550. && r.fill==p.surface)
+            ));
+        }
+    }
+}
+
+#[test]
+fn panel_dismissal_reverses_and_reduced_motion_skips_it() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::Scope,
+        ..Default::default()
+    };
+    a.prefs.lang = Language::Vi;
+    a.prefs.reduce_motion = false;
+    a.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    for _ in 0..15 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.panel = Panel::None;
+    let (out, cmd) = frame(&ctx, &mut a, vec![]);
+    assert!(cmd.is_none() && texts(&out).iter().any(|v| v == "Phạm vi"));
+    a.panel = Panel::Scope;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert_eq!(texts(&out).iter().filter(|v| *v == "Phạm vi").count(), 1);
+    a.prefs.reduce_motion = true;
+    a.panel = Panel::None;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert!(!texts(&out).iter().any(|v| v == "Phạm vi"));
+}
+
+#[test]
+fn last_file_reveals_only_the_newest_and_recent_resets_filter() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::FolderMenu,
+        filter: 2,
+        ..Default::default()
+    };
+    a.prefs.lang = Language::Vi;
+    a.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    assert!(texts(&out).iter().any(|t| t == "Chưa có tệp vừa lưu"));
+    a.history = vec!["new.png".into(), "old.mp4".into()];
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let cmd = click_at(&ctx, &mut a, text_rect(&out, "Tệp vừa lưu").center());
+    assert!(matches!(cmd,Some(Command::Reveal(file)) if file==a.history[0]));
+    a.panel = Panel::FolderMenu;
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    click_at(&ctx, &mut a, text_rect(&out, "Tệp gần đây").center());
+    assert_eq!((a.panel, a.filter), (Panel::Folders, 0));
+}
+
+#[test]
+#[allow(clippy::field_reassign_with_default)]
+fn auto_fold_requires_three_uninterrupted_idle_seconds() {
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    let mut s = State {
+        status: Some(ctl.snapshot()),
+        ..Default::default()
+    };
+    s.prefs.auto_fold = true;
+    s.update_fold(0., false);
+    s.update_fold(2.99, false);
+    assert!(!s.folded);
+    s.update_fold(3., true);
+    s.update_fold(4., false);
+    s.update_fold(6., false);
+    assert!(!s.folded);
+    s.update_fold(7., false);
+    assert!(s.folded);
+    s.folded = false;
+    for i in 0..4 {
+        s.prefs.pinned = i == 0;
+        s.selecting = i == 1;
+        s.panel = if i == 2 { Panel::Settings } else { Panel::None };
+        if i == 3 {
+            ctl.toggle();
+            s.status = Some(ctl.snapshot());
+        }
+        s.update_fold(10., false);
+        s.update_fold(15., false);
+        assert!(!s.folded);
+    }
+}
+
+#[test]
+fn icon_visibility_setting_is_searchable_and_translated() {
+    let vi = Language::Vi.text();
+    let en = Language::En.text();
+    assert_eq!(vi.icon_visibility, "Hiển thị biểu tượng");
+    assert_eq!(en.icon_visibility, "Show icon");
+    for t in [vi, en] {
+        assert!(!t.icons_both.is_empty());
+        assert!(!t.icons_taskbar.is_empty());
+        assert!(!t.icons_tray.is_empty());
+        assert!(!t.icons_none.is_empty());
+        assert!(!t.icons_both_desc.is_empty());
+        assert!(!t.search_icon_visibility.is_empty());
+        assert_ne!(t.icon_visibility, t.icons_taskbar);
+    }
+    for query in ["bieu tuong", "taskbar", "khay"] {
+        assert!(options::search_hits(query, true)
+            .iter()
+            .any(|h| h.anchor == "general.icons" && h.page == 0));
+    }
+    assert!(options::search_hits("show icon", false)
+        .iter()
+        .any(|h| h.anchor == "general.icons" && h.page == 0));
+    assert_eq!(vi.hide_to_tray, "Chạy ẩn");
+    assert_eq!(en.hide_to_tray, "Run hidden");
+}
+
+#[test]
+fn settings_search_aligns_with_content_when_sidebar_expanded() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.prefs.sidebar_collapsed = false;
+    s.panel(Panel::Settings);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let sidebar = text_rect(&out, "Chung");
+    let search = text_rect(&out, "Tìm cài đặt...");
+    assert!(
+        search.min.x > sidebar.max.x,
+        "search bar must start after the sidebar column"
+    );
+}
+
+#[test]
+fn window_choice_commits_hwnd_identity_and_reset_clears_it() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut a = State {
+        panel: Panel::Scope,
+        scope_sub: Some(ScopeKind::Window),
+        ..Default::default()
+    };
+    a.prefs.lang = Language::Vi;
+    a.prefs.reduce_motion = true;
+    let r = Region::between((-300, 40), (0, 240)).unwrap();
+    a.windows.push(("Cửa sổ thử".into(), r));
+    a.window_ids.push(9001);
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let title = text_rect(&out, "Cửa sổ thử");
+    assert!(
+        matches!(click_at(&ctx, &mut a, title.center()), Some(Command::Select(area)) if area == r)
+    );
+    assert_eq!(a.scope_kind, ScopeKind::Window);
+    assert_eq!(a.pending_window, Some(9001));
+    a.pending_window = None;
+    a.selection_window = Some(9001);
+    a.reset_scope();
+    assert_eq!(a.selection_window, None);
+    assert_eq!(a.pending_window, None);
+}

@@ -18,7 +18,13 @@ pub(crate) fn ratio_key(draft: &OutputDraft) -> String {
 }
 
 pub(crate) fn ratio_text(draft: &OutputDraft, vi: bool) -> String {
-    crate::i18n::labels::ratio_text(draft, crate::i18n::Language::from_vi(vi))
+    if draft.follow_source && crate::core::export::frame::ratio_parts(&draft.ratio).is_none() {
+        crate::i18n::labels::ratio_follow_source(crate::i18n::Language::from_vi(vi)).into()
+    } else if !draft.ratio.is_empty() && draft.ratio != "custom" {
+        draft.ratio.clone()
+    } else {
+        crate::core::export::catalog::ratio_label(draft.width, draft.height)
+    }
 }
 
 pub(crate) fn canvas_rect(widget: Rect, out: (u32, u32)) -> Rect {

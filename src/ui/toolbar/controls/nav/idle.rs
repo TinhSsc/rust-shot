@@ -1,16 +1,16 @@
 use super::super::super::motion;
 use super::super::super::*;
-use super::{record_tip, Nav, NavLayout};
+use super::{Nav, NavLayout};
 
-struct ActionFlags {
-    ready: bool,
-    photo_busy: bool,
-    photo_loading: bool,
-    video: bool,
+pub(super) struct ActionFlags {
+    pub(super) ready: bool,
+    pub(super) photo_busy: bool,
+    pub(super) photo_loading: bool,
+    pub(super) video: bool,
 }
 
 impl Nav<'_> {
-    fn record_rect(&self, x: f32, extra: f32) -> Rect {
+    pub(super) fn record_rect(&self, x: f32, extra: f32) -> Rect {
         let (left, width) = if extra <= 60. {
             (x + 96., (extra - 10.).clamp(0., 50.))
         } else {
@@ -25,12 +25,6 @@ impl Nav<'_> {
 
     pub(crate) fn idle(&mut self, a: &mut State) -> Option<Command> {
         self.layout = NavLayout::new(self.r.width(), a.narrow);
-        let _ = motion::enter(
-            self.ui.ctx(),
-            Id::new("nav.status"),
-            4,
-            self.reduce || self.moving,
-        );
         if a.mode == Mode::Video
             && a.selecting
             && a.panel != Panel::Scope
@@ -127,7 +121,14 @@ impl Nav<'_> {
             tab_target,
             instant,
         );
-        let lit = motion::slide(self.ui, Id::new("nav.tab.lit"), a.selecting, instant);
+        let lit_target = if a.selecting && !a.processing { 1. } else { 0. };
+        let lit = motion::tween_to(
+            self.ui.ctx(),
+            Id::new("nav.tab.lit"),
+            lit_target,
+            lit_target,
+            instant || a.processing,
+        );
         let expand = layout.expand;
         let step = 36. + 50. * expand;
         let center = 25. + 29. * expand;
@@ -315,8 +316,7 @@ impl Nav<'_> {
             } else {
                 self.slot(x + 32., 48.)
             };
-            let selected = a.selecting
-                || a.panel == Panel::Scope
+            let selected = a.panel == Panel::Scope
                 || a.dragging
                 || matches!(
                     a.scope_kind,
@@ -329,7 +329,7 @@ impl Nav<'_> {
                 t.scope_region,
                 true,
                 selected,
-                p.tab_active,
+                p.well,
                 Color32::TRANSPARENT,
                 14,
                 alpha,
@@ -383,148 +383,6 @@ impl Nav<'_> {
             )
         {
             cmd = Some(Command::Reset);
-        }
-        cmd
-    }
-
-    fn idle_record_button(
-        &mut self,
-        a: &mut State,
-        x: f32,
-        flags: ActionFlags,
-        extra: f32,
-    ) -> Option<Command> {
-        let t = a.prefs.lang.text();
-        let p = self.p;
-        let ActionFlags {
-            ready,
-            photo_busy,
-            photo_loading,
-            video,
-        } = flags;
-        let rect = if video {
-            self.record_rect(x, extra)
-        } else if photo_busy {
-            self.slot(x + 49., 86.).expand2(vec2(0., 2.))
-        } else {
-            return None;
-        };
-        if video && rect.width() < 2. {
-            return None;
-        }
-        let layout_alpha = (self.layout.alpha(rect.right())
-            * ((rect.width() - 2.) / 12.).clamp(0., 1.))
-        .clamp(0., 1.);
-        if layout_alpha <= 0.001 {
-            return None;
-        }
-        let busy = photo_loading || a.starting() || a.countdown.is_some();
-        let settling = photo_busy && !photo_loading && a.countdown.is_none();
-        let action = if a.countdown.is_some() {
-            Some(Command::Cancel)
-        } else if ready && !busy && !settling {
-            Some(Command::Start)
-        } else {
-            None
-        };
-        let active = a.starting() || a.countdown.is_some() || photo_busy;
-        let tip = if a.countdown.is_some() {
-            t.cancel.to_owned()
-        } else {
-            record_tip(a, t)
-        };
-        let hit = self.button_visual(
-            "nav_record",
-            rect,
-            rect,
-            &tip,
-            action.is_some(),
-            active,
-            p.tab_active,
-            if ready { self.red() } else { p.well },
-            18,
-            layout_alpha,
-        );
-        let cmd = if hit.clicked { action } else { None };
-        let state_code = if a.countdown.is_some() {
-            1
-        } else if busy {
-            2
-        } else if settling {
-            3
-        } else {
-            0
-        };
-        let key = (if a.mode == Mode::Video { 1u64 } else { 0 }) << 8 | state_code;
-        let content_alpha = motion::enter(
-            self.ui.ctx(),
-            Id::new("nav.record.content"),
-            key,
-            self.reduce || self.moving,
-        );
-        let r = self.r;
-        let p = self.p;
-        let reduce = self.reduce;
-        let motion_reduced = self.motion_reduced;
-        let static_buttons = self.static_buttons;
-        let static_icons = self.static_icons;
-        let moving = self.moving;
-        let layout = self.layout;
-        let mut child = self.ui.new_child(UiBuilder::new().max_rect(r));
-        child.set_clip_rect(rect);
-        child.set_opacity(content_alpha.max(0.001));
-        let nav = Nav {
-            ui: &mut child,
-            r,
-            p,
-            reduce,
-            motion_reduced,
-            static_buttons,
-            static_icons,
-            moving,
-            layout,
-        };
-        let cx = rect.center().x - r.left();
-        if let Some(n) = a.countdown {
-            let label = format!("{:02}:{:02}", n / 60, n % 60);
-            if rect.width() >= 64. {
-                nav.text(cx - 10., &label, 14., p.blue);
-                let close_rect = Rect::from_center_size(nav.at(cx + 26.), vec2(20., 24.));
-                let hovered = nav
-                    .ui
-                    .input(|i| i.pointer.hover_pos())
-                    .is_some_and(|pt| close_rect.contains(pt));
-                Icon::Close.paint_motion(
-                    nav.ui,
-                    Id::new("nav.countdown.close"),
-                    nav.at(cx + 26.),
-                    p.blue,
-                    16.,
-                    hovered,
-                    false,
-                    0.,
-                    nav.static_icons || nav.moving || nav.reduce,
-                );
-            } else {
-                nav.text(cx, &label, 14., p.blue);
-            }
-        } else if busy {
-            nav.spinner(cx, 1.);
-        } else {
-            let width = rect.width();
-            let label_t = ((width - 50.) / 14.).clamp(0., 1.);
-            let compact_x = rect.left() + (width * 0.5).min(20.);
-            let full_x = rect.center().x - 23.;
-            let circle_x = compact_x + (full_x - compact_x) * label_t - r.left();
-            let color = if !ready || settling {
-                p.muted
-            } else {
-                p.on_danger
-            };
-            nav.ui.painter().circle_filled(nav.at(circle_x), 6., color);
-            if label_t > 0.01 {
-                nav.text_a(cx + 11., t.start, 14., color, label_t);
-            }
         }
         cmd
     }

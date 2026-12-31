@@ -19,3 +19,5 @@ pub mod theme;
 #[cfg(debug_assertions)]
 pub mod trace;
 pub mod update;
+
+pub const AUDIO_BACKEND_AVAILABLE: bool = true;

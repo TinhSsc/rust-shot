@@ -57,5 +57,6 @@ pub(super) struct Nav<'a> {
 
 mod base;
 mod idle;
+mod record_button;
 mod recording;
 pub(crate) use base::record_tip;

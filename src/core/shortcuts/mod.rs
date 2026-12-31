@@ -2,6 +2,7 @@ mod binding;
 mod entries;
 mod id;
 mod keys;
+pub mod labels;
 mod mods;
 
 pub mod problem;

@@ -76,7 +76,7 @@ fn status_text(vi: bool) -> String {
             let base = format!(
                 "{} · {}",
                 t.ffmpeg_state_failed,
-                crate::i18n::labels::ffmpeg_error(
+                crate::core::ffmpeg::labels::ffmpeg_error(
                     error.clone(),
                     if vi {
                         crate::i18n::Language::Vi

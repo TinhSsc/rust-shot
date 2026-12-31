@@ -1,0 +1,126 @@
+fn ffmpeg_card(ui: &mut Ui, a: &mut State, card: Rect, p: &theme::Palette) -> Option<Command> {
+    let t = a.prefs.lang.text();
+    let vi = a.prefs.lang == Language::Vi;
+    let idx = a.visible_notice_index()?;
+    let (title, message, progress, failed, id) = {
+        let n = &a.notices[idx];
+        (
+            n.title.clone(),
+            n.message.clone(),
+            n.progress,
+            n.error,
+            n.id,
+        )
+    };
+    let mut command = None;
+    let hint = if failed {
+        use crate::core::ffmpeg::State;
+        match crate::core::ffmpeg::state() {
+            State::Failed {
+                error:
+                    crate::core::ffmpeg::Error::Archive | crate::core::ffmpeg::Error::Incompatible,
+                ..
+            } => Some(t.ffmpeg_archive_reinstall_hint.to_owned()),
+            State::Failed {
+                resume: Some(n), ..
+            } if n >= crate::core::ffmpeg::SIZE => Some(t.ffmpeg_resume_cached.to_owned()),
+            State::Failed {
+                resume: Some(n), ..
+            } => Some(format!(
+                "{} {} {}",
+                t.ffmpeg_resume_kept,
+                mb_text(n, vi),
+                t.ffmpeg_resume_action
+            )),
+            _ => Some(t.ffmpeg_retry_fresh.to_owned()),
+        }
+    } else {
+        None
+    };
+    let close = Rect::from_center_size(pos2(card.right() - 22., card.top() + 17.), vec2(30., 30.));
+    let close_btn = hit(ui, close, t.close, p);
+    Icon::Close.paint_motion(
+        ui,
+        close_btn.id,
+        close.center(),
+        p.text,
+        16.,
+        close_btn.hovered(),
+        close_btn.clicked(),
+        0.,
+        ui.style().animation_time <= 0.,
+    );
+    if close_btn.clicked() {
+        a.notices.retain(|x| x.id != id);
+        return None;
+    }
+    let left = card.left() + 16.;
+    ui.painter().text(
+        pos2(left, card.top() + 18.),
+        Align2::LEFT_CENTER,
+        &title,
+        theme::strong(15.),
+        p.text,
+    );
+    ui.painter().text(
+        pos2(left, card.top() + 42.),
+        Align2::LEFT_CENTER,
+        &message,
+        FontId::proportional(13.),
+        p.muted,
+    );
+    let bar = Rect::from_min_max(
+        pos2(left, card.top() + 58.),
+        pos2(card.right() - 16., card.top() + 66.),
+    );
+    ui.painter().rect_filled(bar, 4, p.well);
+    if let Some((done, total)) = progress {
+        if let Some(total) = total.filter(|t| *t > 0) {
+            let frac = (done as f32 / total as f32).clamp(0., 1.);
+            let fill =
+                Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * frac, bar.max.y));
+            ui.painter().rect_filled(fill, 4, p.blue);
+        }
+        ui.painter().text(
+            pos2(left, card.top() + 84.),
+            Align2::LEFT_CENTER,
+            progress_text(done, total, vi),
+            FontId::proportional(12.5),
+            p.text,
+        );
+    }
+    if let Some(text) = hint {
+        ui.painter().text(
+            pos2(left, card.top() + 84.),
+            Align2::LEFT_CENTER,
+            text,
+            FontId::proportional(12.5),
+            p.text,
+        );
+    }
+    ui.painter().text(
+        pos2(left, card.top() + 106.),
+        Align2::LEFT_CENTER,
+        t.ffmpeg_prepare_photo,
+        FontId::proportional(12.5),
+        p.muted,
+    );
+    if failed {
+        let r = Rect::from_min_max(
+            pos2(card.right() - 108., card.top() + 94.),
+            pos2(card.right() - 16., card.top() + 124.),
+        );
+        ui.painter().rect_filled(r, 14, p.tab_active);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            t.ffmpeg_retry,
+            theme::strong(13.),
+            p.blue,
+        );
+        if hit(ui, r, t.ffmpeg_retry, p).clicked() {
+            command = Some(Command::RetryFfmpeg);
+        }
+    }
+    command
+}

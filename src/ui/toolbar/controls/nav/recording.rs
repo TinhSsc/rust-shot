@@ -15,48 +15,6 @@ impl Nav<'_> {
     }
 
     fn recording_status(&mut self, a: &mut State, stopped: bool) -> Option<Command> {
-        let key = if a.failed_video.is_some() {
-            if a.recovering {
-                2
-            } else {
-                1
-            }
-        } else if stopped {
-            3
-        } else {
-            0
-        };
-        let alpha = motion::enter(
-            self.ui.ctx(),
-            Id::new("nav.status"),
-            key,
-            self.reduce || self.moving,
-        );
-        let r = self.r;
-        let p = self.p;
-        let reduce = self.reduce;
-        let motion_reduced = self.motion_reduced;
-        let static_buttons = self.static_buttons;
-        let static_icons = self.static_icons;
-        let moving = self.moving;
-        let layout = self.layout;
-        let mut child = self.ui.new_child(UiBuilder::new().max_rect(r));
-        child.set_opacity(alpha.max(0.001));
-        let mut nav = Nav {
-            ui: &mut child,
-            r,
-            p,
-            reduce,
-            motion_reduced,
-            static_buttons,
-            static_icons,
-            moving,
-            layout,
-        };
-        nav.recording_status_inner(a, stopped)
-    }
-
-    fn recording_status_inner(&mut self, a: &mut State, stopped: bool) -> Option<Command> {
         if a.failed_video.is_some() {
             self.recording_failed(a)
         } else if stopped {

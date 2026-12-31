@@ -242,7 +242,7 @@ impl App {
             State::Failed { error, .. } => self.set_ffmpeg_notice(
                 existing,
                 t.ffmpeg_notice_failed_title.to_owned(),
-                crate::i18n::labels::ffmpeg_error(error, lang).to_owned(),
+                crate::core::ffmpeg::labels::ffmpeg_error(error, lang).to_owned(),
                 None,
                 NoticeKind::Error,
                 true,
