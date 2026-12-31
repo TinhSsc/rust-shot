@@ -1,3 +1,7 @@
+use crate::core::export::{
+    Background, Encoder, FrameLayout, Intermediate, PixelFormat, Profile, Quality, ScaleFilter,
+    SpeedPreset, Tune,
+};
 use crate::i18n::Language;
 
 impl Quality {

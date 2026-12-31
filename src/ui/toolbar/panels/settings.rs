@@ -165,7 +165,123 @@ fn settings_content(
     cmd
 }
 
-include!("settings_settings_sidebar_1.rsinc");
+fn settings_sidebar(
+    ui: &mut Ui,
+    a: &mut State,
+    p: &theme::Palette,
+    items: &[(Icon, String)],
+    group: usize,
+    export_mode: bool,
+) {
+    let collapsed = a.prefs.sidebar_collapsed;
+    let side_w = if collapsed { 46. } else { 148. };
+    let bottom = ui.max_rect().bottom();
+    let area = Rect::from_min_max(ui.cursor().min, pos2(ui.cursor().left() + side_w, bottom));
+    ui.painter()
+        .rect_filled(area, 6, p.well.gamma_multiply(0.42));
+    ScrollArea::vertical()
+        .id_salt("settings-sidebar")
+        .max_width(side_w)
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.set_width(side_w);
+                ui.spacing_mut().item_spacing.y = 2.;
+                for (i, (icon, name)) in items.iter().enumerate() {
+                    let sel = i == group && !export_mode;
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
+                    let b = interactive_row(ui, p, r, name, sel);
+                    if collapsed {
+                        b.clone().on_hover_text(name.clone());
+                    }
+                    let icon_x = if collapsed {
+                        r.center().x
+                    } else {
+                        r.left() + 14.
+                    };
+                    let instant = ui.style().animation_time <= 0.;
+                    icon.paint_motion(
+                        ui,
+                        b.id,
+                        pos2(icon_x, r.center().y),
+                        if sel { p.blue } else { p.muted },
+                        16.,
+                        b.hovered(),
+                        b.clicked(),
+                        0.,
+                        instant,
+                    );
+                    if !collapsed {
+                        if sel {
+                            ui.painter().text(
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name.clone(),
+                                theme::strong(13.),
+                                p.blue,
+                            );
+                        } else {
+                            label(
+                                ui,
+                                pos2(r.left() + 30., r.center().y),
+                                Align2::LEFT_CENTER,
+                                name,
+                                13.,
+                                p.muted,
+                            );
+                        }
+                    }
+                    if b.clicked() {
+                        a.group = i;
+                        a.settings_search.clear();
+                        a.settings_search_prev = None;
+                        a.settings_jump = None;
+                    }
+                }
+                let t = a.prefs.lang.text();
+                let gap = (bottom - ui.cursor().top() - 38.).max(0.);
+                ui.add_space(gap);
+                let (r, _) = ui.allocate_exact_size(vec2(side_w, 32.), Sense::hover());
+                let (icon, tip) = if collapsed {
+                    (Icon::ChevronRight, t.expand_sidebar)
+                } else {
+                    (Icon::ChevronLeft, t.collapse_sidebar)
+                };
+                let response = interactive_row(ui, p, r, tip, false).on_hover_text(tip);
+                icon.paint_motion(
+                    ui,
+                    response.id,
+                    pos2(
+                        if collapsed {
+                            r.center().x
+                        } else {
+                            r.left() + 14.
+                        },
+                        r.center().y,
+                    ),
+                    p.muted,
+                    16.,
+                    response.hovered(),
+                    response.clicked(),
+                    0.,
+                    ui.style().animation_time <= 0.,
+                );
+                if !collapsed {
+                    label(
+                        ui,
+                        r.left_center() + vec2(30., 0.),
+                        Align2::LEFT_CENTER,
+                        t.collapse,
+                        13.,
+                        p.muted,
+                    );
+                }
+                if response.clicked() {
+                    a.prefs.sidebar_collapsed = !collapsed;
+                }
+            });
+        });
+}
 
 pub(crate) fn toggle_row(
     ui: &mut Ui,

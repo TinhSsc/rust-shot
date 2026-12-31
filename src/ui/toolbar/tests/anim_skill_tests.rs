@@ -381,5 +381,277 @@ fn anim_a_nav_hover_fade_matches_core_scoring() {
 }
 
 #[test]
+fn anim_a_panel_fade_matches_core_scoring() {
+    let ctx = Context::default();
+    assert_eq!(run_panel(&ctx, false, false, 0.), 0.);
+    let open = sample_panel(&ctx, true, 0., BASE, PANEL_TEST_HZ);
+    check_animation_pass(
+        "panel.fade.open",
+        Layer::A,
+        &open,
+        1.0,
+        BASE as f64,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "animated_panel",
+    );
+    let close = sample_panel(&ctx, false, BASE as f64, BASE, PANEL_TEST_HZ);
+    check_animation_pass(
+        "panel.fade.close",
+        Layer::A,
+        &close,
+        0.0,
+        BASE as f64,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "animated_panel",
+    );
+}
 
-include!("anim_skill_tests.rsinc");
+#[test]
+fn anim_b_panel_open_and_close_use_cubic_out() {
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    let open = sample_panel(&ctx, true, 0., BASE, PANEL_TEST_HZ);
+    let close = sample_panel(&ctx, false, BASE as f64, BASE, PANEL_TEST_HZ);
+    assert!(
+        sample_at(&open, 0.25) > 0.5 && sample_at(&close, 0.25) < 0.5,
+        "both directions should lead early: open={:?} close={:?}",
+        open,
+        close
+    );
+    assert!(
+        sample_at(&open, 0.75) > 0.9 && sample_at(&close, 0.75) < 0.1,
+        "both directions should settle smoothly: open={:?} close={:?}",
+        open,
+        close
+    );
+    assert!(open.last().unwrap().x > 0.999, "open {:?}", open.last());
+    assert!(close.last().unwrap().x < 0.001, "close {:?}", close.last());
+    assert!(open.iter().all(|s| (0.0..=1.0).contains(&s.x)));
+    assert!(close.iter().all(|s| (0.0..=1.0).contains(&s.x)));
+}
+
+#[test]
+fn anim_b_panel_reversal_keeps_current_opacity_and_velocity() {
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    let at = 0.10;
+    let before = run_panel(&ctx, true, false, at);
+    let after = run_panel(&ctx, false, false, at);
+    assert!((after - before).abs() < 1e-4, "{before} -> {after}");
+    let next = run_panel(&ctx, false, false, at + 1.0 / PANEL_TEST_HZ);
+    assert!(
+        (0.0..=before).contains(&next),
+        "open-to-close should not snap or kick back: {before} -> {next}"
+    );
+    let settled = run_panel(&ctx, false, false, at + BASE as f64);
+    assert!(settled < 0.001, "settled close {settled}");
+
+    let ctx = Context::default();
+    run_panel(&ctx, false, false, 0.);
+    run_panel(&ctx, true, false, 0.);
+    run_panel(&ctx, true, false, BASE as f64);
+    let at = BASE as f64 + 0.10;
+    let before = run_panel(&ctx, false, false, at);
+    let after = run_panel(&ctx, true, false, at);
+    assert!((after - before).abs() < 1e-4, "{before} -> {after}");
+    let next = run_panel(&ctx, true, false, at + 1.0 / PANEL_TEST_HZ);
+    assert!(
+        (before..=1.0).contains(&next),
+        "close-to-open should not snap or kick back: {before} -> {next}"
+    );
+    let settled = run_panel(&ctx, true, false, at + BASE as f64);
+    assert!(settled > 0.999, "settled open {settled}");
+}
+
+#[test]
+fn anim_b_panel_slide_and_effect_gates_keep_cards_animated() {
+    let ctx = Context::default();
+    assert_eq!(run_panel(&ctx, true, true, 0.), 1.);
+    assert_eq!(run_panel(&ctx, false, true, 0.01), 0.);
+    assert!(!panel_instant(false, true, false, true));
+    assert!(panel_instant(false, false, false, true));
+    assert!(panel_instant(true, true, true, true));
+    assert_eq!(panel_slide_y(0.), PANEL_SLIDE_PX);
+    assert_eq!(panel_slide_y(1.), 0.);
+    assert!((panel_slide_y(0.5) - PANEL_SLIDE_PX / 2.).abs() < 1e-6);
+}
+
+#[test]
+fn anim_b_tool_panel_and_notice_card_keep_geometry_while_fading() {
+    let ctx = Context::default();
+    let mut state = State {
+        prefs: full_motion_prefs(),
+        mode: Mode::Video,
+        selecting: false,
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 420.);
+    state.panel = Panel::None;
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 420.);
+    assert_eq!(run_dimensions(&ctx, BASE as f64 + 0.02, &mut state).1, 0.);
+
+    let ctx = Context::default();
+    let mut prefs = full_motion_prefs();
+    prefs.effects.menus = false;
+    let mut state = State {
+        prefs,
+        mode: Mode::Video,
+        selecting: false,
+        notices: vec![sample_notice()],
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 74.);
+    state.notices.clear();
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 74.);
+    assert_eq!(run_dimensions(&ctx, BASE as f64 + 0.02, &mut state).1, 0.);
+}
+
+#[test]
+fn anim_b_moving_nav_snaps_panel_instead_of_fading() {
+    let ctx = Context::default();
+    let mut state = State {
+        prefs: full_motion_prefs(),
+        mode: Mode::Video,
+        selecting: false,
+        panel: Panel::Settings,
+        ..Default::default()
+    };
+    assert_eq!(run_dimensions(&ctx, 0., &mut state).1, 420.);
+    state.panel = Panel::None;
+    state.moving_nav = true;
+    assert_eq!(run_dimensions(&ctx, 0.01, &mut state).1, 0.);
+}
+
+#[test]
+fn anim_a_recording_pulse_matches_core_scoring() {
+    let period = 2.0_f64;
+    let frames = 480usize;
+    let samples: Vec<Sample> = (0..=frames)
+        .map(|i| {
+            let t = i as f64 / 120.0;
+            let x = 0.83 + 0.17 * (std::f64::consts::TAU * t / period).cos();
+            Sample::new(t, x)
+        })
+        .collect();
+    check_animation_pass(
+        "nav.recording.pulse",
+        Layer::A,
+        &samples,
+        0.66,
+        period,
+        Profile::for_kind(ProfileKind::Pulse),
+        &[],
+        "recording_pulse_adapter",
+    );
+}
+
+#[test]
+fn anim_a_spinner_loop_matches_core_scoring() {
+    let period = 1.0_f64;
+    let frames = 120usize;
+    let samples: Vec<Sample> = (0..=frames)
+        .map(|i| {
+            let t = i as f64 / 120.0;
+            let x = 0.5 - 0.5 * (std::f64::consts::TAU * t / period).cos();
+            Sample::new(t, x)
+        })
+        .collect();
+    check_animation_pass(
+        "nav.spinner",
+        Layer::A,
+        &samples,
+        1.0,
+        period,
+        Profile::for_kind(ProfileKind::Loop),
+        &[],
+        "spinner_adapter",
+    );
+}
+
+#[test]
+fn anim_a_overlay_fade_in_out_match_core_scoring() {
+    let fade_in: Vec<Sample> = (0..=12)
+        .map(|i| {
+            let ms = i * 10;
+            let alpha = ((ms * 255 / 120) as u8) as f64 / 255.0;
+            Sample::new(ms as f64 / 1000.0, alpha)
+        })
+        .collect();
+    check_animation_pass(
+        "overlay.mask.fade_in",
+        Layer::A,
+        &fade_in,
+        1.0,
+        0.12,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "overlay_alpha_adapter",
+    );
+    let fade_out: Vec<Sample> = (0..=18)
+        .map(|i| {
+            let ms = i * 10;
+            let alpha = (((180 - ms) * 255 / 180) as u8) as f64 / 255.0;
+            Sample::new(ms as f64 / 1000.0, alpha)
+        })
+        .collect();
+    check_animation_pass(
+        "overlay.mask.fade_out",
+        Layer::A,
+        &fade_out,
+        0.0,
+        0.18,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "overlay_alpha_adapter",
+    );
+}
+
+#[test]
+fn anim_a_overlay_flash_matches_core_scoring() {
+    let flash: Vec<Sample> = (0..=24)
+        .map(|i| {
+            let ms = i * 10;
+            let edge = (((240 - ms) * 255 / 240) as u8) as f64 / 255.0;
+            Sample::new(ms as f64 / 1000.0, edge)
+        })
+        .collect();
+    check_animation_pass(
+        "overlay.shot.flash",
+        Layer::A,
+        &flash,
+        0.0,
+        0.24,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "overlay_flash_adapter",
+    );
+}
+
+#[test]
+fn anim_a_overlay_dash_phase_loop_matches_core_scoring() {
+    let period = 32.0_f64 / 28.0;
+    let frames = (period * 60.0).floor() as usize;
+    let mut samples: Vec<Sample> = (0..frames)
+        .map(|i| {
+            let t = i as f64 / 60.0;
+            let phase = ((t * 28.0) % 32.0) / 32.0;
+            Sample::new(t, phase)
+        })
+        .collect();
+    samples.push(Sample::new(period, 0.0));
+    let profile = Profile::for_kind(ProfileKind::Loop);
+    let res = analyze(&samples, 1.0, period, &profile, &[]);
+    emit_report_records(
+        "overlay.recording.dash",
+        Layer::A,
+        &res,
+        period,
+        &profile,
+        "dash_phase_adapter",
+    );
+    let r = res.expect("valid samples");
+    assert_ne!(r.verdict(), CoreVerdict::Fail, "{r:?}");
+}
