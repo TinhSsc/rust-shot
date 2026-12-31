@@ -1,0 +1,131 @@
+pub fn new(
+    cc: &eframe::CreationContext<'_>,
+    prefs: Preferences,
+    autostart: bool,
+) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+    let RawWindowHandle::Win32(handle) = cc.window_handle()?.as_raw() else {
+        unreachable!()
+    };
+    let hwnd = handle.hwnd.get();
+    crate::instance::attach_hwnd(hwnd);
+    toolbar::setup(&cc.egui_ctx);
+    let t = prefs.lang.text();
+    let tray_enabled = prefs.icon_visibility.shows_tray();
+    let mut shell = Shell::new(cc.egui_ctx.clone(), hwnd, prefs.lang, tray_enabled);
+    shell.bind(&prefs);
+    let tray_ok = shell.tray_ok;
+    let shell_qa_disabled = shell.tray_qa_disabled;
+    let hotkey_show_ok = shell.hotkey_show_ok;
+    let can_restore_ui = crate::app::lifecycle::can_hide(tray_ok, hotkey_show_ok);
+    let hidden = autostart && can_restore_ui;
+    crate::app::shell::set_taskbar_visible(hwnd, prefs.icon_visibility.shows_taskbar());
+    let mut overlay = Overlay::new(hwnd as _, cc.egui_ctx.clone()).map_err(|e| {
+        crate::logging::event("OVERLAY_ERROR", &e.to_string());
+        format!("{} · {e}", t.overlay_error)
+    })?;
+    crate::logging::event(
+        "OVERLAY",
+        &format!("screen={}x{}", overlay.screen.w, overlay.screen.h),
+    );
+    let mut prefs = prefs;
+    if crate::core::qa::active() {
+        prefs.copy = false;
+        prefs.startup = false;
+    } else {
+        storage::migrate_packaged_startup(&mut prefs);
+    }
+    prefs
+        .export
+        .apply_default_template_lang(prefs.lang == crate::i18n::Language::Vi);
+    prefs.area = prefs
+        .area
+        .filter(|r| r.intersection(overlay.screen) == Some(*r) && prefs.remember_area);
+    let pos = prefs.position.filter(|_| prefs.remember_position);
+    let mut bar = startup_bar(&prefs, &shell, autostart);
+    let upgraded = crate::features::update::note_startup_version(
+        &mut bar.prefs.last_run_version,
+        &bar.update,
+    );
+    bar.pending_update_panel = upgraded && hidden;
+    if upgraded && !hidden {
+        bar.panel = crate::ui::toolbar::Panel::Update;
+        bar.update_from_about = false;
+    }
+    crate::logging::event(
+        "NAV",
+        &format!(
+            "mode={} selecting={}",
+            if bar.mode == Mode::Video {
+                "video"
+            } else {
+                "photo"
+            },
+            bar.selecting
+        ),
+    );
+    apply_topmost(hwnd, prefs.always_on_top);
+    overlay.set_topmost(prefs.always_on_top);
+    let launch = startup_launch(&prefs, autostart);
+            let mut app = Self {
+                shell,
+                overlay,
+                tips: crate::platform::tooltips::Tooltips::new(hwnd as _),
+                bar,
+                hidden,
+                minimized: false,
+                tray_hidden: hidden,
+                jobs: Default::default(),
+                setup_update: None,
+                anchor: None,
+                quitting: false,
+                quit_since: None,
+                pos,
+                offset: (0., 0.),
+                previous: None,
+                panel_side: None,
+                last_prefs: prefs.clone(),
+                last_status: None,
+                feedback: Default::default(),
+                temp_open: false,
+                launch,
+                pending_save: None,
+                focused: None,
+                window_visible: !hidden,
+                tray_ok,
+                hotkey_show_ok,
+                was_visible_before_lock: false,
+            };
+            app.apply_self_capture();
+            if !hidden {
+                app.show_startup_notices(&prefs);
+            }
+            if !tray_ok && !shell_qa_disabled && tray_enabled {
+                app.notice_kind(
+                    crate::ui::toolbar::NoticeKind::Warning,
+                    prefs.lang.text().notice_error.into(),
+                    prefs.lang.text().tray_error.into(),
+                    None,
+                    None,
+                );
+            }
+    if app.shell.errors.iter().any(Option::is_some) {
+        app.shortcut_notice();
+    }
+    app.shortcut_unbound_notice();
+    if !autostart {
+        crate::features::recording::warm_encoder_probe();
+    }
+    crate::core::ffmpeg::prepare();
+    let bus = app.shell.bus.clone();
+    std::thread::spawn(move || {
+        bus.send(Action::StartupData {
+            history: load_history(),
+            sessions: storage::load_sessions(),
+            pending: crate::features::recording::manifest::Manifest::pending_scan()
+                .into_iter()
+                .find(|m| !m.all_settled())
+                .map(|m| (m.session_id, m.source_path)),
+        });
+    });
+    Ok(app)
+}

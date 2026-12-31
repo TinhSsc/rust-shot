@@ -1,80 +1,3 @@
-impl Live {
-    pub fn new(control: Control, dir: PathBuf, session: String) -> Self {
-        Self {
-            control,
-            dir,
-            session,
-            meter: Meter::default(),
-            tracks: Vec::new(),
-            done: Vec::new(),
-        }
-    }
-    pub fn matches_sources(&self, mic: bool, system: bool) -> bool {
-        self.tracks.iter().any(|(s, _)| *s == Source::Mic) == mic
-            && self.tracks.iter().any(|(s, _)| *s == Source::System) == system
-    }
-    pub fn sync(&mut self, cfg: &Config) {
-        self.set(
-            Source::Mic,
-            cfg.mic,
-            cfg.mic_device.as_deref(),
-            cfg.mic_volume,
-        );
-        self.set(
-            Source::System,
-            cfg.system,
-            cfg.system_device.as_deref(),
-            cfg.system_volume,
-        );
-    }
-    fn set(&mut self, source: Source, want: bool, device: Option<&str>, volume: u8) {
-        let running = self.tracks.iter().any(|(s, _)| *s == source);
-        if want && !running {
-            if let Err(e) = std::fs::create_dir_all(&self.dir) {
-                crate::logging::event("AUDIO", &format!("audio dir failed: {e}"));
-                return;
-            }
-            let name = match source {
-                Source::Mic => "mic",
-                Source::System => "system",
-            };
-            let path = self.dir.join(format!("{}.{name}.wav", self.session));
-            match start(
-                source,
-                device,
-                volume,
-                &path,
-                self.meter.clone(),
-                self.control.clone(),
-                self.done.contains(&path),
-            ) {
-                Ok(track) => {
-                    self.done.retain(|p| p != &path);
-                    self.tracks.push((source, track));
-                }
-                Err(e) => crate::logging::event("AUDIO", &format!("{name} start failed: {e}")),
-            }
-        } else if !want && running {
-            if let Some(pos) = self.tracks.iter().position(|(s, _)| *s == source) {
-                let (_, track) = self.tracks.remove(pos);
-                let path = track.path.clone();
-                let _ = track.stop();
-                self.done.push(path);
-            }
-        }
-    }
-    pub fn stop(mut self) -> Vec<PathBuf> {
-        let mut paths = std::mem::take(&mut self.done);
-        for (_, t) in self.tracks.drain(..) {
-            let p = t.path.clone();
-            let _ = t.stop();
-            paths.push(p);
-        }
-        paths
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -434,3 +357,4 @@ mod test_engine_tests {
         assert_eq!(test.state, TestState::Ready);
     }
 }
+

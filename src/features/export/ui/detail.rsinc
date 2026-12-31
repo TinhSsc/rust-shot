@@ -1,37 +1,3 @@
-fn apply_detail_platform(a: &mut Ctx, index: usize, key: &str) {
-    let (id, suffix, level) = {
-        let out = &a.prefs.export.draft.outputs[index];
-        (out.id.clone(), out.file.suffix.clone(), out.level.clone())
-    };
-    let preset = if key == "custom" {
-        None
-    } else {
-        catalog::preset_id(key, &level).or_else(|| catalog::preset_id(key, "high"))
-    };
-    if let Some(preset) = preset {
-        if let Some(draft) = catalog::draft_from_preset(preset, &id, &suffix, vi(a)) {
-            let out = &mut a.prefs.export.draft.outputs[index];
-            out.preset = draft.preset;
-            out.level = draft.level;
-            out.quality = draft.quality;
-            out.width = draft.width;
-            out.height = draft.height;
-            out.ratio = draft.ratio;
-            out.follow_source = draft.follow_source;
-            out.fps = draft.fps;
-            out.fps_source = draft.fps_source;
-            out.encode = draft.encode;
-            out.audio = draft.audio;
-        }
-    } else {
-        let out = &mut a.prefs.export.draft.outputs[index];
-        out.preset = "custom".into();
-        out.level = "custom".into();
-        out.quality = Quality::Custom;
-    }
-    a.export.issues = validate::validate(&a.prefs.export.draft);
-}
-
 fn apply_detail_ratio(a: &mut Ctx, index: usize, key: &str) {
     let out = &mut a.prefs.export.draft.outputs[index];
     out.follow_source = false;
@@ -193,3 +159,4 @@ pub(super) fn apply_max_quality(a: &mut Ctx, index: usize) {
     out.mark_custom();
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
+

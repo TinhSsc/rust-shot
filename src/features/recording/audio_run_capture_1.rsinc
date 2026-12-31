@@ -1,0 +1,124 @@
+#[allow(clippy::too_many_arguments)]
+fn run_capture(
+    source: Source,
+    device_id: Option<&str>,
+    volume: u8,
+    path: &Path,
+    resume: bool,
+    stop: &AtomicBool,
+    meter: &Meter,
+    control: &Control,
+    ready: &std::sync::mpsc::SyncSender<Result<(), String>>,
+) -> Result<(), String> {
+    let _ = wasapi::initialize_mta();
+    let direction = match source {
+        Source::Mic => Direction::Capture,
+        Source::System => Direction::Render,
+    };
+    let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
+    let device = open_device(&enumerator, direction, device_id)?;
+    let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
+    let format = WaveFormat::new(
+        32,
+        32,
+        SampleType::Float,
+        SAMPLE_RATE as usize,
+        CHANNELS as usize,
+        None,
+    );
+    let (default_period, _min_period) = client.get_device_period().map_err(|e| e.to_string())?;
+    let mode = StreamMode::EventsShared {
+        autoconvert: true,
+        buffer_duration_hns: default_period,
+    };
+    client
+        .initialize_client(&format, Direction::Capture, mode, None)
+        .map_err(|e| e.to_string())?;
+    let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
+    let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
+    let (mut file, mut written_frames) = if resume {
+        let file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        let frames = file
+            .metadata()
+            .and_then(|m| resume_frames(m.len()))
+            .map_err(|e| e.to_string())?;
+        (file, frames)
+    } else {
+        let mut file = File::create(path).map_err(|e| e.to_string())?;
+        file.write_all(&wav_header(0)).map_err(|e| e.to_string())?;
+        (file, 0)
+    };
+    let _ = ready.send(Ok(()));
+    // Wait until the first video frame is written so audio starts with the picture.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !control.ready() {
+        if stop.load(Ordering::SeqCst) || Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    // A source enabled mid-recording starts with silence up to the shared clock.
+    let lead = silence_frames_needed(written_frames, control.snapshot().elapsed);
+    if lead > 0 {
+        write_silence(&mut file, lead).map_err(|e| e.to_string())?;
+        written_frames += lead;
+    }
+    client.start_stream().map_err(|e| e.to_string())?;
+    let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
+        while !stop.load(Ordering::SeqCst) {
+            let snap = control.snapshot();
+            if snap.stopped {
+                break;
+            }
+            if snap.paused {
+                drain(&capture, &mut buf);
+                let _ = event.wait_for_event(10);
+                continue;
+            }
+            let pending = capture
+                .get_next_packet_size()
+                .map_err(|e| e.to_string())?
+                .unwrap_or(0) as usize;
+            if pending > 0 {
+                let frames = pending.min(buf.len() / BYTES_PER_FRAME);
+                let slice = &mut buf[..frames * BYTES_PER_FRAME];
+                let (read, _info) = capture.read_from_device(slice).map_err(|e| e.to_string())?;
+                let bytes = read as usize * BYTES_PER_FRAME;
+                if bytes > 0 {
+                    apply_volume(&mut slice[..bytes], volume);
+                    meter.set(source, peak_of(&slice[..bytes]));
+                    file.write_all(&slice[..bytes]).map_err(|e| e.to_string())?;
+                    written_frames += read as u64;
+                }
+                continue;
+            }
+            // WASAPI loopback stops delivering packets while the endpoint is silent.
+            // Fill the gap from the shared recording clock so audio stays in sync.
+            let gap = silence_frames_needed(written_frames, snap.elapsed);
+            if gap > SILENCE_TOLERANCE_FRAMES {
+                write_silence(&mut file, gap).map_err(|e| e.to_string())?;
+                written_frames += gap;
+                meter.set(source, 0.);
+            }
+            let _ = event.wait_for_event(10);
+        }
+    let _ = client.stop_stream();
+    let tail = silence_frames_needed(written_frames, control.snapshot().elapsed);
+    if tail > 0 {
+        write_silence(&mut file, tail).map_err(|e| e.to_string())?;
+        written_frames += tail;
+    }
+    let data_bytes = written_frames * BYTES_PER_FRAME as u64;
+    file.flush().map_err(|e| e.to_string())?;
+    drop(file);
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    f.write_all(&wav_header(data_bytes))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}

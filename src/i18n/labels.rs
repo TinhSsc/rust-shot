@@ -1,7 +1,7 @@
-mod export_options;
-mod issue_code;
-mod preferences;
-mod shortcuts;
+pub mod export_options;
+pub mod issue_code;
+pub mod preferences;
+pub mod shortcuts;
 
 use super::Language;
 

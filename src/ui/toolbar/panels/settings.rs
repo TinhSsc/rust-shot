@@ -165,22 +165,7 @@ fn settings_content(
     cmd
 }
 
-fn settings_sidebar(
-    ui: &mut Ui,
-    a: &mut State,
-    p: &theme::Palette,
-    items: &[(Icon, String)],
-    group: usize,
-    export_mode: bool,
-) {
-    let collapsed = a.prefs.sidebar_collapsed;
-    let side_w = if collapsed { 46. } else { 148. };
-    let bottom = ui.max_rect().bottom();
-    let area = Rect::from_min_max(ui.cursor().min, pos2(ui.cursor().left() + side_w, bottom));
-    ui.painter()
-        .rect_filled(area, 6, p.well.gamma_multiply(0.42));
-    include!("settings_settings_sidebar_1_body.rsinc");
-}
+include!("settings_settings_sidebar_1.rsinc");
 
 pub(crate) fn toggle_row(
     ui: &mut Ui,

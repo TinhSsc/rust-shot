@@ -15,9 +15,7 @@ impl App {
             }
         }
     }
-    pub(super) fn execute(&mut self, c: Command) {
-        include!("commands_execute_1_body.rsinc");
-    }
+    include!("commands_execute_1.rsinc");
     pub(super) fn drag(&mut self, scale: f32) {
         let b = self.overlay.screen;
         let mut batch = Vec::new();

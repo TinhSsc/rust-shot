@@ -222,3 +222,4 @@ fn preview_texture(ui: &mut Ui, img: &Arc<image::RgbaImage>) -> TextureHandle {
     ui.data_mut(|d| d.insert_temp(key, (id, tex.clone())));
     tex
 }
+

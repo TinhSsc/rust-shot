@@ -96,56 +96,7 @@ pub(super) fn outputs_card(
     cmd
 }
 
-#[allow(clippy::too_many_arguments)]
-fn output_item(
-    ui: &mut Ui,
-    a: &mut State,
-    pp: &theme::Palette,
-    vi: bool,
-    index: usize,
-    remove_at: &mut Option<usize>,
-    cmd: &mut Option<Command>,
-) {
-    let t = crate::i18n::text(vi);
-    let (mut enabled, name, quality) = {
-        let out = &a.prefs.export.draft.outputs[index];
-        (out.enabled, out.name.clone(), out.quality)
-    };
-    let multiple = a.prefs.export.draft.outputs.len() > 1;
-    let allowed = !enabled || a.prefs.export.draft.enabled_count() > 1;
-    let summary = output_line(a, index, vi);
-    let mut edit = false;
-    let mut trash = false;
-    let key = ui.id().with("open-output");
-    let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
-    let out = &a.prefs.export.draft.outputs[index];
-    let format = out.encode.container.label();
-    let summary = summary
-        .split_once(" · ")
-        .map_or(summary.as_str(), |(_, s)| s);
-    include!("video_outputs_output_item_1_body.rsinc");
-    if open {
-        Frame::new()
-            .fill(pp.tab_active.gamma_multiply(0.45))
-            .corner_radius(9.)
-            .inner_margin(9.)
-            .show(ui, |ui| {
-                if shared::overrides(ui, a, index, vi) {
-                    quality_row(ui, vi, quality, a, index);
-                }
-            });
-    }
-    if enabled != a.prefs.export.draft.outputs[index].enabled {
-        a.prefs.export.draft.outputs[index].enabled = enabled;
-        a.prefs.export.draft.template.clear();
-    }
-    if edit {
-        *cmd = Some(Command::OpenExportOutput(index));
-    }
-    if trash {
-        *remove_at = Some(index);
-    }
-}
+include!("video_outputs_output_item_1.rsinc");
 
 fn quality_row(ui: &mut Ui, vi: bool, quality: Quality, a: &mut State, index: usize) {
     let mut picked = quality;

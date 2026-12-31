@@ -9,12 +9,13 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode};
+use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat};
 
 pub const SAMPLE_RATE: u32 = 48_000;
 pub const CHANNELS: u16 = 2;
 pub(crate) const BYTES_PER_FRAME: usize = CHANNELS as usize * 4;
-const SILENCE_TOLERANCE_FRAMES: u64 = SAMPLE_RATE as u64 / 20;
+pub(crate) const SILENCE_TOLERANCE_FRAMES: u64 = SAMPLE_RATE as u64 / 20;
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioDevice {
     pub id: String,
     pub name: String,
@@ -78,7 +79,7 @@ pub fn list_devices(source: Source) -> Vec<AudioDevice> {
     out
 }
 
-fn open_device(
+pub(crate) fn open_device(
     enumerator: &DeviceEnumerator,
     direction: Direction,
     device_id: Option<&str>,
@@ -120,7 +121,7 @@ pub fn silence_bytes(frames: u64) -> Vec<u8> {
     vec![0u8; frames as usize * BYTES_PER_FRAME]
 }
 
-fn write_silence(file: &mut File, frames: u64) -> std::io::Result<()> {
+pub(crate) fn write_silence(file: &mut File, frames: u64) -> std::io::Result<()> {
     let chunk = silence_bytes(SAMPLE_RATE as u64 / 2);
     let mut left = frames;
     while left > 0 {

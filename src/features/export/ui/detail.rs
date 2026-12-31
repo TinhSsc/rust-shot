@@ -147,89 +147,7 @@ fn detail_identity(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     });
 }
 
-fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
-    let t = a.prefs.lang.text();
-    let out = &a.prefs.export.draft.outputs[index];
-    let current_ratio = out.ratio.clone();
-    let follow_source = out.follow_source;
-    let mut picked_ratio: Option<String> = None;
-    ui.horizontal(|ui| {
-        row_label(ui, p, t.ratio);
-        if ui
-            .selectable_label(current_ratio == "source" && follow_source, t.source)
-            .clicked()
-        {
-            picked_ratio = Some("source".into());
-        }
-        for (key, _, _) in RATIOS {
-            if ui.selectable_label(current_ratio == key, key).clicked() {
-                picked_ratio = Some((*key).to_owned());
-            }
-        }
-        if ui
-            .selectable_label(current_ratio == "custom", t.custom)
-            .clicked()
-        {
-            picked_ratio = Some("custom".into());
-        }
-    });
-    if let Some(key) = picked_ratio {
-        apply_detail_ratio(a, index, &key);
-    }
-    include!("detail_detail_video_1_body.rsinc");
-    ui.horizontal(|ui| {
-        row_label(ui, p, t.size_fps);
-        let out = &mut a.prefs.export.draft.outputs[index];
-        let mut w = out.width.max(2);
-        let mut h = out.height.max(2);
-        let mut fps = out.fps.max(1);
-        if ui
-            .add(DragValue::new(&mut w).range(16..=7680).speed(2.))
-            .changed()
-        {
-            out.width = w;
-            out.follow_source = false;
-            out.ratio = "custom".into();
-        }
-        ui.label("×");
-        if ui
-            .add(DragValue::new(&mut h).range(16..=7680).speed(2.))
-            .changed()
-        {
-            out.height = h;
-            out.follow_source = false;
-            out.ratio = "custom".into();
-        }
-        ui.add_space(6.);
-        if ui
-            .add(DragValue::new(&mut fps).range(1..=240).speed(1.))
-            .changed()
-        {
-            out.fps = fps;
-            out.fps_source = false;
-        }
-        ui.label("FPS");
-        ui.checkbox(&mut out.fps_source, t.source);
-    });
-    ui.horizontal(|ui| {
-        row_label(ui, p, t.scale_filter);
-        let mut picked = a.prefs.export.draft.outputs[index].comp().scale;
-        combo("detail-scale")
-            .selected_text(picked.label(vi(a)))
-            .width(170.)
-            .show_ui(ui, |ui| {
-                for f in ScaleFilter::all() {
-                    ui.selectable_value(&mut picked, f, f.label(vi(a)));
-                }
-            });
-        if picked != a.prefs.export.draft.outputs[index].comp().scale {
-            let mut comp = a.prefs.export.draft.outputs[index].comp();
-            comp.scale = picked;
-            a.prefs.export.draft.outputs[index].set_comp(comp);
-        }
-    });
-    a.export.issues = validate::validate(&a.prefs.export.draft);
-}
+include!("detail_detail_video_1.rsinc");
 
 fn detail_encode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     let t = a.prefs.lang.text();
@@ -281,6 +199,40 @@ fn detail_encode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     encode_rate_mode(ui, a, p, index);
     encode_rate_value(ui, a, p, index);
     encode_key_row(ui, a, p, index);
+}
+
+fn apply_detail_platform(a: &mut Ctx, index: usize, key: &str) {
+    let (id, suffix, level) = {
+        let out = &a.prefs.export.draft.outputs[index];
+        (out.id.clone(), out.file.suffix.clone(), out.level.clone())
+    };
+    let preset = if key == "custom" {
+        None
+    } else {
+        catalog::preset_id(key, &level).or_else(|| catalog::preset_id(key, "high"))
+    };
+    if let Some(preset) = preset {
+        if let Some(draft) = catalog::draft_from_preset(preset, &id, &suffix, vi(a)) {
+            let out = &mut a.prefs.export.draft.outputs[index];
+            out.preset = draft.preset;
+            out.level = draft.level;
+            out.quality = draft.quality;
+            out.width = draft.width;
+            out.height = draft.height;
+            out.ratio = draft.ratio;
+            out.follow_source = draft.follow_source;
+            out.fps = draft.fps;
+            out.fps_source = draft.fps_source;
+            out.encode = draft.encode;
+            out.audio = draft.audio;
+        }
+    } else {
+        let out = &mut a.prefs.export.draft.outputs[index];
+        out.preset = "custom".into();
+        out.level = "custom".into();
+        out.quality = Quality::Custom;
+    }
+    a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
 include!("detail.rsinc");

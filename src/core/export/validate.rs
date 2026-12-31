@@ -125,32 +125,7 @@ fn stems(template: &str) -> bool {
     !rest.contains('{') && !rest.contains('}') && !rest.trim().is_empty()
 }
 
-pub fn validate(set: &ExportSet) -> Vec<Issue> {
-    let mut issues = Vec::new();
-    if set.outputs.is_empty() {
-        issues.push(Issue {
-            output: String::new(),
-            code: IssueCode::NoOutputs,
-        });
-        return issues;
-    }
-    if set.outputs.len() > set.limit() {
-        issues.push(Issue {
-            output: String::new(),
-            code: IssueCode::TooManyOutputs,
-        });
-    }
-    if set.enabled_count() == 0 {
-        issues.push(Issue {
-            output: String::new(),
-            code: IssueCode::NoEnabled,
-        });
-    }
-    let mut ids = std::collections::BTreeSet::new();
-    let mut suffixes = std::collections::BTreeSet::new();
-    include!("validate_validate_1_body.rsinc");
-    issues
-}
+include!("validate_validate_1.rsinc");
 
 fn index_of(set: &ExportSet, id: &str) -> usize {
     set.outputs.iter().position(|o| o.id == id).unwrap_or(0)

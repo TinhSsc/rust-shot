@@ -83,44 +83,7 @@ impl App {
             self.hidden = false;
         }
     }
-    pub(super) fn session_done(&mut self, id: u64, out: recording::SessionOutcome) {
-        if self.jobs.video.as_ref().is_none_or(|v| v.id != id) {
-            return;
-        }
-        let v = self.jobs.video.take().unwrap();
-        self.bar.session_mic = None;
-        self.bar.session_system = None;
-        let elapsed = v.control.snapshot().elapsed;
-        self.bar.folded = false;
-        self.bar.idle_since = None;
-        if !self.bar.selecting {
-            self.bar.set_mode(Mode::Video);
-            let partial = out.saved() != out.outputs.len();
-            let keep = partial || out.interrupted;
-            self.bar.selection = keep_video_selection(v.area, keep);
-        }
-        if self.bar.confirm_open() {
-            self.bar.panel = Panel::None;
-        }
-        let audio_failed = out
-            .outputs
-            .iter()
-            .any(|o| o.state == BranchState::Saved && o.error.is_some());
-        let full_success = out.all_saved() && !out.interrupted && !audio_failed;
-        self.hidden = (self.tray_hidden || self.temp_open) && full_success;
-        if full_success {
-            self.temp_open = false;
-        }
-        let mut saved_paths = Vec::new();
-        for output in &out.outputs {
-            if output.state == BranchState::Saved {
-                self.remember(&output.path);
-                saved_paths.push(output.path.clone());
-            }
-        }
-        self.remember_session(&out);
-        include!("session_done_session_done_1_body.rsinc");
-    }
+    include!("session_done_session_done_1.rsinc");
     pub(super) fn output_rows(
         &self,
         outputs: &[recording::OutputResult],

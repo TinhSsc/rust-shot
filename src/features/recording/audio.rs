@@ -1,7 +1,7 @@
 use super::Control;
 pub use crate::platform::audio::{
     apply_volume, list_devices, peak_of, silence_bytes, silence_frames_needed, wav_header,
-    AudioDevice, AudioTest, Meter, Source, TestState, TEST_MAX_SECS,
+    AudioDevice, AudioTest, Meter, Source, TestState, CHANNELS, SAMPLE_RATE, TEST_MAX_SECS,
 };
 use crate::platform::audio::{
     open_device, write_silence, BYTES_PER_FRAME, SILENCE_TOLERANCE_FRAMES,
@@ -17,7 +17,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode};
+use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat};
 pub struct Track {
     pub path: PathBuf,
     stop: Arc<AtomicBool>,
@@ -100,94 +100,7 @@ fn resume_frames(bytes: u64) -> std::io::Result<u64> {
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidData))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn run_capture(
-    source: Source,
-    device_id: Option<&str>,
-    volume: u8,
-    path: &Path,
-    resume: bool,
-    stop: &AtomicBool,
-    meter: &Meter,
-    control: &Control,
-    ready: &std::sync::mpsc::SyncSender<Result<(), String>>,
-) -> Result<(), String> {
-    let _ = wasapi::initialize_mta();
-    let direction = match source {
-        Source::Mic => Direction::Capture,
-        Source::System => Direction::Render,
-    };
-    let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
-    let device = open_device(&enumerator, direction, device_id)?;
-    let mut client: AudioClient = device.get_iaudioclient().map_err(|e| e.to_string())?;
-    let format = WaveFormat::new(
-        32,
-        32,
-        SampleType::Float,
-        SAMPLE_RATE as usize,
-        CHANNELS as usize,
-        None,
-    );
-    let (default_period, _min_period) = client.get_device_period().map_err(|e| e.to_string())?;
-    let mode = StreamMode::EventsShared {
-        autoconvert: true,
-        buffer_duration_hns: default_period,
-    };
-    client
-        .initialize_client(&format, Direction::Capture, mode, None)
-        .map_err(|e| e.to_string())?;
-    let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
-    let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
-    let (mut file, mut written_frames) = if resume {
-        let file = std::fs::OpenOptions::new()
-            .append(true)
-            .open(path)
-            .map_err(|e| e.to_string())?;
-        let frames = file
-            .metadata()
-            .and_then(|m| resume_frames(m.len()))
-            .map_err(|e| e.to_string())?;
-        (file, frames)
-    } else {
-        let mut file = File::create(path).map_err(|e| e.to_string())?;
-        file.write_all(&wav_header(0)).map_err(|e| e.to_string())?;
-        (file, 0)
-    };
-    let _ = ready.send(Ok(()));
-    // Wait until the first video frame is written so audio starts with the picture.
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !control.ready() {
-        if stop.load(Ordering::SeqCst) || Instant::now() >= deadline {
-            break;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
-    // A source enabled mid-recording starts with silence up to the shared clock.
-    let lead = silence_frames_needed(written_frames, control.snapshot().elapsed);
-    if lead > 0 {
-        write_silence(&mut file, lead).map_err(|e| e.to_string())?;
-        written_frames += lead;
-    }
-    client.start_stream().map_err(|e| e.to_string())?;
-    let mut buf = vec![0u8; BYTES_PER_FRAME * 4800];
-    include!("audio_run_capture_1_body.rsinc");
-    let _ = client.stop_stream();
-    let tail = silence_frames_needed(written_frames, control.snapshot().elapsed);
-    if tail > 0 {
-        write_silence(&mut file, tail).map_err(|e| e.to_string())?;
-        written_frames += tail;
-    }
-    let data_bytes = written_frames * BYTES_PER_FRAME as u64;
-    file.flush().map_err(|e| e.to_string())?;
-    drop(file);
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .open(path)
-        .map_err(|e| e.to_string())?;
-    f.write_all(&wav_header(data_bytes))
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
+include!("audio_run_capture_1.rsinc");
 
 fn drain(capture: &wasapi::AudioCaptureClient, buf: &mut [u8]) {
     if let Ok(Some(pending)) = capture.get_next_packet_size() {
@@ -355,5 +268,83 @@ pub struct Live {
     tracks: Vec<(Source, Track)>,
     done: Vec<PathBuf>,
 }
+
+impl Live {
+    pub fn new(control: Control, dir: PathBuf, session: String) -> Self {
+        Self {
+            control,
+            dir,
+            session,
+            meter: Meter::default(),
+            tracks: Vec::new(),
+            done: Vec::new(),
+        }
+    }
+    pub fn matches_sources(&self, mic: bool, system: bool) -> bool {
+        self.tracks.iter().any(|(s, _)| *s == Source::Mic) == mic
+            && self.tracks.iter().any(|(s, _)| *s == Source::System) == system
+    }
+    pub fn sync(&mut self, cfg: &Config) {
+        self.set(
+            Source::Mic,
+            cfg.mic,
+            cfg.mic_device.as_deref(),
+            cfg.mic_volume,
+        );
+        self.set(
+            Source::System,
+            cfg.system,
+            cfg.system_device.as_deref(),
+            cfg.system_volume,
+        );
+    }
+    fn set(&mut self, source: Source, want: bool, device: Option<&str>, volume: u8) {
+        let running = self.tracks.iter().any(|(s, _)| *s == source);
+        if want && !running {
+            if let Err(e) = std::fs::create_dir_all(&self.dir) {
+                crate::logging::event("AUDIO", &format!("audio dir failed: {e}"));
+                return;
+            }
+            let name = match source {
+                Source::Mic => "mic",
+                Source::System => "system",
+            };
+            let path = self.dir.join(format!("{}.{name}.wav", self.session));
+            match start(
+                source,
+                device,
+                volume,
+                &path,
+                self.meter.clone(),
+                self.control.clone(),
+                self.done.contains(&path),
+            ) {
+                Ok(track) => {
+                    self.done.retain(|p| p != &path);
+                    self.tracks.push((source, track));
+                }
+                Err(e) => crate::logging::event("AUDIO", &format!("{name} start failed: {e}")),
+            }
+        } else if !want && running {
+            if let Some(pos) = self.tracks.iter().position(|(s, _)| *s == source) {
+                let (_, track) = self.tracks.remove(pos);
+                let path = track.path.clone();
+                let _ = track.stop();
+                self.done.push(path);
+            }
+        }
+    }
+    pub fn stop(mut self) -> Vec<PathBuf> {
+        let mut paths = std::mem::take(&mut self.done);
+        for (_, t) in self.tracks.drain(..) {
+            let p = t.path.clone();
+            let _ = t.stop();
+            paths.push(p);
+        }
+        paths
+    }
+}
+
+#[cfg(test)]
 
 include!("audio.rsinc");

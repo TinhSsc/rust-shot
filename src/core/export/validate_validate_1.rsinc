@@ -1,0 +1,130 @@
+pub fn validate(set: &ExportSet) -> Vec<Issue> {
+    let mut issues = Vec::new();
+    if set.outputs.is_empty() {
+        issues.push(Issue {
+            output: String::new(),
+            code: IssueCode::NoOutputs,
+        });
+        return issues;
+    }
+    if set.outputs.len() > set.limit() {
+        issues.push(Issue {
+            output: String::new(),
+            code: IssueCode::TooManyOutputs,
+        });
+    }
+    if set.enabled_count() == 0 {
+        issues.push(Issue {
+            output: String::new(),
+            code: IssueCode::NoEnabled,
+        });
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    let mut suffixes = std::collections::BTreeSet::new();
+        for output in &set.outputs {
+            let id = output.id.clone();
+            let push = |issues: &mut Vec<Issue>, code| {
+                issues.push(Issue {
+                    output: id.clone(),
+                    code,
+                })
+            };
+            if output.id.trim().is_empty() || !ids.insert(output.id.to_lowercase()) {
+                push(&mut issues, IssueCode::DuplicateId);
+            }
+            if !output.enabled {
+                continue;
+            }
+            if output.name.trim().is_empty() {
+                push(&mut issues, IssueCode::BadName);
+            }
+            if !output.encode.container.supports(output.encode.codec) {
+                push(&mut issues, IssueCode::CodecContainer);
+            }
+            let comp = output.comp();
+            if comp.background.is_transparent()
+                && !super::compose::alpha_supported(output.encode.container, output.encode.codec)
+            {
+                push(&mut issues, IssueCode::AlphaUnsupported);
+            }
+            if !comp.is_finite() {
+                push(&mut issues, IssueCode::BadZoom);
+            }
+            let (w, h) = (output.width, output.height);
+            if !output.follow_source {
+                if w % 2 != 0 || h % 2 != 0 {
+                    push(&mut issues, IssueCode::OddSize);
+                }
+                if !(16..=7680).contains(&w) || !(16..=7680).contains(&h) {
+                    push(&mut issues, IssueCode::SizeRange);
+                }
+            }
+            if !(1..=240).contains(&output.fps) {
+                push(&mut issues, IssueCode::BadFps);
+            }
+            let kbps = output.encode.video_kbps;
+            if !(100..=200_000).contains(&kbps) {
+                push(&mut issues, IssueCode::BadBitrate);
+            }
+            let enc = match output.encode.encoder {
+                Encoder::Cpu => "libx264",
+                Encoder::Gpu => "gpu",
+                Encoder::Auto => "auto",
+            };
+            let px = output
+                .encode
+                .pixel_format
+                .resolve(comp.background.is_transparent());
+            if px == "yuva420p"
+                && !super::compose::alpha_supported(output.encode.container, output.encode.codec)
+            {
+                push(&mut issues, IssueCode::PixelFormatUnsupported);
+            }
+            if matches!(px, "yuv444p" | "yuv420p10le") && enc == "gpu" {
+                push(&mut issues, IssueCode::PixelFormatUnsupported);
+            }
+            if output.encode.tune != Tune::None && output.encode.codec != Codec::H264 {
+                push(&mut issues, IssueCode::TuneUnsupported);
+            }
+            if output.encode.lossless && enc == "gpu" {
+                push(&mut issues, IssueCode::LosslessNeedsCpu);
+            }
+            if let RateControl::Crf(q) = output.encode.rate {
+                let max = if output.encode.codec == Codec::Vp9 {
+                    63
+                } else {
+                    51
+                };
+                if q > max {
+                    push(&mut issues, IssueCode::BadCrf(q));
+                }
+            }
+            if output.encode.gop > 1200 {
+                push(&mut issues, IssueCode::BadGop);
+            }
+            if output.audio.mode == AudioMode::Required && !crate::core::AUDIO_BACKEND_AVAILABLE {
+                push(&mut issues, IssueCode::AudioRequired);
+            }
+            if output.audio.mode != AudioMode::Off && !(32..=512).contains(&output.audio.kbps) {
+                push(&mut issues, IssueCode::BadAudioRate);
+            }
+            let suffix = output.sample_suffix(index_of(set, &output.id));
+            if invalid_component(&suffix) || reserved(&suffix) {
+                push(&mut issues, IssueCode::BadSuffix);
+            } else if !suffixes.insert(suffix.to_lowercase()) {
+                push(&mut issues, IssueCode::DuplicateSuffix);
+            }
+            if !output.file.prefix.is_empty() && invalid_component(&output.file.prefix) {
+                push(&mut issues, IssueCode::BadPrefix);
+            }
+            if !stems(&output.file.name) {
+                push(&mut issues, IssueCode::BadTemplateName);
+            }
+            if let Some(dir) = &output.file.dir {
+                if dir.as_os_str().is_empty() || has_parent(dir) {
+                    push(&mut issues, IssueCode::BadDir);
+                }
+            }
+        }
+    issues
+}

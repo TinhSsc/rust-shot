@@ -1,0 +1,172 @@
+pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
+    let t = a.prefs.lang.text();
+    let vi = a.prefs.lang == Language::Vi;
+    let mut cmd = None;
+
+    ui.horizontal_wrapped(|ui| {
+        for (i, name) in [t.pictures, t.videos].into_iter().enumerate() {
+            if ui.button(name).clicked() {
+                cmd = Some(Command::Open(a.prefs.directories[i].clone()))
+            }
+        }
+        if let Some(path) = a.last_saved.as_ref().or_else(|| a.history.first()) {
+            if ui.button(t.reveal).clicked() {
+                cmd = Some(Command::Reveal(path.clone()))
+            }
+        }
+    });
+    if !a.sessions.is_empty() {
+        ui.separator();
+        ui.label(RichText::new(crate::i18n::text(vi).export_sessions).font(theme::strong(14.)));
+        for session in &a.sessions {
+            ui.horizontal_wrapped(|ui| {
+                let count = session.files.iter().filter(|f| f.ok).count();
+                ui.label(
+                    RichText::new(format!(
+                        "{} · {}/{}",
+                        session.at,
+                        count,
+                        session.files.len()
+                    ))
+                    .size(12.)
+                    .color(theme::panels(ui).muted),
+                );
+                for file in &session.files {
+                    if file.ok {
+                        if ui.small_button(&file.name).clicked() {
+                            cmd = Some(Command::Open(file.path.clone()));
+                        }
+                    } else {
+                        ui.label(
+                            RichText::new(&file.name)
+                                .size(11.)
+                                .color(theme::panels(ui).danger),
+                        );
+                    }
+                }
+                if count < session.files.len()
+                    && ui.small_button(crate::i18n::text(vi).retry_2).clicked()
+                {
+                    cmd = Some(Command::RetryDeferred(session.id.clone()));
+                }
+            });
+        }
+    }
+    ui.horizontal(|ui| {
+        for (i, name) in [crate::i18n::text(vi).recent, t.photo, t.video]
+            .into_iter()
+            .enumerate()
+        {
+            ui.selectable_value(&mut a.filter, i, name);
+        }
+        if !a.history.is_empty() {
+            if a.confirm_clear {
+                if ui
+                    .button(crate::i18n::text(vi).confirm_clear_history)
+                    .clicked()
+                {
+                    cmd = Some(Command::ClearHistory);
+                }
+                if ui.button(t.back).clicked() {
+                    a.confirm_clear = false;
+                }
+            } else if ui
+                .button(crate::i18n::text(vi).clear_history_list)
+                .clicked()
+            {
+                a.confirm_clear = true;
+            }
+        }
+    });
+
+    let current: HashSet<PathBuf> = a.history.iter().cloned().collect();
+    let seen_id = Id::new("history-seen");
+    let seen = ui
+        .data(|d| d.get_temp::<HashSet<PathBuf>>(seen_id))
+        .unwrap_or_default();
+        if seen != current {
+            let ctx = ui.ctx().clone();
+            for path in seen.difference(&current) {
+                ctx.data_mut(|d| {
+                    d.remove::<MetaState>(meta_id(path));
+                    d.remove::<ThumbState>(thumb_id(path));
+                });
+            }
+            ui.data_mut(|d| d.insert_temp(seen_id, current));
+        }
+
+        for idx in 0..a.history.len() {
+            let path = a.history[idx].clone();
+            let video = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.eq_ignore_ascii_case("mp4"));
+            if a.filter != 0 && a.filter != 1 + video as usize {
+                continue;
+            }
+            ui.separator();
+
+            let mid = meta_id(&path);
+            if ui.data(|d| d.get_temp::<MetaState>(mid)).is_none()
+                && META_LOADING.load(Ordering::Acquire) < 4
+            {
+                META_LOADING.fetch_add(1, Ordering::AcqRel);
+                ui.data_mut(|d| d.insert_temp(mid, MetaState::Loading));
+                let ctx = ui.ctx().clone();
+                let owned = path.clone();
+                std::thread::spawn(move || {
+                    let meta = match std::fs::metadata(&owned) {
+                        Ok(m) => FileMeta {
+                            exists: true,
+                            len: m.len(),
+                            date: m
+                                .modified()
+                                .ok()
+                                .map(chrono::DateTime::<chrono::Local>::from)
+                                .map(|d| d.format("%d/%m %H:%M").to_string())
+                                .unwrap_or_default(),
+                        },
+                        Err(_) => FileMeta {
+                            exists: false,
+                            len: 0,
+                            date: String::new(),
+                        },
+                    };
+                    META_LOADING.fetch_sub(1, Ordering::AcqRel);
+                    ctx.data_mut(|d| d.insert_temp(mid, MetaState::Done(meta)));
+                    ctx.request_repaint();
+                });
+            }
+            let state = ui.data(|d| d.get_temp::<MetaState>(mid));
+            let meta = match &state {
+                Some(MetaState::Done(m)) => Some(m.clone()),
+                _ => None,
+            };
+            let exists = meta.as_ref().is_some_and(|m| m.exists);
+
+            ui.horizontal(|ui| {
+                if exists {
+                    file_thumb(ui, &path, video);
+                } else {
+                    let (_, rect) = ui.allocate_space(vec2(64., 36.));
+                    if meta.is_some() {
+                        paint_fallback(ui, rect, video);
+                    }
+                }
+                ui.vertical(|ui| {
+                    ui.label(path.file_name().unwrap_or_default().to_string_lossy());
+                    if let Some(m) = &meta {
+                        if m.exists {
+                            ui.small(format!("{} · {:.1} KB", m.date, m.len as f64 / 1024.));
+                        } else {
+                            ui.label(crate::i18n::text(vi).missing_2);
+                        }
+                    }
+                });
+            });
+            if let Some(c) = item_action_buttons(ui, a, &path, video, exists, vi) {
+                cmd = Some(c);
+            }
+        }
+    cmd
+}
