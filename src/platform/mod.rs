@@ -1,4 +1,5 @@
 pub mod accessibility;
+pub mod audio;
 pub mod clipboard;
 pub mod hotkey_override;
 pub mod hotkeys;

@@ -60,7 +60,7 @@ impl MotionLevel {
         [Self::System, Self::Full, Self::Reduced, Self::Off]
     }
     pub fn label(self, vi: bool) -> &'static str {
-        crate::i18n::labels::motion_level(self, crate::i18n::Language::from_vi(vi))
+        crate::settings::preferences::labels::motion_level(self, crate::i18n::Language::from_vi(vi))
     }
 }
 
@@ -100,7 +100,7 @@ pub enum LoadIssue {
 
 impl LoadIssue {
     pub fn text(&self, vi: bool) -> String {
-        crate::i18n::labels::load_issue(self, crate::i18n::Language::from_vi(vi))
+        crate::settings::preferences::labels::load_issue(self, crate::i18n::Language::from_vi(vi))
     }
 }
 

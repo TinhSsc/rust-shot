@@ -5,6 +5,7 @@
 //! never replaced while a job is running.
 
 mod install;
+pub mod labels;
 mod resolve;
 mod state;
 #[cfg(test)]

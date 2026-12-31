@@ -98,7 +98,7 @@ fn audio_card(
     a: &mut State,
     pp: &theme::Palette,
     vi: bool,
-    test: &mut crate::features::recording::audio::AudioTest,
+    test: &mut crate::platform::audio::AudioTest,
     recording: bool,
 ) {
     let t = crate::i18n::text(vi);
@@ -120,7 +120,7 @@ fn audio_card(
                 toggle(ui, pp, t.system_audio, &mut p.video.system_audio);
                 toggle(ui, pp, t.microphone, &mut p.video.mic);
             }
-            use crate::features::recording::audio::Source;
+            use crate::platform::audio::Source;
             if (test.source == Source::Mic && !p.video.mic)
                 || (test.source == Source::System && !p.video.system_audio)
             {
@@ -168,7 +168,7 @@ fn audio_card(
 }
 
 fn audio_device_row(ui: &mut Ui, vi: bool, p: &mut Preferences, mic: bool) {
-    use crate::features::recording::audio::Source;
+    use crate::platform::audio::Source;
     let t = crate::i18n::text(vi);
     let source = if mic { Source::Mic } else { Source::System };
     let mut device = if mic {
@@ -212,13 +212,13 @@ fn audio_test_area(
     ui: &mut Ui,
     pp: &theme::Palette,
     t: &crate::i18n::Text,
-    test: &mut crate::features::recording::audio::AudioTest,
+    test: &mut crate::platform::audio::AudioTest,
     mic: bool,
     device: Option<&str>,
     volume: u8,
     recording: bool,
 ) {
-    use crate::features::recording::audio::{Source, TestState};
+    use crate::platform::audio::{Source, TestState};
     let source = if mic { Source::Mic } else { Source::System };
     test.tick();
     let active = test.source == source && test.state != TestState::Idle;
@@ -284,14 +284,14 @@ fn audio_test_area(
 #[derive(Clone)]
 struct CachedDevices {
     at: std::time::Instant,
-    list: Vec<crate::features::recording::audio::AudioDevice>,
+    list: Vec<crate::platform::audio::AudioDevice>,
 }
 
 fn cached_devices(
     ui: &Ui,
-    source: crate::features::recording::audio::Source,
-) -> Vec<crate::features::recording::audio::AudioDevice> {
-    use crate::features::recording::audio::list_devices;
+    source: crate::platform::audio::Source,
+) -> Vec<crate::platform::audio::AudioDevice> {
+    use crate::platform::audio::list_devices;
     let key = Id::new(("audio-devices", source));
     let now = std::time::Instant::now();
     if let Some(c) = ui.data(|d| d.get_temp::<CachedDevices>(key)) {
@@ -314,7 +314,7 @@ fn cached_devices(
 
 fn device_name(
     ui: &Ui,
-    source: crate::features::recording::audio::Source,
+    source: crate::platform::audio::Source,
     id: Option<&str>,
     t: &crate::i18n::Text,
 ) -> String {

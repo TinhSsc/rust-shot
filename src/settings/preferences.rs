@@ -7,6 +7,7 @@ use std::{
     path::PathBuf,
 };
 
+mod labels;
 mod migrate;
 mod types;
 use migrate::migrate_loaded;

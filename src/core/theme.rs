@@ -81,90 +81,182 @@ pub fn palette(dark: bool) -> Palette {
 const ACTIVE_THEME: &str = "active-theme";
 const APPLIED_THEME: &str = "applied-theme";
 
-pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
+fn midnight() -> Palette {
     let c = Color32::from_rgb;
+    Palette {
+        surface: c(24, 32, 48),
+        text: c(232, 239, 251),
+        muted: c(140, 155, 178),
+        muted_panel: c(140, 155, 178),
+        well: c(37, 48, 68),
+        blue: c(125, 183, 255),
+        edge: c(37, 48, 68),
+        divider: c(37, 48, 68),
+        tab_active: c(28, 62, 105),
+        danger: c(255, 107, 122),
+        warning: c(245, 194, 107),
+        pause: c(233, 152, 32),
+        on_danger: c(12, 20, 34),
+        stop_bg: c(76, 40, 54),
+        focus: c(76, 154, 255),
+        shadow: c(8, 12, 20),
+        toggle_knob: c(24, 32, 48),
+        on_accent: c(12, 20, 34),
+    }
+}
+
+fn sepia() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(251, 244, 230),
+        text: c(62, 47, 28),
+        muted: c(138, 118, 90),
+        muted_panel: c(110, 90, 62),
+        well: c(239, 227, 205),
+        blue: c(162, 84, 27),
+        edge: c(228, 213, 185),
+        divider: c(228, 213, 185),
+        tab_active: c(243, 223, 192),
+        danger: c(179, 38, 30),
+        warning: c(154, 91, 0),
+        pause: c(199, 122, 18),
+        on_danger: c(255, 255, 255),
+        stop_bg: c(249, 218, 213),
+        focus: c(167, 85, 16),
+        shadow: c(216, 199, 170),
+        toggle_knob: c(255, 255, 255),
+        on_accent: c(255, 255, 255),
+    }
+}
+
+fn forest() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(24, 40, 32),
+        text: c(234, 245, 237),
+        muted: c(157, 179, 164),
+        muted_panel: c(157, 179, 164),
+        well: c(35, 56, 45),
+        blue: c(123, 216, 160),
+        edge: c(35, 56, 45),
+        divider: c(35, 56, 45),
+        tab_active: c(31, 74, 54),
+        danger: c(255, 122, 122),
+        warning: c(242, 193, 78),
+        pause: c(233, 162, 59),
+        on_danger: c(12, 28, 20),
+        stop_bg: c(74, 46, 51),
+        focus: c(92, 203, 142),
+        shadow: c(9, 18, 13),
+        toggle_knob: c(24, 40, 32),
+        on_accent: c(12, 28, 20),
+    }
+}
+
+fn high_contrast() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(0, 0, 0),
+        text: c(255, 255, 255),
+        muted: c(200, 200, 200),
+        muted_panel: c(230, 230, 230),
+        well: c(26, 26, 26),
+        blue: c(255, 212, 0),
+        edge: c(255, 255, 255),
+        divider: c(160, 160, 160),
+        tab_active: c(51, 44, 0),
+        danger: c(255, 77, 77),
+        warning: c(255, 225, 77),
+        pause: c(255, 196, 0),
+        on_danger: c(0, 0, 0),
+        stop_bg: c(77, 0, 0),
+        focus: c(0, 229, 255),
+        shadow: c(0, 0, 0),
+        toggle_knob: c(0, 0, 0),
+        on_accent: c(0, 0, 0),
+    }
+}
+
+fn ocean() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(18, 48, 51),
+        text: c(230, 245, 242),
+        muted: c(147, 184, 179),
+        muted_panel: c(147, 184, 179),
+        well: c(27, 65, 68),
+        blue: c(79, 209, 197),
+        edge: c(27, 65, 68),
+        divider: c(27, 65, 68),
+        tab_active: c(31, 82, 84),
+        danger: c(255, 123, 123),
+        warning: c(245, 196, 107),
+        pause: c(233, 162, 59),
+        on_danger: c(6, 32, 31),
+        stop_bg: c(63, 42, 51),
+        focus: c(79, 209, 197),
+        shadow: c(7, 22, 23),
+        toggle_knob: c(18, 48, 51),
+        on_accent: c(6, 32, 31),
+    }
+}
+
+fn mono() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(250, 250, 251),
+        text: c(22, 24, 28),
+        muted: c(110, 115, 123),
+        muted_panel: c(74, 78, 85),
+        well: c(236, 238, 241),
+        blue: c(47, 52, 59),
+        edge: c(225, 228, 232),
+        divider: c(225, 228, 232),
+        tab_active: c(230, 232, 235),
+        danger: c(193, 38, 58),
+        warning: c(138, 90, 0),
+        pause: c(181, 115, 20),
+        on_danger: c(255, 255, 255),
+        stop_bg: c(243, 221, 224),
+        focus: c(75, 85, 99),
+        shadow: c(214, 217, 222),
+        toggle_knob: c(255, 255, 255),
+        on_accent: c(255, 255, 255),
+    }
+}
+
+fn rose() -> Palette {
+    let c = Color32::from_rgb;
+    Palette {
+        surface: c(255, 247, 248),
+        text: c(58, 31, 39),
+        muted: c(132, 96, 108),
+        muted_panel: c(124, 85, 96),
+        well: c(248, 227, 232),
+        blue: c(194, 58, 99),
+        edge: c(240, 214, 221),
+        divider: c(240, 214, 221),
+        tab_active: c(249, 220, 228),
+        danger: c(179, 27, 53),
+        warning: c(154, 91, 0),
+        pause: c(199, 122, 18),
+        on_danger: c(255, 255, 255),
+        stop_bg: c(248, 215, 220),
+        focus: c(217, 79, 116),
+        shadow: c(232, 207, 214),
+        toggle_knob: c(255, 255, 255),
+        on_accent: c(255, 255, 255),
+    }
+}
+
+pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
     match theme {
-        3 => Palette {
-            surface: c(24, 32, 48),
-            text: c(232, 239, 251),
-            muted: c(140, 155, 178),
-            muted_panel: c(140, 155, 178),
-            well: c(37, 48, 68),
-            blue: c(125, 183, 255),
-            edge: c(37, 48, 68),
-            divider: c(37, 48, 68),
-            tab_active: c(28, 62, 105),
-            danger: c(255, 107, 122),
-            warning: c(245, 194, 107),
-            pause: c(233, 152, 32),
-            on_danger: c(12, 20, 34),
-            stop_bg: c(76, 40, 54),
-            focus: c(76, 154, 255),
-            shadow: c(8, 12, 20),
-            toggle_knob: c(24, 32, 48),
-            on_accent: c(12, 20, 34),
-        },
-        4 => Palette {
-            surface: c(251, 244, 230),
-            text: c(62, 47, 28),
-            muted: c(138, 118, 90),
-            muted_panel: c(110, 90, 62),
-            well: c(239, 227, 205),
-            blue: c(162, 84, 27),
-            edge: c(228, 213, 185),
-            divider: c(228, 213, 185),
-            tab_active: c(243, 223, 192),
-            danger: c(179, 38, 30),
-            warning: c(154, 91, 0),
-            pause: c(199, 122, 18),
-            on_danger: c(255, 255, 255),
-            stop_bg: c(249, 218, 213),
-            focus: c(167, 85, 16),
-            shadow: c(216, 199, 170),
-            toggle_knob: c(255, 255, 255),
-            on_accent: c(255, 255, 255),
-        },
-        5 => Palette {
-            surface: c(24, 40, 32),
-            text: c(234, 245, 237),
-            muted: c(157, 179, 164),
-            muted_panel: c(157, 179, 164),
-            well: c(35, 56, 45),
-            blue: c(123, 216, 160),
-            edge: c(35, 56, 45),
-            divider: c(35, 56, 45),
-            tab_active: c(31, 74, 54),
-            danger: c(255, 122, 122),
-            warning: c(242, 193, 78),
-            pause: c(233, 162, 59),
-            on_danger: c(12, 28, 20),
-            stop_bg: c(74, 46, 51),
-            focus: c(92, 203, 142),
-            shadow: c(9, 18, 13),
-            toggle_knob: c(24, 40, 32),
-            on_accent: c(12, 28, 20),
-        },
-        6 => Palette {
-            surface: c(0, 0, 0),
-            text: c(255, 255, 255),
-            muted: c(200, 200, 200),
-            muted_panel: c(230, 230, 230),
-            well: c(26, 26, 26),
-            blue: c(255, 212, 0),
-            edge: c(255, 255, 255),
-            divider: c(160, 160, 160),
-            tab_active: c(51, 44, 0),
-            danger: c(255, 77, 77),
-            warning: c(255, 225, 77),
-            pause: c(255, 196, 0),
-            on_danger: c(0, 0, 0),
-            stop_bg: c(77, 0, 0),
-            focus: c(0, 229, 255),
-            shadow: c(0, 0, 0),
-            toggle_knob: c(0, 0, 0),
-            on_accent: c(0, 0, 0),
-        },
+        3 => midnight(),
+        4 => sepia(),
+        5 => forest(),
+        6 => high_contrast(),
         7 => {
+            let c = Color32::from_rgb;
             if system_dark {
                 Palette {
                     surface: c(33, 31, 32),
@@ -209,66 +301,9 @@ pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
                 }
             }
         }
-        8 => Palette {
-            surface: c(18, 48, 51),
-            text: c(230, 245, 242),
-            muted: c(147, 184, 179),
-            muted_panel: c(147, 184, 179),
-            well: c(27, 65, 68),
-            blue: c(79, 209, 197),
-            edge: c(27, 65, 68),
-            divider: c(27, 65, 68),
-            tab_active: c(31, 82, 84),
-            danger: c(255, 123, 123),
-            warning: c(245, 196, 107),
-            pause: c(233, 162, 59),
-            on_danger: c(6, 32, 31),
-            stop_bg: c(63, 42, 51),
-            focus: c(79, 209, 197),
-            shadow: c(7, 22, 23),
-            toggle_knob: c(18, 48, 51),
-            on_accent: c(6, 32, 31),
-        },
-        9 => Palette {
-            surface: c(250, 250, 251),
-            text: c(22, 24, 28),
-            muted: c(110, 115, 123),
-            muted_panel: c(74, 78, 85),
-            well: c(236, 238, 241),
-            blue: c(47, 52, 59),
-            edge: c(225, 228, 232),
-            divider: c(225, 228, 232),
-            tab_active: c(230, 232, 235),
-            danger: c(193, 38, 58),
-            warning: c(138, 90, 0),
-            pause: c(181, 115, 20),
-            on_danger: c(255, 255, 255),
-            stop_bg: c(243, 221, 224),
-            focus: c(75, 85, 99),
-            shadow: c(214, 217, 222),
-            toggle_knob: c(255, 255, 255),
-            on_accent: c(255, 255, 255),
-        },
-        10 => Palette {
-            surface: c(255, 247, 248),
-            text: c(58, 31, 39),
-            muted: c(132, 96, 108),
-            muted_panel: c(124, 85, 96),
-            well: c(248, 227, 232),
-            blue: c(194, 58, 99),
-            edge: c(240, 214, 221),
-            divider: c(240, 214, 221),
-            tab_active: c(249, 220, 228),
-            danger: c(179, 27, 53),
-            warning: c(154, 91, 0),
-            pause: c(199, 122, 18),
-            on_danger: c(255, 255, 255),
-            stop_bg: c(248, 215, 220),
-            focus: c(217, 79, 116),
-            shadow: c(232, 207, 214),
-            toggle_knob: c(255, 255, 255),
-            on_accent: c(255, 255, 255),
-        },
+        8 => ocean(),
+        9 => mono(),
+        10 => rose(),
         _ => palette(theme_is_dark(theme, system_dark)),
     }
 }
@@ -384,103 +419,4 @@ pub fn install(ctx: &Context) {
 }
 
 #[cfg(test)]
-mod tests {
-    fn scan(dir: &std::path::Path, bad: &mut Vec<String>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                scan(&path, bad);
-                continue;
-            }
-            if path.extension().is_none_or(|e| e != "rs") {
-                continue;
-            }
-            let name = path.file_name().unwrap().to_string_lossy();
-            if name == "theme.rs" || name.contains("tests") {
-                continue;
-            }
-            let src = std::fs::read_to_string(&path).unwrap().to_ascii_lowercase();
-            for needle in [
-                "color32::from_rgb(",
-                "color32::from_rgba",
-                "color32::from_hex",
-                "color32::white",
-                "color32::black",
-                "color32::gray",
-                "color32::red",
-                "color32::green",
-                "color32::blue",
-                "color32::yellow",
-                "0xff",
-            ] {
-                if src.contains(needle) {
-                    bad.push(format!("{}: {}", path.display(), needle));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn themes_and_fonts_are_distinct_and_fall_back() {
-        use super::*;
-        let light = palette_for(0, false);
-        let dark = palette_for(0, true);
-        assert_eq!(palette_for(1, true).surface, light.surface);
-        assert_eq!(palette_for(2, false).surface, dark.surface);
-        assert_eq!(palette_for(3, false).surface, palette_for(3, true).surface);
-        assert_ne!(palette_for(3, false).surface, dark.surface);
-        assert_ne!(palette_for(4, true).surface, light.surface);
-        assert_ne!(palette_for(5, false).surface, dark.surface);
-        assert_ne!(palette_for(6, false).surface, dark.surface);
-        assert_eq!(palette_for(99, false).surface, light.surface);
-        assert_eq!(theme_label(1, true), "Sáng");
-        assert_eq!(theme_label(3, false), "Midnight");
-        assert_ne!(palette_for(7, false).surface, palette_for(7, true).surface);
-        assert_eq!(palette_for(8, false).surface, palette_for(8, true).surface);
-        assert_ne!(palette_for(8, false).surface, palette_for(3, true).surface);
-        assert_ne!(palette_for(9, false).surface, light.surface);
-        assert_ne!(palette_for(10, false).surface, light.surface);
-        assert_eq!(theme_label(7, false), "Ember");
-        assert_eq!(theme_label(8, true), "Đại dương");
-        assert_eq!(theme_label(9, false), "Mono");
-        assert_eq!(theme_label(10, false), "Blush");
-        assert_eq!(theme_label(0, true), "Theo Windows");
-        assert_eq!(font_label(1), "Arial");
-        assert_eq!(font_label(5), "Georgia");
-        assert_eq!(font_label(99), "Segoe UI");
-    }
-
-    #[test]
-    fn repeated_theme_apply_keeps_active_palette_and_switches_on_change() {
-        use super::*;
-        let ctx = eframe::egui::Context::default();
-        apply_theme(&ctx, 2);
-        assert_eq!(
-            ctx.data(|d| d.get_temp::<u8>(Id::new(ACTIVE_THEME))),
-            Some(2)
-        );
-        assert_eq!(
-            ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))),
-            Some(2)
-        );
-        apply_theme(&ctx, 2);
-        assert_eq!(active(&ctx).surface, palette_for(2, false).surface);
-        apply_theme(&ctx, 1);
-        assert_eq!(
-            ctx.data(|d| d.get_temp::<u8>(Id::new(APPLIED_THEME))),
-            Some(1)
-        );
-        let _ = palette_for(1, false);
-    }
-
-    #[test]
-    fn colours_live_only_in_theme() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut bad = Vec::new();
-        scan(&root, &mut bad);
-        assert!(
-            bad.is_empty(),
-            "hardcoded colours outside theme.rs: {bad:?}"
-        );
-    }
-}
+mod tests;

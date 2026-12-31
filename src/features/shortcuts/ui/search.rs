@@ -1,7 +1,7 @@
 use super::*;
 
 pub fn action_name_label(id: Id, vi: bool) -> &'static str {
-    crate::i18n::labels::action_name(id, crate::i18n::Language::from_vi(vi))
+    crate::core::shortcuts::labels::action_name(id, crate::i18n::Language::from_vi(vi))
 }
 
 pub fn action_name(a: &Ctx, id: Id) -> &'static str {

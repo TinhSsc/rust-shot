@@ -98,12 +98,28 @@ pub(crate) fn reset_animation(ctx: &Context) {
         d.remove::<NavTween>(Id::new("nav.width"));
         d.remove::<NavTween>(Id::new("panel.tween"));
         d.remove::<NavTween>(Id::new("nav.tab.pos"));
+        d.remove::<NavTween>(Id::new("nav.tab.lit"));
         d.remove::<NavTween>(Id::new("nav.fold"));
         d.remove::<PanelPaint>(Id::new("panel-paint"));
         d.remove::<PanelSize>(Id::new("panel-size"));
     });
     motion::bump_generation(ctx);
 }
+pub(super) fn animated_row_width(ctx: &Context, state: &State, instant: bool) -> f32 {
+    let recording = state.recording_row();
+    let changed = ctx.data_mut(|data| {
+        let id = Id::new("nav.recording-row");
+        let previous = data.get_temp::<bool>(id);
+        data.insert_temp(id, recording);
+        previous.is_some_and(|old| old != recording)
+    });
+    if changed {
+        reset_animation(ctx);
+        crate::ui::repaint::now(ctx);
+    }
+    animated_width(ctx, state.target_width(), instant)
+}
+
 pub(super) fn animated_width(ctx: &Context, target: f32, instant: bool) -> f32 {
     motion::tween_to(ctx, Id::new("nav.width"), target, target, instant)
 }

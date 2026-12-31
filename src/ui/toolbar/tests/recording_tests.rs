@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn closing_panel_on_recording_transition_discards_cached_geometry() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut state = State {
+        panel: Panel::Scope,
+        ..Default::default()
+    };
+    state.prefs.reduce_motion = false;
+    state.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    state.prefs.effects.menus = true;
+    for _ in 0..30 {
+        frame(&ctx, &mut state, vec![]);
+    }
+    state.panel = Panel::None;
+    state.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(1),
+        paused: false,
+        stopped: false,
+    });
+    assert_eq!(state.dimensions(&ctx, 850.), (state.target_width(), 0.));
+}
+
+#[test]
 fn persistent_record_controls() {
     let ctx = Context::default();
     setup(&ctx);

@@ -171,7 +171,7 @@ impl Nav<'_> {
             tip,
             enabled,
             on,
-            self.p.tab_active,
+            self.p.well,
             Color32::TRANSPARENT,
             14,
             alpha,

@@ -133,7 +133,8 @@ fn failed_state_keeps_reason_and_resume_for_ui() {
 
 #[test]
 fn download_and_install_phases_have_distinct_labels_and_reasons() {
-    use crate::i18n::{labels, Language};
+    use crate::core::ffmpeg::labels;
+    use crate::i18n::Language;
     let vi = Language::Vi;
     let t = vi.text();
     assert!(t.ffmpeg_notice_verifying.contains("Đã tải xong"));

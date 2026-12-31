@@ -13,9 +13,6 @@ pub enum FrameLayout {
     Free,
 }
 impl FrameLayout {
-    pub fn label(self, vi: bool) -> &'static str {
-        crate::i18n::labels::frame_layout(self, crate::i18n::Language::from_vi(vi))
-    }
     pub fn all() -> [Self; 5] {
         [
             Self::Fill,
@@ -50,9 +47,6 @@ impl Background {
             Self::Image { .. } => "image",
             Self::Transparent => "transparent",
         }
-    }
-    pub fn label(&self, vi: bool) -> &'static str {
-        crate::i18n::labels::background(self, crate::i18n::Language::from_vi(vi))
     }
     pub fn blur_amount(&self) -> f32 {
         match self {

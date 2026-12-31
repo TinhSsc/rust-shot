@@ -1,3 +1,5 @@
+mod labels;
+
 use super::*;
 use std::path::Path;
 
@@ -47,9 +49,6 @@ impl IssueCode {
             }
             _ => Severity::Error,
         }
-    }
-    pub fn text(self, vi: bool) -> String {
-        crate::i18n::labels::issue_code(self, crate::i18n::Language::from_vi(vi))
     }
 }
 
@@ -230,8 +229,7 @@ pub fn validate(set: &ExportSet) -> Vec<Issue> {
         if output.encode.gop > 1200 {
             push(&mut issues, IssueCode::BadGop);
         }
-        if output.audio.mode == AudioMode::Required && !crate::settings::Settings::audio_available()
-        {
+        if output.audio.mode == AudioMode::Required && !crate::core::AUDIO_BACKEND_AVAILABLE {
             push(&mut issues, IssueCode::AudioRequired);
         }
         if output.audio.mode != AudioMode::Off && !(32..=512).contains(&output.audio.kbps) {

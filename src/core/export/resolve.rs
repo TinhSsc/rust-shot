@@ -286,7 +286,7 @@ fn build_plan(
         audio_kbps: draft.audio.kbps,
         audio: draft.encode.container != Container::Gif
             && draft.audio.mode != AudioMode::Off
-            && crate::settings::Settings::audio_available(),
+            && crate::core::AUDIO_BACKEND_AVAILABLE,
         audio_mono: draft.audio.mono,
         audio_split: false,
         codec: draft.encode.codec,

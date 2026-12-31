@@ -1,6 +1,6 @@
 use super::kinds::*;
 use super::paint::{
-    animated_panel, animated_width, panel_instant, PanelKey, PanelPaint, PanelSize,
+    animated_panel, animated_row_width, panel_instant, PanelKey, PanelPaint, PanelSize,
 };
 use super::{overlay_windows_detailed, shortcuts, Failure};
 use crate::core::clock::Snapshot;
@@ -81,7 +81,7 @@ pub struct State {
     pub keyboard_anchor: Option<(i32, i32)>,
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
-    pub audio_test: crate::features::recording::audio::AudioTest,
+    pub audio_test: crate::platform::audio::AudioTest,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
@@ -601,9 +601,9 @@ impl State {
         PanelKey::NONE
     }
     pub fn dimensions(&self, ctx: &Context, limit: f32) -> (f32, f32) {
-        let width = animated_width(
+        let width = animated_row_width(
             ctx,
-            self.target_width(),
+            self,
             self.prefs.reduced_motion() || !self.prefs.effects.nav || self.moving_nav,
         )
         .min(limit.max(1.));

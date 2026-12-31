@@ -1,5 +1,5 @@
+use crate::core::export::validate as export_validate;
 use crate::core::export::{validate, Intermediate};
-use crate::i18n::labels;
 use crate::ui::toolbar::panels::combo_row;
 use crate::ui::toolbar::*;
 
@@ -106,7 +106,7 @@ pub(super) fn draft_bar(
     let error = issues
         .iter()
         .find(|i| i.is_error())
-        .map(|i| labels::issue_code(i.code, Language::from_vi(vi)));
+        .map(|i| export_validate::issue_code(i.code, Language::from_vi(vi)));
     let mut cmd = None;
     Frame::new()
         .fill(pp.tab_active)

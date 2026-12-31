@@ -47,7 +47,7 @@ impl Default for Settings {
     }
 }
 
-pub const AUDIO_BACKEND_AVAILABLE: bool = true;
+pub use crate::core::AUDIO_BACKEND_AVAILABLE;
 
 impl Settings {
     pub fn audio_available() -> bool {

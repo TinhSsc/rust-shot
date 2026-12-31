@@ -37,7 +37,7 @@ fn shortcut_warning_notice_opens_shortcuts_page() {
     let mut s = State::default();
     s.prefs.lang = crate::i18n::Language::Vi;
     s.prefs.reduce_motion = true;
-    s.shortcuts_page = Some(crate::features::shortcuts::adapter::page);
+    s.shortcuts_page = Some(|_, _| None);
     let mut n = notice(
         "Phím tắt cần xử lý",
         "Một số phím tắt đã lưu không đăng ký được.",
