@@ -1,7 +1,10 @@
 use super::Control;
 pub use crate::platform::audio::{
-    apply_volume, list_devices, peak_of, silence_bytes, silence_frames_needed, wav_header,
-    AudioDevice, AudioTest, Meter, Source, TestState, CHANNELS, SAMPLE_RATE, TEST_MAX_SECS,
+    apply_volume, peak_of, silence_frames_needed, wav_header, Meter, Source, CHANNELS, SAMPLE_RATE,
+};
+#[cfg(test)]
+use crate::platform::audio::{
+    list_devices, silence_bytes, AudioDevice, AudioTest, TestState, TEST_MAX_SECS,
 };
 use crate::platform::audio::{
     open_device, write_silence, BYTES_PER_FRAME, SILENCE_TOLERANCE_FRAMES,

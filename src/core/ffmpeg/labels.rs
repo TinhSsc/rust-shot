@@ -1,4 +1,3 @@
-use super::Error;
 use crate::i18n::Language;
 
 pub fn ffmpeg_error(e: crate::core::ffmpeg::Error, lang: Language) -> &'static str {

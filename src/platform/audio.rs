@@ -1,7 +1,6 @@
 use std::{
     fs::File,
     io::Write,
-    path::Path,
     sync::{
         atomic::{AtomicBool, AtomicU32, Ordering},
         Arc,

@@ -40,6 +40,6 @@ pub fn load_issue(key: &str, arg: &str, lang: Language) -> String {
         ("BackupRecovered", Language::En) => {
             "Settings were restored from the last valid backup.".into()
         }
-        (_, _) => "",
+        (_, _) => String::new(),
     }
 }
