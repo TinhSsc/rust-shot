@@ -232,5 +232,3 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
 }
 
 include!("detail.rsinc");
-
-include!("detail.rsinc");

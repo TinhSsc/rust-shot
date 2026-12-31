@@ -265,5 +265,3 @@ impl Config {
         }
     }
 }
-
-#[allow(clippy::too_many_arguments)]
