@@ -279,7 +279,290 @@ fn continuous_retargets_stay_smooth_and_settle_with_seed_shrink() {
     }
 }
 
-include!("oracle_explore_tests.rsinc");
 #[test]
+fn button_hover_press_and_release_match_oracle_without_duplicate_commands() {
+    let ctx = eframe::egui::Context::default();
+    setup(&ctx);
+    let mut s = full_motion_state();
+    let mut t = 0.0;
+    for _ in 0..25 {
+        render_timed(&ctx, &mut s, t, vec![]).unwrap();
+        t += DT;
+    }
+    let w = s.dimensions(&ctx, LIMIT).0;
+    let close_pos = Pos2::new(w - 23., HEIGHT / 2.);
+    let away_pos = Pos2::new(LIMIT - 8., HEIGHT + 40.);
 
-include!("oracle_explore_tests.rsinc");
+    // Baseline with pointer away.
+    let mut idle_hash = 0;
+    include!("oracle_explore_tests_button_hover_press_and_release_match_oracle_without_duplicate_commands_1_body.rsinc");
+    assert_ne!(
+        press_hash, hover_hash,
+        "press button phai co phan hoi visual"
+    );
+    t += DT;
+
+    // Release inside: exactly one Command::Close, no repeats on following idle frames.
+    let (_, cmd_up, _) = render_timed(
+        &ctx,
+        &mut s,
+        t,
+        vec![Event::PointerButton {
+            pos: close_pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    assert!(
+        matches!(cmd_up, Some(Command::Close)),
+        "nha trong nut Close phai phat dung Command::Close"
+    );
+    t += DT;
+    for _ in 0..5 {
+        let (_, cmd, _) = render_timed(&ctx, &mut s, t, vec![]).unwrap();
+        assert!(
+            cmd.is_none(),
+            "khong duoc lap Command o cac frame sau click"
+        );
+        t += DT;
+    }
+
+    // Fresh context: press close, drag far outside, release -> must not click.
+    let ctx2 = eframe::egui::Context::default();
+    setup(&ctx2);
+    let mut s2 = full_motion_state();
+    let mut t2 = 0.0;
+    for _ in 0..25 {
+        render_timed(&ctx2, &mut s2, t2, vec![]).unwrap();
+        t2 += DT;
+    }
+    render_timed(&ctx2, &mut s2, t2, vec![Event::PointerMoved(close_pos)]).unwrap();
+    t2 += DT;
+    render_timed(
+        &ctx2,
+        &mut s2,
+        t2,
+        vec![Event::PointerButton {
+            pos: close_pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    t2 += DT;
+    render_timed(&ctx2, &mut s2, t2, vec![Event::PointerMoved(away_pos)]).unwrap();
+    t2 += DT;
+    let (_, cmd_out, _) = render_timed(
+        &ctx2,
+        &mut s2,
+        t2,
+        vec![Event::PointerButton {
+            pos: away_pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    assert!(
+        cmd_out.is_none(),
+        "keo ra ngoai nut roi nha khong duoc phat Command"
+    );
+}
+
+#[test]
+fn static_nav_tab_labels_do_not_overlap_and_stay_inside_bar() {
+    let ctx = eframe::egui::Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.motion = MotionLevel::Off;
+    s.prefs.reduce_motion = true;
+    s.mode = Mode::Photo;
+    for i in 0..4 {
+        render_timed(&ctx, &mut s, i as f64 * DT, vec![]).unwrap();
+    }
+    let (out, _, _) = render_timed(&ctx, &mut s, 10.0, vec![]).unwrap();
+    let r_photo = find_text(&out, "Ảnh").expect("label Anh rendered");
+    let r_video = find_text(&out, "Video").expect("label Video rendered");
+    assert!(
+        overlap_pairs(&[r_photo, r_video]).is_empty(),
+        "tab labels overlap"
+    );
+    let w = s.dimensions(&ctx, LIMIT).0;
+    let bar = Rect::from_min_max(Pos2::ZERO, Pos2::new(w, HEIGHT));
+    assert!(bar.contains_rect(r_photo) && bar.contains_rect(r_video));
+}
+
+#[derive(Clone, Debug)]
+enum UiAction {
+    Move(f32, f32),
+    Button { pressed: bool },
+    Wheel(f32),
+    KeyDown(Key),
+    KeyUp(Key),
+    OpenPanel(Panel),
+    ToggleFolded,
+    SetNarrow(bool),
+    ToggleMode,
+    ToggleReduceMotion,
+}
+
+fn run_ui_sequence(actions: &[UiAction], full_motion: bool) -> Result<(), String> {
+    let ctx = eframe::egui::Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    if full_motion {
+        s.prefs = full_motion_state().prefs;
+    } else {
+        s.prefs.motion = MotionLevel::Off;
+        s.prefs.reduce_motion = true;
+    }
+    let mut pointer = Pos2::new(120., 24.);
+    let mut t = 0.0;
+    for (idx, act) in actions.iter().enumerate() {
+        let events = match act {
+            UiAction::Move(x, y) => {
+                pointer = Pos2::new(*x, *y);
+                vec![Event::PointerMoved(pointer)]
+            }
+            UiAction::Button { pressed } => vec![Event::PointerButton {
+                pos: pointer,
+                button: PointerButton::Primary,
+                pressed: *pressed,
+                modifiers: Modifiers::NONE,
+            }],
+            UiAction::Wheel(dy) => vec![Event::MouseWheel {
+                unit: eframe::egui::MouseWheelUnit::Point,
+                delta: vec2(0., *dy),
+                modifiers: Modifiers::NONE,
+            }],
+            UiAction::KeyDown(key) => vec![Event::Key {
+                key: *key,
+                physical_key: Some(*key),
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+            UiAction::KeyUp(key) => vec![Event::Key {
+                key: *key,
+                physical_key: Some(*key),
+                pressed: false,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+            UiAction::OpenPanel(p) => {
+                s.panel = *p;
+                s.scope_sub = None;
+                Vec::new()
+            }
+            UiAction::ToggleFolded => {
+                s.folded = !s.folded;
+                Vec::new()
+            }
+            UiAction::SetNarrow(v) => {
+                s.narrow = *v;
+                Vec::new()
+            }
+            UiAction::ToggleMode => {
+                s.mode = if s.mode == Mode::Photo {
+                    Mode::Video
+                } else {
+                    Mode::Photo
+                };
+                Vec::new()
+            }
+            UiAction::ToggleReduceMotion => {
+                s.prefs.reduce_motion = !s.prefs.reduce_motion;
+                Vec::new()
+            }
+        };
+        render_timed(&ctx, &mut s, t, events)
+            .map_err(|e| format!("ui action step {idx} ({act:?}): {e}"))?;
+        t += DT;
+    }
+    Ok(())
+}
+
+#[test]
+fn autonomous_ui_event_sequences_respect_oracles_and_shrink_on_failure() {
+    let panels = [
+        Panel::None,
+        Panel::More,
+        Panel::Settings,
+        Panel::Audio,
+        Panel::Quit,
+        Panel::Folders,
+        Panel::Scope,
+    ];
+    let keys = [
+        Key::Escape,
+        Key::Enter,
+        Key::Tab,
+        Key::Space,
+        Key::ArrowLeft,
+        Key::ArrowRight,
+        Key::ArrowUp,
+        Key::ArrowDown,
+        Key::Num1,
+        Key::Num2,
+        Key::F2,
+        Key::F3,
+        Key::Delete,
+    ];
+    for seed in 1..=24u64 {
+        let full_motion = seed % 2 == 0;
+        let mut rng = Rng::new(seed.wrapping_add(0x9E37));
+        let actions: Vec<UiAction> = (0..48)
+            .map(|_| match rng.below(12) {
+                0..=2 => {
+                    UiAction::Move(rng.below(1000) as f32 - 60.0, rng.below(760) as f32 - 40.0)
+                }
+                3 => UiAction::Button { pressed: true },
+                4 => UiAction::Button { pressed: false },
+                5 => UiAction::Wheel((rng.below(7) as f32 - 3.0) * 120.0),
+                6 => UiAction::KeyDown(keys[rng.below(keys.len())]),
+                7 => UiAction::KeyUp(keys[rng.below(keys.len())]),
+                8 | 9 => UiAction::OpenPanel(panels[rng.below(panels.len())]),
+                10 => match rng.below(4) {
+                    0 => UiAction::ToggleFolded,
+                    1 => UiAction::SetNarrow(rng.chance(50)),
+                    2 => UiAction::ToggleMode,
+                    _ => UiAction::ToggleReduceMotion,
+                },
+                _ => UiAction::OpenPanel(Panel::None),
+            })
+            .collect();
+        let eval = |cand: &[UiAction]| match catch_unwind(AssertUnwindSafe(|| {
+            run_ui_sequence(cand, full_motion)
+        })) {
+            Ok(res) => res,
+            Err(_) => Err("panic during UI render/input sequence".into()),
+        };
+        if let Err(first) = eval(&actions) {
+            let minimal = shrink_sequence(&actions, 80, &mut |c| eval(c).is_err());
+            let repro = (0..3).filter(|_| eval(&minimal).is_err()).count();
+            let classification = if repro == 3 { "xac_nhan" } else { "nghi_ngo" };
+            let minimal_dbg = format!("{minimal:?}");
+            let path = save_failure_evidence(
+                "ui-explore",
+                seed,
+                &serde_json::json!({
+                    "seed": seed,
+                    "full_motion": full_motion,
+                    "classification": classification,
+                    "repro_of_3": repro,
+                    "first_reason": first,
+                    "minimal_sequence": minimal_dbg,
+                }),
+            );
+            panic!(
+                "ORACLE ui-explore FAIL [{classification}] seed={seed} repro={repro}/3\nreason={first}\nminimal={minimal_dbg}\nevidence={}",
+                path.display()
+            );
+        }
+    }
+}

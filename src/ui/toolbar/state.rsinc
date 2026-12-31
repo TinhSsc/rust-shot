@@ -292,8 +292,6 @@ impl State {
                 Some((_, bp, bc)) => p > bp || (p == bp && n.created < bc),
             };
             if replace {
-
-include!("state.rsinc");
                 best = Some((i, p, n.created));
             }
         }

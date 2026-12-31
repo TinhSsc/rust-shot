@@ -30,8 +30,6 @@ impl App {
                     self.feedback.snap = [None, None];
                     if self.bar.prefs.effects.snap {
                         self.feedback.tick_snap(true);
-
-                        include!("commands.rsinc");
                     }
                     self.anchor = Some(((x + b.x, y + b.y), self.bar.selection));
                     continue;
@@ -115,4 +113,107 @@ impl App {
     }
 }
 
-include!("commands.rsinc");
+fn coalesce_drags(
+    events: Vec<crate::platform::overlay::Drag>,
+) -> Vec<crate::platform::overlay::Drag> {
+    let mut out: Vec<crate::platform::overlay::Drag> = Vec::with_capacity(events.len());
+    for event in events {
+        if let crate::platform::overlay::Drag::Move(nx, ny) = event {
+            if let Some(crate::platform::overlay::Drag::Move(x, y)) = out.last_mut() {
+                *x = nx;
+                *y = ny;
+                continue;
+            }
+        }
+        out.push(event);
+    }
+    out
+}
+
+impl App {
+    fn retry_deferred(&mut self, session: String) {
+        let bus = self.shell.bus.clone();
+        let t = *self.bar.prefs.lang.text();
+        let options = recording::deferred::RetryOptions {
+            keep: self.bar.prefs.keep_source,
+            ..Default::default()
+        };
+        std::thread::spawn(
+            move || match recording::deferred::retry_failed(&session, t, options) {
+                Ok(outputs) => bus.send(Action::Retried(session, outputs)),
+                Err(e) => bus.send(Action::Error(e)),
+            },
+        );
+    }
+    fn retry_save(&mut self) {
+        if let Some(p) = self.pending_save.take() {
+            match p.save() {
+                Ok(()) => {
+                    self.bar.save_pending = false;
+                    self.last_prefs = self.bar.prefs.clone();
+                    let title = self.bar.prefs.lang.text().changes_saved.to_owned();
+                    self.notice(title, String::new(), false, None, None);
+                }
+                Err(e) => {
+                    self.pending_save = Some(p);
+                    self.error(e.to_string());
+                    self.bar.save_pending = true;
+                }
+            }
+        }
+    }
+}
+
+fn copy_text(bus: super::shell::Bus, text: String) {
+    std::thread::spawn(move || {
+        let result = if crate::core::qa::active() {
+            Err("clipboard disabled in QA".to_string())
+        } else {
+            arboard::Clipboard::new()
+                .and_then(|mut c| c.set_text(text))
+                .map_err(|e| e.to_string())
+        };
+        bus.send(Action::Copied(result));
+    });
+}
+
+fn copy_path(bus: super::shell::Bus, path: std::path::PathBuf) {
+    std::thread::spawn(move || {
+        let result = if crate::core::qa::active() {
+            Err("clipboard disabled in QA".to_string())
+        } else {
+            arboard::Clipboard::new()
+                .and_then(|mut c| c.set_text(path.display().to_string()))
+                .map_err(|e| e.to_string())
+        };
+        bus.send(Action::Copied(result));
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::coalesce_drags;
+    use crate::platform::overlay::Drag;
+    #[test]
+    fn coalesce_drags_keeps_only_last_move_between_other_events() {
+        let events = coalesce_drags(vec![
+            Drag::Start(1, 2),
+            Drag::Move(3, 4),
+            Drag::Move(5, 6),
+            Drag::Move(7, 8),
+            Drag::End(9, 10),
+            Drag::Move(11, 12),
+            Drag::Cancel,
+        ]);
+        assert_eq!(
+            events,
+            vec![
+                Drag::Start(1, 2),
+                Drag::Move(7, 8),
+                Drag::End(9, 10),
+                Drag::Move(11, 12),
+                Drag::Cancel
+            ]
+        );
+    }
+}

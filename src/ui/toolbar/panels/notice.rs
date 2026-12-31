@@ -278,6 +278,30 @@ pub(crate) fn notice_rows(
     cmd
 }
 
-include!("notice.rsinc");
+fn mb_text(bytes: u64, vi: bool) -> String {
+    let text = format!("{:.1}", bytes as f64 / (1024. * 1024.));
+    if vi {
+        text.replace('.', ",")
+    } else {
+        text
+    }
+}
+
+fn progress_text(done: u64, total: Option<u64>, vi: bool) -> String {
+    match total {
+        Some(total) if total > 0 => {
+            let pct = ((done as f64 / total as f64) * 100.)
+                .clamp(0., 100.)
+                .round() as u32;
+            format!(
+                "{} / {} MB · {}%",
+                mb_text(done, vi),
+                mb_text(total, vi),
+                pct
+            )
+        }
+        _ => format!("{} MB", mb_text(done, vi)),
+    }
+}
 
 include!("notice.rsinc");

@@ -365,6 +365,21 @@ fn anim_b_nav_tween_anchor_and_layout() {
     let _ = emit(&clip);
 }
 
-include!("anim_skill_tests.rsinc");
+#[test]
+fn anim_a_nav_hover_fade_matches_core_scoring() {
+    let samples = sample_animate_bool("hover", FAST, 100.0);
+    check_animation_pass(
+        "nav.button.hover",
+        Layer::A,
+        &samples,
+        1.0,
+        FAST as f64,
+        Profile::for_kind(ProfileKind::Fade),
+        &[],
+        "egui_animate_bool_cubic_out",
+    );
+}
+
+#[test]
 
 include!("anim_skill_tests.rsinc");

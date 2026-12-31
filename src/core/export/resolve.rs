@@ -219,6 +219,31 @@ fn output_shape(draft: &OutputDraft, sw: u32, sh: u32, input: &PlanInput) -> Out
     }
 }
 
-include!("resolve.rsinc");
+fn output_paths(
+    draft: &OutputDraft,
+    index: usize,
+    suffix: &str,
+    input: &PlanInput,
+    used: &mut std::collections::BTreeSet<String>,
+) -> (PathBuf, PathBuf) {
+    let out_dir = draft.file.dir.clone().unwrap_or_else(|| input.dir.clone());
+    let prefix = if draft.file.prefix.trim().is_empty() {
+        &input.prefix
+    } else {
+        &draft.file.prefix
+    };
+    let stem = file_stem(
+        &draft.file.name,
+        prefix,
+        &input.session,
+        suffix,
+        index,
+        &draft.name,
+    );
+    let stem = unique_stem(&out_dir, &stem, draft.encode.container.ext(), used);
+    let final_path = out_dir.join(format!("{stem}.{}", draft.encode.container.ext()));
+    let temp = temp_path(&final_path, used);
+    (final_path, temp)
+}
 
 include!("resolve.rsinc");

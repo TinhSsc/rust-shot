@@ -337,7 +337,34 @@ fn about_shows_check_error_and_has_no_hide_or_quit_buttons() {
     assert!(!all.iter().any(|t| t == "Copy diagnostics"), "{all:?}");
 }
 
-include!("settings_tests.rsinc");
+#[test]
+fn about_lists_support_links_and_license() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::En;
+    s.panel = Panel::Settings;
+    s.group = 6;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let mut all = texts(&out);
+    all.extend(texts_after_scroll(&ctx, &mut s));
+    for label in [
+        "Software update",
+        "Information and support",
+        "User guide",
+        "GitHub source",
+        "Release history",
+        "Report an issue",
+        "License",
+        "GPL-3.0-only",
+    ] {
+        assert!(all.iter().any(|t| t == label), "missing {label}: {all:?}");
+    }
+    let guide = scroll_until(&ctx, &mut s, "User guide").center();
+    let cmd = click_at(&ctx, &mut s, guide);
+    assert!(matches!(cmd, Some(Command::OpenUrl(url)) if url.contains("user-guide")));
+}
 #[test]
 
 include!("settings_tests.rsinc");

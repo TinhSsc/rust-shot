@@ -235,8 +235,6 @@ impl App {
         let t = p.lang.text();
         let path = p.path(mode, id);
         let control = recording::Control::default();
-
-include!("session.rsinc");
         let mut plan = None;
         let mut statuses = None;
         let audio_session = format!("{}-{id}", chrono::Local::now().format("%Y%m%d-%H%M%S"));

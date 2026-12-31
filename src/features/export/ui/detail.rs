@@ -231,4 +231,56 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     a.export.issues = validate::validate(&a.prefs.export.draft);
 }
 
+fn detail_encode(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
+    let t = a.prefs.lang.text();
+    let current = a.prefs.export.draft.outputs[index].quality;
+    let mut picked = current;
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.quality);
+        for q in Quality::all_quick() {
+            if ui.selectable_label(current == q, q.label(vi(a))).clicked() {
+                picked = q;
+            }
+        }
+        if ui
+            .selectable_label(current == Quality::Custom, Quality::Custom.label(vi(a)))
+            .clicked()
+        {
+            picked = Quality::Custom;
+        }
+    });
+    if picked != current {
+        apply_quality(a, index, picked);
+    }
+    if matches!(
+        a.prefs.export.draft.outputs[index].quality,
+        Quality::Custom | Quality::VeryHigh
+    ) {
+        let out = &a.prefs.export.draft.outputs[index];
+        let rate = out.encode.rate.label();
+        let value = if let Some(crf) = out.encode.rate.crf() {
+            format!("{crf} CRF")
+        } else {
+            format!("{} kb/s", out.encode.video_kbps)
+        };
+        let gop = if out.encode.gop == 0 {
+            t.auto_2s.to_owned()
+        } else {
+            format!("{} {}", out.encode.gop, t.frames)
+        };
+        ui.horizontal(|ui| {
+            ui.add_space(123.);
+            ui.label(
+                RichText::new(format!("{rate} · {value} · {gop}"))
+                    .size(11.)
+                    .color(p.muted),
+            );
+        });
+    }
+    encode_encoder_row(ui, a, p, index);
+    encode_rate_mode(ui, a, p, index);
+    encode_rate_value(ui, a, p, index);
+    encode_key_row(ui, a, p, index);
+}
+
 include!("detail.rsinc");

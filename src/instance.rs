@@ -251,8 +251,19 @@ pub fn running() -> Option<(Instance, HWND)> {
 }
 
 /// Shows a blocking error dialog when a second launch cannot find the window
-
-include!("instance.rsinc");
 /// of the running instance instead of exiting silently.
+pub fn report_missing_window(message: &str) {
+    let title: Vec<u16> = "Rust Shot".encode_utf16().chain(Some(0)).collect();
+    let body: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
+            std::ptr::null_mut(),
+            body.as_ptr(),
+            title.as_ptr(),
+            windows_sys::Win32::UI::WindowsAndMessaging::MB_OK
+                | windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
+        );
+    }
+}
 
 include!("instance.rsinc");

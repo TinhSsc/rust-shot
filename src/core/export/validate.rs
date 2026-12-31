@@ -1,4 +1,4 @@
-pub mod labels;
+mod labels;
 
 use super::*;
 use std::path::Path;

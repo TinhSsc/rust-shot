@@ -1,0 +1,37 @@
+    while !stop.load(Ordering::SeqCst) {
+        let snap = control.snapshot();
+        if snap.stopped {
+            break;
+        }
+        if snap.paused {
+            drain(&capture, &mut buf);
+            let _ = event.wait_for_event(10);
+            continue;
+        }
+        let pending = capture
+            .get_next_packet_size()
+            .map_err(|e| e.to_string())?
+            .unwrap_or(0) as usize;
+        if pending > 0 {
+            let frames = pending.min(buf.len() / BYTES_PER_FRAME);
+            let slice = &mut buf[..frames * BYTES_PER_FRAME];
+            let (read, _info) = capture.read_from_device(slice).map_err(|e| e.to_string())?;
+            let bytes = read as usize * BYTES_PER_FRAME;
+            if bytes > 0 {
+                apply_volume(&mut slice[..bytes], volume);
+                meter.set(source, peak_of(&slice[..bytes]));
+                file.write_all(&slice[..bytes]).map_err(|e| e.to_string())?;
+                written_frames += read as u64;
+            }
+            continue;
+        }
+        // WASAPI loopback stops delivering packets while the endpoint is silent.
+        // Fill the gap from the shared recording clock so audio stays in sync.
+        let gap = silence_frames_needed(written_frames, snap.elapsed);
+        if gap > SILENCE_TOLERANCE_FRAMES {
+            write_silence(&mut file, gap).map_err(|e| e.to_string())?;
+            written_frames += gap;
+            meter.set(source, 0.);
+        }
+        let _ = event.wait_for_event(10);
+    }

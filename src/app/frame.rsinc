@@ -83,8 +83,6 @@ impl App {
         was_moving
     }
     fn stop_hidden_motion(&mut self, ctx: &egui::Context) {
-
-include!("frame.rsinc");
         toolbar::reset_animation(ctx);
         self.feedback.stop_motion();
         crate::ui::repaint::clear(ctx);

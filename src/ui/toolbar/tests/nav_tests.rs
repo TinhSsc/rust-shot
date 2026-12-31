@@ -458,7 +458,53 @@ fn fractional_device_width_keeps_record_action() {
     }
 }
 
-include!("nav_tests.rsinc");
+#[test]
+fn narrow_display_keeps_record_cancel_and_window_controls() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        narrow: true,
+        mode: Mode::Video,
+        selection: Region::between((0, 0), (200, 200)),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    let press = |s: &mut State, x: f32| {
+        let pos = pos2(x, 24.);
+        let mut command = None;
+        for pressed in [None, Some(true), Some(false)] {
+            let mut events = vec![Event::PointerMoved(pos)];
+            if let Some(pressed) = pressed {
+                events.push(Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(rect(0., 0., 350., 100.)),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    let width = s.dimensions(ctx, 350.).0;
+                    command = render(s, ctx, rect(0., 0., width, HEIGHT), None);
+                },
+            );
+        }
+        command
+    };
+    assert!(matches!(press(&mut s, 204.), Some(Command::Start)));
+    s.countdown = Some(3);
+    assert!(matches!(press(&mut s, 204.), Some(Command::Cancel)));
+    s.countdown = None;
+    assert!(matches!(press(&mut s, 327.), Some(Command::Close)));
+    press(&mut s, 291.);
+    assert!(s.folded);
+}
+
 #[test]
 
 include!("nav_tests.rsinc");

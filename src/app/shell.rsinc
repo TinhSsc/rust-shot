@@ -1,3 +1,146 @@
+fn apply_items(items: &TrayItems, t: &Text, key: &TrayKey) {
+    items.header.set_text(tooltip_for(t, key.status));
+    if key.can_hide {
+        items.window.set_text(if key.hidden {
+            t.show_window
+        } else {
+            t.hide_window
+        });
+        items.window.set_enabled(true);
+    } else {
+        items.window.set_enabled(false);
+    }
+    let video_text = if key.saving {
+        t.saving
+    } else if key.recording || key.paused {
+        t.stop
+    } else {
+        t.record
+    };
+    items.video.set_text(video_text);
+    items.video.set_enabled(!key.saving);
+    items
+        .pause
+        .set_text(if key.paused { t.resume } else { t.pause });
+    items
+        .pause
+        .set_enabled((key.recording || key.paused) && !key.saving);
+}
+
+unsafe extern "system" fn wake(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wp: usize,
+    lp: isize,
+    _: usize,
+    data: usize,
+) -> isize {
+    let wake = &*(data as *const Wake);
+    if msg == WM_APP + 77 {
+        wake.bus.send(Action::Show);
+        return 0;
+    }
+    if msg == crate::instance::UPGRADE {
+        wake.bus.send(Action::Upgrade);
+        return 0;
+    }
+    if msg == WM_SETTINGCHANGE || msg == WM_THEMECHANGED {
+        crate::platform::accessibility::refresh();
+        wake.bus.ctx.request_repaint();
+    } else if msg == WM_DISPLAYCHANGE {
+        crate::platform::overlay::invalidate_displays();
+        wake.bus.send(Action::DisplaysChanged);
+    } else if msg == WM_WTSSESSION_CHANGE {
+        if wp as u32 == WTS_SESSION_LOCK {
+            wake.bus.send(Action::SessionLock);
+        } else if wp as u32 == WTS_SESSION_UNLOCK {
+            wake.bus.send(Action::SessionUnlock);
+        }
+    } else if msg == WM_POWERBROADCAST {
+        if wp as u32 == PBT_APMSUSPEND {
+            wake.bus.send(Action::SessionLock);
+        } else if matches!(wp as u32, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) {
+            wake.bus.send(Action::SessionUnlock);
+        }
+    } else if msg == WM_QUERYENDSESSION {
+        wake.bus.send(Action::SessionEnding);
+        return 1;
+    } else if msg == WM_ENDSESSION {
+        if wp != 0 {
+            wake.bus.send(Action::SessionEnding);
+        }
+        return 0;
+    } else if wake.signals.on_message(msg) {
+        wake.bus.ctx.request_repaint();
+    }
+    windows_sys::Win32::UI::Shell::DefSubclassProc(hwnd, msg, wp, lp)
+}
+impl Drop for Shell {
+    fn drop(&mut self) {
+        unsafe {
+            windows_sys::Win32::UI::Shell::RemoveWindowSubclass(self.bus.hwnd as _, Some(wake), 7);
+            windows_sys::Win32::System::RemoteDesktop::WTSUnRegisterSessionNotification(
+                self.bus.hwnd as _,
+            );
+        }
+    }
+}
+fn build_tray(t: &Text) -> Option<(TrayIcon, TrayItems)> {
+    let (menu, items) = match build_menu(t) {
+        Ok(pair) => pair,
+        Err(e) => {
+            crate::logging::event("TRAY", &format!("menu failed: {e}"));
+            return None;
+        }
+    };
+    match TrayIconBuilder::new()
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(false)
+        .with_icon(icon_for(IconState::Open))
+        .with_tooltip(t.tray_ready)
+        .build()
+    {
+        Ok(tray) => {
+            crate::logging::event("TRAY", "init ok");
+            Some((tray, items))
+        }
+        Err(e) => {
+            crate::logging::event("TRAY", &format!("init failed: {e}"));
+            None
+        }
+    }
+}
+
+fn install_tray_handlers(bus: &Bus) {
+    let b = bus.clone();
+    MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        b.send(match e.id.0.as_str() {
+            "window" => Action::ToggleShow,
+            "pause" => Action::Toggle,
+            "exit" => Action::Quit,
+            "settings" => Action::Settings,
+            "update" => Action::Update,
+            "pictures" => Action::Folder(Mode::Photo),
+            "videos" => Action::Folder(Mode::Video),
+            "video" => Action::VideoKey,
+            _ => Action::Open(Mode::Photo),
+        })
+    }));
+    let b = bus.clone();
+    TrayIconEvent::set_event_handler(Some(move |e| {
+        if matches!(
+            e,
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+        ) {
+            b.send(Action::Show)
+        }
+    }));
+}
+
 impl Shell {
     pub fn new(
         ctx: egui::Context,

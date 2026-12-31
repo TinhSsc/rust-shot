@@ -1,27 +1,3 @@
-fn rose() -> Palette {
-    let c = Color32::from_rgb;
-    Palette {
-        surface: c(255, 247, 248),
-        text: c(58, 31, 39),
-        muted: c(132, 96, 108),
-        muted_panel: c(124, 85, 96),
-        well: c(248, 227, 232),
-        blue: c(194, 58, 99),
-        edge: c(240, 214, 221),
-        divider: c(240, 214, 221),
-        tab_active: c(249, 220, 228),
-        danger: c(179, 27, 53),
-        warning: c(154, 91, 0),
-        pause: c(199, 122, 18),
-        on_danger: c(255, 255, 255),
-        stop_bg: c(248, 215, 220),
-        focus: c(217, 79, 116),
-        shadow: c(232, 207, 214),
-        toggle_knob: c(255, 255, 255),
-        on_accent: c(255, 255, 255),
-    }
-}
-
 pub fn palette_for(theme: u8, system_dark: bool) -> Palette {
     match theme {
         3 => midnight(),

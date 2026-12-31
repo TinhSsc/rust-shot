@@ -9,13 +9,12 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat};
+use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode};
 
 pub const SAMPLE_RATE: u32 = 48_000;
 pub const CHANNELS: u16 = 2;
 pub(crate) const BYTES_PER_FRAME: usize = CHANNELS as usize * 4;
-pub(crate) const SILENCE_TOLERANCE_FRAMES: u64 = SAMPLE_RATE as u64 / 20;
-#[derive(Clone, Debug, PartialEq, Eq)]
+const SILENCE_TOLERANCE_FRAMES: u64 = SAMPLE_RATE as u64 / 20;
 pub struct AudioDevice {
     pub id: String,
     pub name: String,
@@ -79,7 +78,7 @@ pub fn list_devices(source: Source) -> Vec<AudioDevice> {
     out
 }
 
-pub(crate) fn open_device(
+fn open_device(
     enumerator: &DeviceEnumerator,
     direction: Direction,
     device_id: Option<&str>,
@@ -121,7 +120,7 @@ pub fn silence_bytes(frames: u64) -> Vec<u8> {
     vec![0u8; frames as usize * BYTES_PER_FRAME]
 }
 
-pub(crate) fn write_silence(file: &mut File, frames: u64) -> std::io::Result<()> {
+fn write_silence(file: &mut File, frames: u64) -> std::io::Result<()> {
     let chunk = silence_bytes(SAMPLE_RATE as u64 / 2);
     let mut left = frames;
     while left > 0 {
@@ -194,6 +193,149 @@ impl Default for AudioTest {
             handle: None,
             play_stop: Arc::new(AtomicBool::new(false)),
             play_handle: None,
+        }
+    }
+}
+
+impl AudioTest {
+    pub fn duration_secs(&self) -> f32 {
+        self.samples.len() as f32 / (BYTES_PER_FRAME * SAMPLE_RATE as usize) as f32
+    }
+    pub fn elapsed_secs(&self) -> f32 {
+        match self.state {
+            TestState::Recording => self
+                .started
+                .map(|t| t.elapsed().as_secs_f32().min(TEST_MAX_SECS as f32))
+                .unwrap_or(0.),
+            _ => self.duration_secs(),
+        }
+    }
+    pub fn start_record(&mut self, source: Source, device: Option<&str>, volume: u8) {
+        self.cancel();
+        self.source = source;
+        self.samples.clear();
+        self.position = 0;
+        self.peak = 0.;
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let device = device.map(str::to_owned);
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
+        let handle = thread::Builder::new()
+            .name("audio-test".into())
+            .spawn(move || run_test_capture(source, device.as_deref(), volume, &stop_thread, &tx))
+            .ok();
+        match rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => {
+                self.stop = stop;
+                self.handle = handle;
+                self.started = Some(Instant::now());
+                self.state = TestState::Recording;
+            }
+            Ok(Err(e)) => {
+                stop.store(true, Ordering::SeqCst);
+                if let Some(h) = handle {
+                    let _ = h.join();
+                }
+                crate::logging::event("AUDIO", &format!("test capture failed: {e}"));
+                self.state = TestState::Idle;
+            }
+            Err(_) => {
+                stop.store(true, Ordering::SeqCst);
+                if let Some(h) = handle {
+                    let _ = h.join();
+                }
+                self.state = TestState::Idle;
+            }
+        }
+    }
+    pub fn stop_record(&mut self) {
+        if self.state != TestState::Recording {
+            return;
+        }
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            if let Ok(samples) = h.join() {
+                self.samples = samples;
+            }
+        }
+        self.peak = peak_of(&self.samples);
+        self.position = 0;
+        self.state = if self.samples.is_empty() {
+            TestState::Idle
+        } else {
+            TestState::Ready
+        };
+    }
+    pub fn tick(&mut self) {
+        if self.state == TestState::Recording
+            && self
+                .started
+                .is_some_and(|t| t.elapsed() >= Duration::from_secs(TEST_MAX_SECS))
+        {
+            self.stop_record();
+        }
+        if matches!(self.state, TestState::Playing) && self.play_handle.is_none() {
+            self.state = TestState::Ready;
+            self.position = 0;
+        }
+    }
+    pub fn play(&mut self) {
+        if self.samples.is_empty()
+            || matches!(self.state, TestState::Recording | TestState::Playing)
+        {
+            return;
+        }
+        let start_at = if self.state == TestState::Paused {
+            self.position
+        } else {
+            0
+        };
+        let data = self.samples[start_at.min(self.samples.len())..].to_vec();
+        if data.is_empty() {
+            self.state = TestState::Ready;
+            self.position = 0;
+            return;
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let handle = thread::Builder::new()
+            .name("audio-test-play".into())
+            .spawn(move || {
+                let _ = play_samples(&data, &stop_thread);
+            })
+            .ok();
+        self.play_stop = stop;
+        self.play_handle = handle;
+        self.state = TestState::Playing;
+    }
+    pub fn pause(&mut self) {
+        if self.state != TestState::Playing {
+            return;
+        }
+        self.stop_play();
+        self.state = TestState::Paused;
+    }
+    pub fn stop_play(&mut self) {
+        self.play_stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.play_handle.take() {
+            let _ = h.join();
+        }
+    }
+    pub fn clear(&mut self) {
+        self.cancel();
+        self.samples.clear();
+        self.position = 0;
+        self.peak = 0.;
+        self.state = TestState::Idle;
+    }
+    pub fn cancel(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        self.stop_play();
+        if self.state == TestState::Recording {
+            self.state = TestState::Idle;
         }
     }
 }
