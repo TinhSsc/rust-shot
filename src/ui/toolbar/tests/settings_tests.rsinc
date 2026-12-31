@@ -1,3 +1,4 @@
+#[test]
 fn about_advanced_exposes_logs_diagnostics_and_technical_info_when_opened() {
     let ctx = Context::default();
     setup(&ctx);

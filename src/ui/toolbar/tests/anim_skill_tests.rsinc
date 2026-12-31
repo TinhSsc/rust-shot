@@ -1,3 +1,4 @@
+#[test]
 fn anim_a_panel_fade_matches_core_scoring() {
     let ctx = Context::default();
     assert_eq!(run_panel(&ctx, false, false, 0.), 0.);

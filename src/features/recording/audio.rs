@@ -346,6 +346,4 @@ impl Live {
     }
 }
 
-#[cfg(test)]
-
 include!("audio.rsinc");

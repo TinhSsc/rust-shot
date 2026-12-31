@@ -1,3 +1,4 @@
+#[test]
 fn nav_drag_keeps_the_stack_without_triggering_actions() {
     let ctx = Context::default();
     setup(&ctx);

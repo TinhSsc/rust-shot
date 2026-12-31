@@ -5,6 +5,10 @@ use eframe::egui;
 use shell::Action;
 use std::time::{Duration, Instant};
 impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.update_impl(ctx, frame);
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0, 0.0, 0.0, 0.0]
     }

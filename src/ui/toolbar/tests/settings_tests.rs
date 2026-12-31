@@ -365,6 +365,5 @@ fn about_lists_support_links_and_license() {
     let cmd = click_at(&ctx, &mut s, guide);
     assert!(matches!(cmd, Some(Command::OpenUrl(url)) if url.contains("user-guide")));
 }
-#[test]
 
 include!("settings_tests.rsinc");

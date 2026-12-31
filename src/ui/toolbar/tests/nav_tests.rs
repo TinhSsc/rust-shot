@@ -505,6 +505,4 @@ fn narrow_display_keeps_record_cancel_and_window_controls() {
     assert!(s.folded);
 }
 
-#[test]
-
 include!("nav_tests.rsinc");
