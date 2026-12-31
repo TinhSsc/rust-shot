@@ -99,3 +99,5 @@ pub enum Phase {
     Paused,
     Saving,
 }
+
+include!("state.rsinc");

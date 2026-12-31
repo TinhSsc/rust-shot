@@ -506,3 +506,5 @@ fn narrow_display_keeps_record_cancel_and_window_controls() {
 }
 
 #[test]
+
+include!("nav_tests.rsinc");
