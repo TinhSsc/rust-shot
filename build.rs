@@ -46,7 +46,13 @@ fn generate_i18n() {
     fn keys(lines: &[String]) -> Vec<&str> {
         lines
             .iter()
-            .map(|l| l.split(':').next().unwrap_or("").trim().trim_end_matches(','))
+            .map(|l| {
+                l.split(':')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .trim_end_matches(',')
+            })
             .collect()
     }
     let mut field_keys = keys(&fields);
