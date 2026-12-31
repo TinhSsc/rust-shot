@@ -381,5 +381,3 @@ fn anim_a_nav_hover_fade_matches_core_scoring() {
 }
 
 #[test]
-
-include!("anim_skill_tests.rsinc");

@@ -248,5 +248,3 @@ fn rose() -> Palette {
         on_accent: c(255, 255, 255),
     }
 }
-
-include!("theme.rsinc");

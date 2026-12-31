@@ -245,5 +245,3 @@ fn output_paths(
     let temp = temp_path(&final_path, used);
     (final_path, temp)
 }
-
-include!("resolve.rsinc");

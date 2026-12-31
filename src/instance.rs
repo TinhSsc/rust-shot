@@ -265,5 +265,3 @@ pub fn report_missing_window(message: &str) {
         );
     }
 }
-
-include!("instance.rsinc");
