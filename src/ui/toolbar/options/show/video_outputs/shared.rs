@@ -172,21 +172,7 @@ pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> b
             });
         });
     }
-    if size {
-        ui.horizontal(|ui| {
-            let prev = h;
-            ui.allocate_ui(vec2((ui.available_width() - 32.).max(80.), 32.), |ui| {
-                resolution(ui, vi, &mut h)
-            });
-            if prev != h {
-                resize(out, h);
-            }
-            if clear_button(ui, None, t.common_output).clicked() {
-                cfg.extra.remove(&size_key);
-                resize(out, common);
-            }
-        });
-    }
+    include!("shared_overrides_1_body.rsinc");
     if own && !gif && clear_button(ui, Some(t.quality), t.common_output).clicked() {
         cfg.extra.remove(&quality_key);
         out.apply_quality(base, None, fps);

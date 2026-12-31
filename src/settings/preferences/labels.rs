@@ -42,14 +42,3 @@ pub fn load_issue(issue: &LoadIssue, lang: Language) -> String {
         }
     }
 }
-
-impl MotionLevel {
-    pub fn label(self, vi: bool) -> &'static str {
-        motion_level(self, Language::from_vi(vi))
-    }
-}
-impl LoadIssue {
-    pub fn text(&self, vi: bool) -> String {
-        load_issue(self, Language::from_vi(vi))
-    }
-}

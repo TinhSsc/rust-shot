@@ -1,0 +1,116 @@
+        if shortcuts_open && self.bar.sc.capture.is_some() {
+            crate::features::shortcuts::adapter::poll(&mut self.bar, ctx);
+            crate::ui::repaint::now(ctx);
+        } else if !self.hidden {
+            self.keys(ctx);
+        }
+        self.feedback_tick();
+        self.sync_audio();
+        self.sync_tray();
+        if hide_nav_during_video(
+            self.overlay.excluded,
+            self.bar.prefs.allow_self_capture,
+            self.jobs.video.is_some(),
+        ) || self.hidden && self.bar.notices.is_empty()
+        {
+            self.shell.bus.hide();
+            self.window_visible = false;
+            if self.hidden {
+                self.stop_hidden_motion(ctx);
+            } else {
+                crate::ui::repaint::clear(ctx);
+            }
+            return;
+        }
+        self.schedule_repaint(ctx);
+        crate::core::theme::apply_theme(ctx, self.bar.prefs.theme);
+        crate::core::theme::apply_font(ctx, self.bar.prefs.font);
+        let notices_enabled = self.bar.prefs.notices;
+        self.bar
+            .tick_notices(Instant::now(), self.bar.prefs.seconds, self.hidden);
+        if self.bar.notices.len() > 8 {
+            self.bar.trim_notices(notices_enabled);
+        }
+        if self.hidden && self.bar.notices.is_empty() {
+            self.hide();
+            self.stop_hidden_motion(ctx);
+            return;
+        }
+        let scale = ctx.pixels_per_point();
+        if self
+            .bar
+            .selection
+            .is_some_and(|r| r.intersection(self.overlay.screen) != Some(r))
+        {
+            self.anchor = None;
+            self.bar.selection = None;
+        }
+
+        if !self.bar.moving_nav
+            && self.bar.selecting
+            && self.bar.panel == Panel::None
+            && !self.bar.folded
+        {
+            self.drag(scale);
+            self.sync_processing(ctx);
+        }
+        self.bar.dragging = self.anchor.is_some();
+        let (now, interacting) = ctx.input(|i| {
+            (
+                i.time,
+                i.pointer.hover_pos().is_some()
+                    || i.pointer.any_down()
+                    || i.events
+                        .iter()
+                        .any(|e| matches!(e, egui::Event::Key { .. })),
+            )
+        });
+        self.bar.update_fold(now, interacting);
+        let before = (
+            self.bar.panel,
+            self.bar.mode,
+            self.bar.folded,
+            self.bar.selecting,
+            self.bar.notices.len(),
+        );
+        let drag_ended = was_moving && !self.bar.moving_nav;
+        let (nav, panel) = self.layout(ctx, scale, drag_ended);
+        if let Some(cmd) = toolbar::render(&mut self.bar, ctx, nav, panel) {
+            self.execute(cmd);
+            crate::ui::repaint::now(ctx);
+        }
+        self.shell
+            .bus
+            .dragging
+            .store(self.bar.moving_nav, std::sync::atomic::Ordering::Relaxed);
+        if before
+            != (
+                self.bar.panel,
+                self.bar.mode,
+                self.bar.folded,
+                self.bar.selecting,
+                self.bar.notices.len(),
+            )
+        {
+            crate::ui::repaint::now(ctx);
+        }
+        if self.bar.moving_nav && !was_moving {
+            self.tips.dismiss();
+            crate::ui::repaint::now(ctx);
+        }
+        self.tips.sync(
+            ctx,
+            !self.bar.prefs.reduced_motion() && self.bar.prefs.effects.tips,
+            self.bar.moving_nav,
+        );
+        if !self.bar.prefs.remember_area {
+            self.bar.prefs.area = None;
+        } else if self.anchor.is_none()
+            && (self.bar.source.is_some() || self.bar.selection.is_some())
+        {
+            self.bar.prefs.area = self
+                .bar
+                .source
+                .or(self.bar.selection)
+                .filter(|_| self.bar.prefs.remember_area);
+        }

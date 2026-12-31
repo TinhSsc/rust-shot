@@ -119,77 +119,7 @@ impl App {
             }
         }
         self.remember_session(&out);
-        if out.saved() > 0 || out.outputs.iter().any(|o| o.recoverable) {
-            if full_success {
-                self.feedback.saved = Some((v.area, Instant::now()));
-            } else {
-                self.cancel_wait_quit();
-            }
-            let names: Vec<String> = saved_paths
-                .iter()
-                .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-                .collect();
-            let title = if audio_failed {
-                self.bar.prefs.lang.text().missing_sound.to_owned()
-            } else if out.saved() == out.outputs.len() {
-                self.bar.prefs.lang.text().videos_saved.to_owned()
-            } else {
-                format!(
-                    "{} {}/{}",
-                    self.bar.prefs.lang.text().saved_short,
-                    out.saved(),
-                    out.outputs.len()
-                )
-            };
-            let mut message = format!(
-                "{:02}:{:02}",
-                elapsed.as_secs() / 60,
-                elapsed.as_secs() % 60
-            );
-            for name in names {
-                message.push_str(" · ");
-                message.push_str(&name);
-            }
-            if let Some(src) = &out.source {
-                message.push_str(&format!(
-                    " · {} · {}s",
-                    src.display(),
-                    out.elapsed_ms / 1000
-                ));
-            }
-            let deferred = v
-                .plan
-                .as_ref()
-                .is_some_and(|p| p.mode == crate::features::export::RunMode::Deferred);
-            let retry = (deferred && out.source.as_ref().is_some_and(|p| p.is_file()))
-                .then(|| out.session_id.clone());
-            let partial = !full_success;
-            let previous_notice = self.bar.notice_next;
-            self.notice(title, message, partial, saved_paths.first().cloned(), None);
-            let rows = self.output_rows(&out.outputs, retry.as_deref());
-            if let Some(notice) = self
-                .bar
-                .notices
-                .last_mut()
-                .filter(|n| n.id > previous_notice)
-            {
-                notice.rows = rows;
-                if partial {
-                    notice.kind = crate::ui::toolbar::NoticeKind::Warning;
-                }
-            }
-        } else {
-            self.cancel_wait_quit();
-            let error = out
-                .outputs
-                .iter()
-                .find_map(|o| o.error.clone())
-                .unwrap_or_else(|| self.bar.prefs.lang.text().capture_fail.to_owned());
-            self.error(format!("{error} · {}", v.path.display()));
-            if !elapsed.is_zero() {
-                self.bar.source = Some(v.area);
-            }
-        }
+        include!("session_done_session_done_1_body.rsinc");
     }
     pub(super) fn output_rows(
         &self,

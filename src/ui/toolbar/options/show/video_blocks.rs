@@ -106,7 +106,7 @@ pub(super) fn draft_bar(
     let error = issues
         .iter()
         .find(|i| i.is_error())
-        .map(|i| export_validate::issue_code(i.code, Language::from_vi(vi)));
+        .map(|i| export_validate::labels::issue_code(i.code, Language::from_vi(vi)));
     let mut cmd = None;
     Frame::new()
         .fill(pp.tab_active)

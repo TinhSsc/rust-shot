@@ -73,48 +73,7 @@ impl App {
         apply_topmost(hwnd, prefs.always_on_top);
         overlay.set_topmost(prefs.always_on_top);
         let launch = startup_launch(&prefs, autostart);
-        let mut app = Self {
-            shell,
-            overlay,
-            tips: crate::platform::tooltips::Tooltips::new(hwnd as _),
-            bar,
-            hidden,
-            minimized: false,
-            tray_hidden: hidden,
-            jobs: Default::default(),
-            setup_update: None,
-            anchor: None,
-            quitting: false,
-            quit_since: None,
-            pos,
-            offset: (0., 0.),
-            previous: None,
-            panel_side: None,
-            last_prefs: prefs.clone(),
-            last_status: None,
-            feedback: Default::default(),
-            temp_open: false,
-            launch,
-            pending_save: None,
-            focused: None,
-            window_visible: !hidden,
-            tray_ok,
-            hotkey_show_ok,
-            was_visible_before_lock: false,
-        };
-        app.apply_self_capture();
-        if !hidden {
-            app.show_startup_notices(&prefs);
-        }
-        if !tray_ok && !shell_qa_disabled && tray_enabled {
-            app.notice_kind(
-                crate::ui::toolbar::NoticeKind::Warning,
-                prefs.lang.text().notice_error.into(),
-                prefs.lang.text().tray_error.into(),
-                None,
-                None,
-            );
-        }
+        include!("startup_new_1_body.rsinc");
         if app.shell.errors.iter().any(Option::is_some) {
             app.shortcut_notice();
         }

@@ -1,0 +1,45 @@
+    ui.horizontal(|ui| {
+        row_label(ui, p, t.resolution);
+        let mut picked: Option<Option<(u32, u32)>> = None;
+        let label = if a.prefs.export.draft.outputs[index].follow_source {
+            t.source.to_owned()
+        } else {
+            let o = &a.prefs.export.draft.outputs[index];
+            format!("{}×{}", o.width, o.height)
+        };
+        combo("detail-resolution")
+            .selected_text(label)
+            .width(150.)
+            .show_ui(ui, |ui| {
+                let o = &a.prefs.export.draft.outputs[index];
+                if ui.selectable_label(o.follow_source, t.source).clicked() {
+                    picked = Some(None);
+                }
+                for (w, h) in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)] {
+                    if ui
+                        .selectable_label(
+                            !o.follow_source && o.width == w && o.height == h,
+                            format!("{w}×{h}"),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(Some((w, h)));
+                    }
+                }
+            });
+        if let Some(size) = picked {
+            let out = &mut a.prefs.export.draft.outputs[index];
+            match size {
+                None => {
+                    out.follow_source = true;
+                    out.ratio = "source".into();
+                }
+                Some((w, h)) => {
+                    out.follow_source = false;
+                    out.width = w;
+                    out.height = h;
+                    out.ratio = crate::core::export::catalog::ratio_label(w, h);
+                }
+            }
+        }
+    });

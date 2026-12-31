@@ -11,41 +11,7 @@ pub(super) fn migrate_loaded(mut v: Preferences, raw_json: &serde_json::Value) -
             v.effects.brightness = 70;
         }
     }
-    if old {
-        if let Some(old_motion) = raw_json.get("reduce_motion").and_then(|x| x.as_bool()) {
-            v.motion = if old_motion {
-                MotionLevel::Reduced
-            } else {
-                MotionLevel::System
-            };
-        }
-        if raw_json
-            .get("effects")
-            .and_then(|e| e.get("brightness"))
-            .and_then(|b| b.as_u64())
-            == Some(25)
-        {
-            v.effects.brightness = 70;
-        }
-        if let Some(minimal) = raw_json
-            .get("video")
-            .and_then(|v| v.get("minimal"))
-            .and_then(|m| m.as_bool())
-        {
-            if minimal {
-                v.nav_on_record = NavOnRecord::Fold;
-            }
-        }
-        if raw_json.get("name_template").is_none() {
-            v.name_template = "{prefix}-{session}-{index}.{ext}".into();
-        }
-        if raw_json.get("nav_level").is_none() {
-            v.nav_level = NavLevel::Full;
-        }
-        if raw_json.get("on_close").is_none() {
-            v.on_close = CloseAction::Hide;
-        }
-    }
+    include!("migrate_migrate_loaded_1_body.rsinc");
     if raw_json.get("icon_visibility").is_none() {
         v.icon_visibility = IconVisibility::Tray;
     }

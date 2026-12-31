@@ -35,37 +35,7 @@ impl App {
             w,
             h: height,
         };
-        if !moving {
-            let final_pos = (nav.x, nav.y);
-            let changed = self.pos != Some(final_pos);
-            self.pos = Some(final_pos);
-            if changed || origin_moved || drag_ended {
-                self.bar.prefs.position = self.bar.prefs.remember_position.then_some(final_pos);
-            }
-        }
-        let (pw, offset) = self.bar.panel_geometry(ctx, width);
-        let anchor = nav.x + px(offset);
-        let panel = (h > 0.).then(|| {
-            let w = px(pw).min(b.w);
-            let below = b.y + b.h - nav.y - height - px(6.);
-            let above = nav.y - b.y - px(6.);
-            let h = px(h).min(above.max(below)).max(1);
-            // Choose the side once per panel lifecycle. Re-evaluating `below >= h`
-            // on every frame flips the panel across the NAV when its cached height
-            // changes during fade-out, which makes the whole NAV jump.
-            let side = panel_side(below, h, self.panel_side);
-            self.panel_side = Some(side);
-            Region {
-                x: (anchor - w / 2).clamp(b.x, b.x + b.w - w),
-                y: if side {
-                    nav.y + height + px(6.)
-                } else {
-                    nav.y - h - px(6.)
-                },
-                w,
-                h,
-            }
-        });
+        include!("layout_layout_1_body.rsinc");
         if panel.is_none() {
             self.panel_side = None;
         }

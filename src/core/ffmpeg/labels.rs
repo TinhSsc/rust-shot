@@ -1,9 +1,9 @@
 use super::Error;
-use crate::i18n::{text, Language};
+use crate::i18n::Language;
 
 pub fn ffmpeg_error(e: crate::core::ffmpeg::Error, lang: Language) -> &'static str {
     use crate::core::ffmpeg::Error;
-    let t = super::text(lang == Language::Vi);
+    let t = crate::i18n::text(lang == Language::Vi);
     match e {
         Error::Network => t.ffmpeg_error_network,
         Error::Timeout => t.ffmpeg_error_timeout,
