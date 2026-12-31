@@ -1,0 +1,135 @@
+#[test]
+fn button_hover_press_and_release_match_oracle_without_duplicate_commands() {
+    let ctx = eframe::egui::Context::default();
+    setup(&ctx);
+    let mut s = full_motion_state();
+    let mut t = 0.0;
+    for _ in 0..25 {
+        render_timed(&ctx, &mut s, t, vec![]).unwrap();
+        t += DT;
+    }
+    let w = s.dimensions(&ctx, LIMIT).0;
+    let close_pos = Pos2::new(w - 23., HEIGHT / 2.);
+    let away_pos = Pos2::new(LIMIT - 8., HEIGHT + 40.);
+
+    // Baseline with pointer away.
+    let mut idle_hash = 0;
+    for _ in 0..12 {
+        let (_, cmd, h) =
+            render_timed(&ctx, &mut s, t, vec![Event::PointerMoved(away_pos)]).unwrap();
+        assert!(cmd.is_none());
+        idle_hash = h;
+        t += DT;
+    }
+
+    // Hover onto close button: never emits Command, changes rendered visual.
+    let mut hover_hash = 0;
+    for i in 0..5 {
+        let events = if i == 0 {
+            vec![Event::PointerMoved(close_pos)]
+        } else {
+            vec![]
+        };
+        let (_, cmd, h) = render_timed(&ctx, &mut s, t, events).unwrap();
+        assert!(cmd.is_none(), "hover phai khong phat Command");
+        hover_hash = h;
+        t += DT;
+    }
+    assert_ne!(
+        hover_hash, idle_hash,
+        "hover button phai co phan hoi visual"
+    );
+
+    // Press down on close button: visual changes, no Command until release.
+    let (_, cmd_down, press_hash) = render_timed(
+        &ctx,
+        &mut s,
+        t,
+        vec![Event::PointerButton {
+            pos: close_pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    assert!(
+        cmd_down.is_none(),
+        "command chi phat khi nha chuot trong nut"
+    );
+    assert_ne!(
+        press_hash, hover_hash,
+        "press button phai co phan hoi visual"
+    );
+    t += DT;
+
+    // Release inside: exactly one Command::Close, no repeats on following idle frames.
+    let (_, cmd_up, _) = render_timed(
+        &ctx,
+        &mut s,
+        t,
+        vec![Event::PointerButton {
+            pos: close_pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    assert!(
+        matches!(cmd_up, Some(Command::Close)),
+        "nha trong nut Close phai phat dung Command::Close"
+    );
+    t += DT;
+    for _ in 0..5 {
+        let (_, cmd, _) = render_timed(&ctx, &mut s, t, vec![]).unwrap();
+        assert!(
+            cmd.is_none(),
+            "khong duoc lap Command o cac frame sau click"
+        );
+        t += DT;
+    }
+
+    // Fresh context: press close, drag far outside, release -> must not click.
+    let ctx2 = eframe::egui::Context::default();
+    setup(&ctx2);
+    let mut s2 = full_motion_state();
+    let mut t2 = 0.0;
+    for _ in 0..25 {
+        render_timed(&ctx2, &mut s2, t2, vec![]).unwrap();
+        t2 += DT;
+    }
+    render_timed(&ctx2, &mut s2, t2, vec![Event::PointerMoved(close_pos)]).unwrap();
+    t2 += DT;
+    render_timed(
+        &ctx2,
+        &mut s2,
+        t2,
+        vec![Event::PointerButton {
+            pos: close_pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    t2 += DT;
+    render_timed(&ctx2, &mut s2, t2, vec![Event::PointerMoved(away_pos)]).unwrap();
+    t2 += DT;
+    let (_, cmd_out, _) = render_timed(
+        &ctx2,
+        &mut s2,
+        t2,
+        vec![Event::PointerButton {
+            pos: away_pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    )
+    .unwrap();
+    assert!(
+        cmd_out.is_none(),
+        "keo ra ngoai nut roi nha khong duoc phat Command"
+    );
+}

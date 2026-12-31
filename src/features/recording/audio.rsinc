@@ -1,0 +1,361 @@
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resume_microphone_after_mute_only_pads_the_gap() {
+        let frames = resume_frames(44 + SAMPLE_RATE as u64 * BYTES_PER_FRAME as u64).unwrap();
+        assert_eq!(frames, 48000);
+        assert_eq!(silence_frames_needed(frames, Duration::from_secs(3)), 96000);
+        assert!(resume_frames(43).is_err());
+        assert!(resume_frames(45).is_err());
+    }
+
+    #[test]
+    fn wav_header_has_riff_wave_and_float_format() {
+        let h = wav_header(96_000);
+        assert_eq!(&h[0..4], b"RIFF");
+        assert_eq!(&h[8..12], b"WAVE");
+        assert_eq!(&h[12..16], b"fmt ");
+        assert_eq!(u16::from_le_bytes([h[20], h[21]]), 3);
+        assert_eq!(u16::from_le_bytes([h[22], h[23]]), CHANNELS);
+        assert_eq!(
+            u32::from_le_bytes([h[24], h[25], h[26], h[27]]),
+            SAMPLE_RATE
+        );
+        assert_eq!(&h[36..40], b"data");
+        assert_eq!(u32::from_le_bytes([h[40], h[41], h[42], h[43]]), 96_000);
+    }
+
+    #[test]
+    fn peak_of_returns_max_absolute_sample() {
+        let mut bytes = Vec::new();
+        for v in [0.0f32, -0.5, 0.25, 0.75] {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        assert!((peak_of(&bytes) - 0.75).abs() < 1e-6);
+        assert_eq!(peak_of(&[]), 0.0);
+    }
+
+    #[test]
+    fn apply_volume_scales_samples_and_keeps_zero() {
+        let mut bytes = Vec::new();
+        for v in [0.0f32, 0.5, -1.0] {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        apply_volume(&mut bytes, 50);
+        let out: Vec<f32> = bytes
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+        assert_eq!(out[0], 0.0);
+        assert!((out[1] - 0.25).abs() < 1e-6);
+        assert!((out[2] + 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn silence_bytes_is_all_zero_and_sized_by_frames() {
+        let s = silence_bytes(10);
+        assert_eq!(s.len(), 10 * BYTES_PER_FRAME);
+        assert!(s.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn meter_round_trips_peak_values() {
+        let m = Meter::default();
+        m.set(Source::Mic, 0.4);
+        m.set(Source::System, 0.9);
+        let (mic, system) = m.levels();
+        assert!((mic - 0.4).abs() < 1e-6);
+        assert!((system - 0.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn silence_frames_follow_the_recording_clock() {
+        assert_eq!(silence_frames_needed(0, Duration::from_millis(100)), 4800);
+        assert_eq!(silence_frames_needed(4800, Duration::from_millis(100)), 0);
+        assert_eq!(silence_frames_needed(9600, Duration::from_millis(100)), 0);
+        assert_eq!(silence_frames_needed(0, Duration::ZERO), 0);
+    }
+
+    #[test]
+    fn config_active_only_when_a_source_is_enabled() {
+        let s = crate::settings::Settings::default();
+        let dir = std::env::temp_dir();
+        let mut cfg = Config::from_settings(&s, "s", &dir);
+        assert!(!cfg.active());
+        cfg.mic = true;
+        assert!(cfg.active());
+        cfg.mic = false;
+        cfg.system = true;
+        assert!(cfg.active());
+    }
+
+    #[test]
+    fn mux_args_mix_tracks_without_volume_normalisation() {
+        let args = mux_args(
+            Path::new("v.mp4"),
+            &[PathBuf::from("a.wav"), PathBuf::from("b.wav")],
+            crate::core::export::Container::Mp4,
+            192,
+            false,
+            false,
+            Path::new("o.mp4"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("amix=inputs=2:duration=longest:normalize=0"));
+        assert!(joined.contains("-c:a aac"));
+        assert!(joined.contains("-shortest"));
+    }
+
+    #[test]
+    fn mux_args_split_maps_each_track_separately() {
+        let args = mux_args(
+            Path::new("v.mp4"),
+            &[PathBuf::from("a.wav"), PathBuf::from("b.wav")],
+            crate::core::export::Container::Mp4,
+            192,
+            true,
+            true,
+            Path::new("o.mp4"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("-map 1:a"));
+        assert!(joined.contains("-map 2:a"));
+        assert!(joined.contains("-ac 1"));
+        assert!(!joined.contains("amix"));
+        assert!(!joined.contains("-shortest"));
+    }
+
+    #[test]
+    fn mux_args_single_track_pads_audio_to_video_length() {
+        let args = mux_args(
+            Path::new("v.webm"),
+            &[PathBuf::from("a.wav")],
+            crate::core::export::Container::Webm,
+            128,
+            false,
+            false,
+            Path::new("o.webm"),
+        );
+        let joined = args.join(" ");
+        assert!(joined.contains("[1:a]apad[a]"));
+        assert!(joined.contains("-c:a libopus"));
+        assert!(joined.contains("-shortest"));
+    }
+
+    fn ffmpeg_available() -> bool {
+        std::process::Command::new("ffmpeg.exe")
+            .arg("-version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok()
+    }
+
+    #[test]
+    fn mux_adds_audio_track_to_existing_video() {
+        if !ffmpeg_available() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-mux-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("v.mp4");
+        let wav = dir.join("a.wav");
+        let make_video = std::process::Command::new("ffmpeg.exe")
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=160x90:r=30:d=0.5",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+            ])
+            .arg(&video)
+            .status()
+            .unwrap();
+        assert!(make_video.success());
+        let make_wav = std::process::Command::new("ffmpeg.exe")
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=48000:duration=0.5",
+                "-ac",
+                "2",
+                "-c:a",
+                "pcm_f32le",
+            ])
+            .arg(&wav)
+            .status()
+            .unwrap();
+        assert!(make_wav.success());
+        mux(
+            &video,
+            &[wav.clone()],
+            crate::core::export::Container::Mp4,
+            192,
+            false,
+            false,
+        )
+        .unwrap();
+        let probe = std::process::Command::new("ffprobe.exe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(&video)
+            .output()
+            .unwrap();
+        let streams = String::from_utf8_lossy(&probe.stdout);
+        assert!(streams.contains("video"), "{streams}");
+        assert!(streams.contains("audio"), "{streams}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mic_capture_writes_wav_when_a_device_exists() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-mic-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let cfg = Config {
+            mic: true,
+            system: false,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "mic".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir.clone(), "mic".into());
+        live.sync(&cfg);
+        thread::sleep(Duration::from_millis(400));
+        let tracks = live.stop();
+        assert_eq!(tracks.len(), 1);
+        let bytes = std::fs::read(&tracks[0]).unwrap();
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert!(bytes.len() > 44, "no audio frames written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_starts_and_stops_mic_when_toggled_mid_recording() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-live-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let mut cfg = Config {
+            mic: false,
+            system: false,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "live".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir.clone(), "live".into());
+        live.sync(&cfg);
+        assert!(live.tracks.is_empty());
+        cfg.mic = true;
+        live.sync(&cfg);
+        assert_eq!(live.tracks.len(), 1);
+        thread::sleep(Duration::from_millis(200));
+        cfg.mic = false;
+        live.sync(&cfg);
+        assert!(live.tracks.is_empty());
+        let tracks = live.stop();
+        assert_eq!(tracks.len(), 1, "stopped track is kept for muxing");
+        let bytes = std::fs::read(&tracks[0]).unwrap();
+        assert!(bytes.len() > 44);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod test_engine_tests {
+    use super::*;
+
+    #[test]
+    fn audio_test_starts_idle_and_clears_to_idle() {
+        let mut test = AudioTest::default();
+        assert_eq!(test.state, TestState::Idle);
+        assert_eq!(test.duration_secs(), 0.0);
+        test.clear();
+        assert_eq!(test.state, TestState::Idle);
+    }
+
+    #[test]
+    fn audio_test_records_into_memory_when_a_device_exists() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let mut test = AudioTest::default();
+        test.start_record(Source::Mic, None, 80);
+        assert_eq!(test.state, TestState::Recording);
+        thread::sleep(Duration::from_millis(300));
+        test.stop_record();
+        assert_eq!(test.state, TestState::Ready);
+        assert!(!test.samples.is_empty());
+        assert!(test.duration_secs() > 0.05);
+        assert!(test.duration_secs() <= TEST_MAX_SECS as f32 + 0.1);
+    }
+
+    #[test]
+    fn audio_test_play_and_pause_transitions() {
+        let mut test = AudioTest::default();
+        test.samples = silence_bytes(4800);
+        test.state = TestState::Ready;
+        test.play();
+        assert_eq!(test.state, TestState::Playing);
+        test.pause();
+        assert_eq!(test.state, TestState::Paused);
+        test.clear();
+        assert_eq!(test.state, TestState::Idle);
+        assert!(test.samples.is_empty());
+    }
+
+    #[test]
+    fn audio_test_auto_stops_at_limit() {
+        let mut test = AudioTest::default();
+        test.samples = silence_bytes(4800);
+        test.state = TestState::Recording;
+        test.started = Some(Instant::now() - Duration::from_secs(TEST_MAX_SECS + 1));
+        test.tick();
+        assert_eq!(test.state, TestState::Ready);
+    }
+}
+
+include!("audio_run_capture_1.rsinc");

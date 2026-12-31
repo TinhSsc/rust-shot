@@ -130,110 +130,6 @@ pub(in crate::ui::toolbar::options::show) fn shared(ui: &mut Ui, a: &mut State, 
         .insert("shared_quality".into(), serde_json::json!(quality));
 }
 
-pub(super) fn overrides(ui: &mut Ui, a: &mut State, index: usize, vi: bool) -> bool {
-    use crate::core::export::Container;
-    let fps = a.source_fps();
-    let t = crate::i18n::text(vi);
-    let cfg = &mut a.prefs.export;
-    let common = height(cfg);
-    let base = quality(cfg);
-    let out = &mut cfg.draft.outputs[index];
-    ui.text_edit_singleline(&mut out.name);
-    let container = out.encode.container;
-    combo_row(
-        ui,
-        "container",
-        t.format,
-        &mut out.encode.container,
-        150.,
-        Container::all()
-            .into_iter()
-            .map(|c| (c, c.label().into()))
-            .collect(),
-    );
-    if out.encode.container != container {
-        out.encode.codec = out.encode.container.codec();
-        out.encode.encoder = Default::default();
-    }
-    let gif = out.encode.container == Container::Gif;
-    let size_key = format!("size:{}", out.id);
-    let quality_key = format!("quality:{}", out.id);
-    let mut h = if out.follow_source { 0 } else { out.height };
-    let size = cfg.extra.contains_key(&size_key) || h != common;
-    let mut own = cfg.extra.contains_key(&quality_key) || out.quality != base;
-    if !out.fps_source {
-        ui.horizontal(|ui| {
-            ui.label(t.source_rate);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if clear_button(ui, None, t.common_output).clicked() {
-                    out.fps_source = true;
-                }
-                ui.add(DragValue::new(&mut out.fps).range(1..=240).suffix(" FPS"));
-            });
-        });
-    }
-    if size {
-        ui.horizontal(|ui| {
-            let prev = h;
-            ui.allocate_ui(vec2((ui.available_width() - 32.).max(80.), 32.), |ui| {
-                resolution(ui, vi, &mut h)
-            });
-            if prev != h {
-                resize(out, h);
-            }
-            if clear_button(ui, None, t.common_output).clicked() {
-                cfg.extra.remove(&size_key);
-                resize(out, common);
-            }
-        });
-    }
-    if own && !gif && clear_button(ui, Some(t.quality), t.common_output).clicked() {
-        cfg.extra.remove(&quality_key);
-        out.apply_quality(base, None, fps);
-        own = false;
-    }
-    if !gif
-        && out.audio.mode == AudioMode::Off
-        && clear_button(ui, Some(t.no_audio_short), t.common_output).clicked()
-    {
-        out.audio.mode = AudioMode::IfPresent;
-    }
-    if !out.file.suffix.is_empty() {
-        ui.horizontal(|ui| {
-            ui.label(t.suffix);
-            ui.add(eframe::egui::TextEdit::singleline(&mut out.file.suffix).desired_width(110.));
-            if clear_button(ui, None, t.delete).clicked() {
-                out.file.suffix.clear();
-            }
-        });
-    }
-    ui.menu_button(t.flow_override, |ui| {
-        if out.fps_source && ui.button(t.source_rate).clicked() {
-            out.fps_source = false;
-            out.fps = fps;
-            ui.close_menu();
-        }
-        if !size && ui.button(t.resolution).clicked() {
-            cfg.extra.insert(size_key, true.into());
-            ui.close_menu();
-        }
-        if !own && !gif && ui.button(t.quality).clicked() {
-            cfg.extra.insert(quality_key, true.into());
-            own = true;
-            ui.close_menu();
-        }
-        if !gif && out.audio.mode != AudioMode::Off && ui.button(t.no_audio_short).clicked() {
-            out.audio.mode = AudioMode::Off;
-            ui.close_menu();
-        }
-        if out.file.suffix.is_empty() && ui.button(t.suffix).clicked() {
-            out.file.suffix = out.id.clone();
-            ui.close_menu();
-        }
-    });
-    own && !gif
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,3 +156,5 @@ mod tests {
         assert_eq!(file_count(2, 1, SourceMode::Both), 2);
     }
 }
+
+include!("shared_overrides_1.rsinc");

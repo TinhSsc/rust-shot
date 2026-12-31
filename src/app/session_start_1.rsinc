@@ -1,0 +1,247 @@
+impl App {
+        pub(super) fn start(&mut self, mode: Mode, r: Region, p: Preferences, window: Option<u64>) {
+            let video = mode == Mode::Video;
+            if video && self.jobs.video.is_some() {
+                return;
+            }
+            if video && !crate::core::ffmpeg::ready() {
+                crate::core::ffmpeg::prepare();
+                self.bar.selection = Some(r);
+                self.bar.selecting = true;
+                self.bar.panel = Panel::None;
+                self.ffmpeg_notice();
+                return;
+            }
+            if !video
+                && (self.jobs.photos.len()
+                    + self
+                        .bar
+                        .notices
+                        .iter()
+                        .filter(|n| n.error && n.image.is_some())
+                        .count()
+                    >= 4)
+            {
+                self.error(self.bar.prefs.lang.text().four_pending_images.into());
+                return;
+            }
+            let bus = self.shell.bus.clone();
+            self.jobs.next += 1;
+            let id = self.jobs.next;
+    
+            let t = p.lang.text();
+            let path = p.path(mode, id);
+            let control = recording::Control::default();
+            let mut plan = None;
+            let mut statuses = None;
+            let audio_session = format!("{}-{id}", chrono::Local::now().format("%Y%m%d-%H%M%S"));
+            let mut settings = p.video.clone();
+            settings.mic = self.bar.session_mic.unwrap_or(settings.mic);
+            let audio_cfg = recording::audio::Config::from_settings(
+                &settings,
+                &audio_session,
+                &std::env::temp_dir().join("rust-shot-audio"),
+            );
+            let audio_live: Arc<Mutex<Option<recording::audio::Live>>> = Arc::new(Mutex::new(None));
+            let audio_syncing = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            if video {
+                self.feedback.saved = None;
+                let set = p.export.draft.clone();
+                match self.resolve_plan(&set, &p, r, id, t) {
+                    Ok((pl, st)) => {
+                        plan = Some(pl);
+                        statuses = Some(st);
+                    }
+                    Err(msg) => {
+                        self.error(msg);
+                        return;
+                    }
+                }
+                let primary = plan
+                    .as_ref()
+                    .map(|pl| pl.outputs[0].final_path.clone())
+                    .unwrap_or_else(|| path.clone());
+                self.jobs.video = Some(Video {
+                    id,
+                    area: r,
+                    path: primary,
+                    control: control.clone(),
+                    plan: plan.clone(),
+                    statuses: statuses.clone(),
+                    audio: audio_live.clone(),
+                    audio_syncing: audio_syncing.clone(),
+                    audio_session: audio_session.clone(),
+                });
+                self.bar.folded = false;
+                self.bar.idle_since = None;
+            } else {
+                if self.bar.failed_video.is_some() {
+                    self.bar.restore_video();
+                }
+                if let Some(v) = &self.jobs.video {
+                    self.bar.source = Some(v.area);
+                    self.bar.restore_video();
+                }
+                self.jobs.photos.insert(id, r);
+                if let Some(hwnd) = window {
+                    self.jobs.photo_windows.insert(id, hwnd);
+                }
+            }
+            if hide_when_exclusion_unavailable(self.overlay.excluded, self.bar.prefs.allow_self_capture)
+            {
+                self.hide();
+            }
+            std::thread::spawn(move || {
+                unsafe {
+                    windows_sys::Win32::Graphics::Dwm::DwmFlush();
+                }
+                if video {
+                    let mut live = recording::audio::Live::new(
+                        control.clone(),
+                        audio_cfg.dir.clone(),
+                        audio_cfg.session.clone(),
+                    );
+                    live.sync(&audio_cfg);
+                    if let Ok(mut g) = audio_live.lock() {
+                        *g = Some(live);
+                    }
+                    match plan {
+                        Some(pl) => {
+                            let deferred = pl.mode == crate::features::export::RunMode::Deferred;
+                            let statuses = statuses.unwrap_or_else(|| recording::multi::statuses(&pl));
+                            let show_cursor = p.video.show_cursor;
+                            let multi_sources = pl.sources.len() > 1;
+                            let source_areas: Vec<Region> = if multi_sources {
+                                pl.sources.clone()
+                            } else {
+                                vec![pl.source]
+                            };
+                            let mut capturers: Vec<Option<recording::Capturer>> = source_areas
+                                .iter()
+                                .map(|r| {
+                                    let area = Region {
+                                        w: ((r.w.max(1) + 1) & !1).max(2),
+                                        h: ((r.h.max(1) + 1) & !1).max(2),
+                                        ..*r
+                                    };
+                                    let win = if multi_sources { None } else { window };
+                                    recording::Capturer::new(area, win, show_cursor).ok()
+                                })
+                                .collect();
+                            let audio_meta: Vec<(
+                                String,
+                                crate::core::export::Container,
+                                u32,
+                                bool,
+                                bool,
+                            )> = pl
+                                .outputs
+                                .iter()
+                                .filter(|o| o.audio)
+                                .map(|o| {
+                                    (
+                                        o.output_id.clone(),
+                                        o.container,
+                                        o.audio_kbps,
+                                        o.audio_mono,
+                                        o.audio_split,
+                                    )
+                                })
+                                .collect();
+                            let out = if deferred {
+                                let mut grab = |bmp: &mut crate::platform::bitmap::Bitmap| {
+                                    capturers
+                                        .first_mut()
+                                        .and_then(|c| c.as_mut())
+                                        .is_some_and(|c| c.grab(bmp))
+                                };
+                                recording::deferred::record_with_keep(
+                                    pl,
+                                    control,
+                                    statuses,
+                                    *t,
+                                    &mut grab,
+                                    p.keep_source,
+                                )
+                            } else {
+                                let mut grab = |i: usize, bmp: &mut crate::platform::bitmap::Bitmap| {
+                                    capturers
+                                        .get_mut(i)
+                                        .and_then(|c| c.as_mut())
+                                        .is_some_and(|c| c.grab_region(source_areas[i], bmp))
+                                };
+                                recording::multi::run_sources(pl, control, statuses, *t, &mut grab)
+                            };
+                            let mut out = out;
+                            let live = audio_live.lock().ok().and_then(|mut g| g.take());
+                            if let Some(live) = live {
+                                let tracks = live.stop();
+                                if !tracks.is_empty() {
+                                    for result in &mut out.outputs {
+                                        if result.state != recording::BranchState::Saved {
+                                            continue;
+                                        }
+                                        if let Some((_, container, kbps, mono, _)) =
+                                            audio_meta.iter().find(|(id, ..)| id == &result.output_id)
+                                        {
+                                            if recording::audio::mux(
+                                                &result.path,
+                                                &tracks,
+                                                *container,
+                                                *kbps,
+                                                *mono,
+                                                audio_cfg.split,
+                                            )
+                                            .is_err()
+                                            {
+                                                result.error = Some(t.missing_sound.to_owned());
+                                                out.interrupted = true;
+                                                crate::logging::event("AUDIO", "mux failed");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            bus.send(Action::Session(id, out));
+                        }
+                        None => {
+                            let result = recording::record(r, &path, control, &p.video, t, window);
+                            let live = audio_live.lock().ok().and_then(|mut g| g.take());
+                            if let Some(live) = live {
+                                let tracks = live.stop();
+                                if result.is_ok() && !tracks.is_empty() {
+                                    if let Err(e) = recording::audio::mux(
+                                        &path,
+                                        &tracks,
+                                        crate::core::export::Container::Mp4,
+                                        p.video.bitrate_kbps.min(192),
+                                        false,
+                                        false,
+                                    ) {
+                                        crate::logging::event("AUDIO", &format!("mux failed: {e}"));
+                                    }
+                                }
+                            }
+                            bus.send(Action::Video(id, result));
+                        }
+                    }
+                } else {
+                    let captured = match window {
+                        Some(hwnd) => capture::screenshot_window(hwnd, r, t),
+                        None => capture::screenshot(r, t),
+                    };
+                    let result = captured.map(|img| {
+                        bus.send(Action::Captured(id, r));
+                        capture::Output::deliver_with(
+                            img,
+                            p.save_image.then_some(path.as_path()),
+                            p.copy,
+                            p.clipboard_protect,
+                            p.quality,
+                        )
+                    });
+                    bus.send(Action::Photo(id, result));
+                }
+            });
+        }
+}
