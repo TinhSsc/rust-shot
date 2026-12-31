@@ -367,5 +367,3 @@ fn build_menu(t: &Text) -> Result<(Menu, TrayItems), String> {
         },
     ))
 }
-
-include!("shell.rsinc");
