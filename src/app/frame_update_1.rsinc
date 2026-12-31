@@ -1,4 +1,4 @@
-impl App {
+impl eframe::App for App {
         fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
             crate::ui::repaint::begin(ctx);
             let was_moving = self.sync_nav_drag(ctx);

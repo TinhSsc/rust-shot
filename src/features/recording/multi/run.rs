@@ -83,11 +83,6 @@ pub fn run(
     run_sources(plan, control, statuses, t, |_, bmp| grab(bmp))
 }
 
-/// Record a resolved plan, grabbing each source area through `capture(index,
-/// bitmap)`. Outputs whose source group has several regions receive a canvas
-/// composed in Rust (grid/horizontal/vertical/PIP); separate outputs receive
-/// their own area frame.
-
 fn finish(plan: ResolvedPlan, outputs: Vec<OutputResult>, started: Instant) -> SessionOutcome {
     let interrupted = outputs
         .iter()

@@ -1,3 +1,8 @@
+/// Record a resolved plan, grabbing each source area through `capture(index,
+/// bitmap)`. Outputs whose source group has several regions receive a canvas
+/// composed in Rust (grid/horizontal/vertical/PIP); separate outputs receive
+/// their own area frame.
+
 pub fn run_sources(
     plan: ResolvedPlan,
     control: Control,
