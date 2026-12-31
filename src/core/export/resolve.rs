@@ -246,4 +246,6 @@ fn output_paths(
     (final_path, temp)
 }
 
+#[cfg(test)]
+mod tests;
 include!("resolve.rsinc");

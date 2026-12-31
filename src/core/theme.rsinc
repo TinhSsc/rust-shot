@@ -167,5 +167,3 @@ pub fn install(ctx: &Context) {
     ctx.set_theme(ThemePreference::Light);
 }
 
-#[cfg(test)]
-mod tests;

@@ -169,5 +169,3 @@ pub fn estimate_mb_per_min(kbps: u32) -> f64 {
     kbps as f64 * 60.0 / 8000.0
 }
 
-#[cfg(test)]
-mod tests;

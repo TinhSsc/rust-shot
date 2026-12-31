@@ -277,8 +277,6 @@ impl Shell {
     }
 }
 
-#[cfg(test)]
-mod tests;
 
 impl Shell {
         pub fn new(

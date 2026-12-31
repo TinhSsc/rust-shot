@@ -368,4 +368,6 @@ fn build_menu(t: &Text) -> Result<(Menu, TrayItems), String> {
     ))
 }
 
+#[cfg(test)]
+mod tests;
 include!("shell.rsinc");

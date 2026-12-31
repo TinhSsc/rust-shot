@@ -249,4 +249,6 @@ fn rose() -> Palette {
     }
 }
 
+#[cfg(test)]
+mod tests;
 include!("theme.rsinc");
