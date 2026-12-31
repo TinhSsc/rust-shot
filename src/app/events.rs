@@ -4,9 +4,7 @@ use crate::ui::toolbar::{ExportPayload, ExportView, NoticeKind, Panel};
 use feedback::Cue;
 use shell::Action;
 use std::time::{Duration, Instant};
-impl App {
-    include!("events_event_1.rsinc");
-}
+impl App {}
 
 impl App {
     fn finish_update_check(
@@ -201,3 +199,5 @@ impl App {
         }
     }
 }
+
+include!("events_event_1.rsinc");

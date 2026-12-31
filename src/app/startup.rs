@@ -5,7 +5,6 @@ use crate::ui::toolbar;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use shell::Shell;
 impl App {
-    include!("startup_new_1.rsinc");
     fn show_startup_notices(&mut self, prefs: &Preferences) {
         if let Some(issue) = &prefs.load_issue {
             let msg = issue.text(prefs.lang == crate::i18n::Language::Vi);
@@ -111,3 +110,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+include!("startup_new_1.rsinc");

@@ -1,146 +1,148 @@
-fn commit_passive(&mut self) {
-    let visible = self.excluded
-        && (self.fx.flash.is_some() || self.fx.recording.is_some() || self.fx.fade.is_some());
-    if !visible {
-        if self.passive_on {
-            self.passive.hide();
-            self.passive_on = false;
-        }
-        self.published_passive = None;
-        self.passive_valid = false;
-        return;
-    }
-            if !passive_needs_publish(
-                self.published_passive.as_ref(),
-                self.passive_valid,
-                &self.fx,
-            ) {
-                return;
+impl Overlay {
+    fn commit_passive(&mut self) {
+        let visible = self.excluded
+            && (self.fx.flash.is_some() || self.fx.recording.is_some() || self.fx.fade.is_some());
+        if !visible {
+            if self.passive_on {
+                self.passive.hide();
+                self.passive_on = false;
             }
-            // Pure fade-out: bake the full-strength dim mask once per (area, screen)
-            // and drive the 180ms fade with SourceConstantAlpha. This avoids two
-            // full-DIB pixel fills on every frame of the animation.
-            if let Some((area, opacity)) = self.fx.fade {
-                if self.fx.flash.is_none() && self.fx.recording.is_none() {
-                    if self.fade_canvas.is_none() {
-                        if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
-                            self.fade_canvas = Some(bitmap);
-                            self.fade_base = None;
+            self.published_passive = None;
+            self.passive_valid = false;
+            return;
+        }
+                if !passive_needs_publish(
+                    self.published_passive.as_ref(),
+                    self.passive_valid,
+                    &self.fx,
+                ) {
+                    return;
+                }
+                // Pure fade-out: bake the full-strength dim mask once per (area, screen)
+                // and drive the 180ms fade with SourceConstantAlpha. This avoids two
+                // full-DIB pixel fills on every frame of the animation.
+                if let Some((area, opacity)) = self.fx.fade {
+                    if self.fx.flash.is_none() && self.fx.recording.is_none() {
+                        if self.fade_canvas.is_none() {
+                            if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
+                                self.fade_canvas = Some(bitmap);
+                                self.fade_base = None;
+                            } else {
+                                return;
+                            }
+                        }
+                        let key = (area, self.screen);
+                        if self.fade_base != Some(key) {
+                            let canvas = self.fade_canvas.as_mut().unwrap();
+                            canvas.pixels().fill(crate::core::theme::native::MASK_DIM);
+                            if let Some(r) = area {
+                                let stride = self.screen.w as usize;
+                                crate::platform::mask::flash(
+                                    canvas.pixels(),
+                                    stride,
+                                    render::local(self.screen, r),
+                                    0,
+                                );
+                            }
+                            self.fade_base = Some(key);
+                        }
+                        let dc = self.fade_canvas.as_ref().unwrap().dc;
+                        let ok = publish_layered(self.passive.0, self.screen, dc, opacity, None);
+                        if ok {
+                            if !self.passive_on {
+                                self.passive.show(self.toolbar, self.screen);
+                                self.passive_on = true;
+                            }
+                            self.passive_valid = true;
+                            self.published_passive = Some(PublishedPassive {
+                                fx: self.fx.clone(),
+                                bounds: render::full_local(self.screen),
+                            });
                         } else {
-                            return;
+                            self.passive_valid = false;
+                            self.fade_base = None;
                         }
+                        return;
                     }
-                    let key = (area, self.screen);
-                    if self.fade_base != Some(key) {
-                        let canvas = self.fade_canvas.as_mut().unwrap();
-                        canvas.pixels().fill(crate::core::theme::native::MASK_DIM);
-                        if let Some(r) = area {
-                            let stride = self.screen.w as usize;
-                            crate::platform::mask::flash(
-                                canvas.pixels(),
-                                stride,
-                                render::local(self.screen, r),
-                                0,
-                            );
-                        }
-                        self.fade_base = Some(key);
-                    }
-                    let dc = self.fade_canvas.as_ref().unwrap().dc;
-                    let ok = publish_layered(self.passive.0, self.screen, dc, opacity, None);
-                    if ok {
-                        if !self.passive_on {
-                            self.passive.show(self.toolbar, self.screen);
-                            self.passive_on = true;
-                        }
-                        self.passive_valid = true;
-                        self.published_passive = Some(PublishedPassive {
-                            fx: self.fx.clone(),
-                            bounds: render::full_local(self.screen),
-                        });
-                    } else {
+                }
+                if self.passive_canvas.is_none() {
+                    if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
+                        self.passive_canvas = Some(bitmap);
                         self.passive_valid = false;
-                        self.fade_base = None;
+                    } else {
+                        return;
                     }
-                    return;
                 }
-            }
-            if self.passive_canvas.is_none() {
-                if let Ok(bitmap) = Bitmap::new(self.screen.w, self.screen.h) {
-                    self.passive_canvas = Some(bitmap);
-                    self.passive_valid = false;
-                } else {
-                    return;
-                }
-            }
-    let full = render::full_local(self.screen);
-    let label_text = self
-        .fx
-        .recording
-        .as_ref()
-        .and_then(|(_, _, label, _)| (!label.is_empty()).then(|| label.clone()));
-    let label_rect = if let Some(text) = &label_text {
-        let dc = self.passive_canvas.as_ref().unwrap().dc;
-        let extent = self.label_extent(text, dc);
-        let local = render::local(self.screen, self.fx.recording.as_ref().unwrap().0);
-        Some(render::label_rect(self.screen, local, extent))
-    } else {
-        None
-    };
-    let bounds =
-        render::passive_bounds(self.screen, &self.fx, label_rect, label_text.is_some());
-    let dirty_full = !self.passive_valid
-        || self
-            .published_passive
+        let full = render::full_local(self.screen);
+        let label_text = self
+            .fx
+            .recording
             .as_ref()
-            .is_none_or(|p| p.fx.fade.is_some() || self.fx.fade.is_some());
-    let dirty = if dirty_full {
-        full
-    } else {
-        render::union(self.published_passive.as_ref().unwrap().bounds, bounds)
-    };
-    if render::is_empty(dirty) && !dirty_full {
-        if !self.passive_on {
-            self.passive.show(self.toolbar, self.screen);
-            self.passive_on = true;
+            .and_then(|(_, _, label, _)| (!label.is_empty()).then(|| label.clone()));
+        let label_rect = if let Some(text) = &label_text {
+            let dc = self.passive_canvas.as_ref().unwrap().dc;
+            let extent = self.label_extent(text, dc);
+            let local = render::local(self.screen, self.fx.recording.as_ref().unwrap().0);
+            Some(render::label_rect(self.screen, local, extent))
+        } else {
+            None
+        };
+        let bounds =
+            render::passive_bounds(self.screen, &self.fx, label_rect, label_text.is_some());
+        let dirty_full = !self.passive_valid
+            || self
+                .published_passive
+                .as_ref()
+                .is_none_or(|p| p.fx.fade.is_some() || self.fx.fade.is_some());
+        let dirty = if dirty_full {
+            full
+        } else {
+            render::union(self.published_passive.as_ref().unwrap().bounds, bounds)
+        };
+        if render::is_empty(dirty) && !dirty_full {
+            if !self.passive_on {
+                self.passive.show(self.toolbar, self.screen);
+                self.passive_on = true;
+            }
+            self.published_passive = Some(PublishedPassive {
+                fx: self.fx.clone(),
+                bounds,
+            });
+            return;
         }
-        self.published_passive = Some(PublishedPassive {
-            fx: self.fx.clone(),
-            bounds,
-        });
-        return;
-    }
-    {
-        let canvas = self.passive_canvas.as_mut().unwrap();
-        let stride = self.screen.w as usize;
-        let pixels = canvas.pixels();
-        render::passive_pixels(pixels, stride, self.screen, self.scale, &self.fx, dirty);
+        {
+            let canvas = self.passive_canvas.as_mut().unwrap();
+            let stride = self.screen.w as usize;
+            let pixels = canvas.pixels();
+            render::passive_pixels(pixels, stride, self.screen, self.scale, &self.fx, dirty);
+            if let Some(rect) = label_rect {
+                pill_pixels(pixels, stride, rect.x, rect.y, rect.w, rect.h, PILL);
+            }
+        }
+        let dc = self.passive_canvas.as_ref().unwrap().dc;
         if let Some(rect) = label_rect {
-            pill_pixels(pixels, stride, rect.x, rect.y, rect.w, rect.h, PILL);
+            draw_label_text(dc, rect, &self.label_buf);
         }
-    }
-    let dc = self.passive_canvas.as_ref().unwrap().dc;
-    if let Some(rect) = label_rect {
-        draw_label_text(dc, rect, &self.label_buf);
-    }
-    let full_dirty = dirty == full;
-    let ok = publish_layered(
-        self.passive.0,
-        self.screen,
-        dc,
-        255,
-        if full_dirty { None } else { Some(dirty) },
-    );
-    if ok {
-        if !self.passive_on {
-            self.passive.show(self.toolbar, self.screen);
-            self.passive_on = true;
+        let full_dirty = dirty == full;
+        let ok = publish_layered(
+            self.passive.0,
+            self.screen,
+            dc,
+            255,
+            if full_dirty { None } else { Some(dirty) },
+        );
+        if ok {
+            if !self.passive_on {
+                self.passive.show(self.toolbar, self.screen);
+                self.passive_on = true;
+            }
+            self.passive_valid = true;
+            self.published_passive = Some(PublishedPassive {
+                fx: self.fx.clone(),
+                bounds,
+            });
+        } else {
+            self.passive_valid = false;
         }
-        self.passive_valid = true;
-        self.published_passive = Some(PublishedPassive {
-            fx: self.fx.clone(),
-            bounds,
-        });
-    } else {
-        self.passive_valid = false;
     }
 }

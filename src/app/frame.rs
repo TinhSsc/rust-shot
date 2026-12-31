@@ -8,7 +8,6 @@ impl eframe::App for App {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0, 0.0, 0.0, 0.0]
     }
-    include!("frame_update_1.rsinc");
 }
 
 fn focus_lost(previous: Option<bool>, current: Option<bool>) -> bool {
@@ -364,3 +363,5 @@ pub(super) fn hide_nav_during_video(
 ) -> bool {
     recording && session::hide_when_exclusion_unavailable(excluded, allow_self_capture)
 }
+
+include!("frame_update_1.rsinc");

@@ -471,8 +471,6 @@ impl Overlay {
         }
     }
 
-    include!("effects_commit_passive_1.rsinc");
-
     pub fn effects(&mut self, fx: Effects) {
         self.fx = fx;
     }
@@ -536,3 +534,5 @@ mod tests {
         );
     }
 }
+
+include!("effects_commit_passive_1.rsinc");

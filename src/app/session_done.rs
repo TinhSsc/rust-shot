@@ -83,7 +83,6 @@ impl App {
             self.hidden = false;
         }
     }
-    include!("session_done_session_done_1.rsinc");
     pub(super) fn output_rows(
         &self,
         outputs: &[recording::OutputResult],
@@ -248,3 +247,5 @@ mod tests {
         assert_eq!(keep_video_selection(area, true), Some(area));
     }
 }
+
+include!("session_done_session_done_1.rsinc");

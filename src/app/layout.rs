@@ -1,7 +1,6 @@
 use super::*;
 use windows_sys::Win32::{Foundation::RECT, UI::WindowsAndMessaging::GetWindowRect};
 impl App {
-    include!("layout_layout_1.rsinc");
     fn hidden_panel_layout(
         &mut self,
         b: Region,
@@ -65,3 +64,5 @@ mod tests {
         assert!(panel_side(800, 420, None));
     }
 }
+
+include!("layout_layout_1.rsinc");

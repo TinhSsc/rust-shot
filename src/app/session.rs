@@ -60,5 +60,3 @@ impl Jobs {
 pub(super) fn hide_when_exclusion_unavailable(excluded: bool, allow_self_capture: bool) -> bool {
     !excluded && !allow_self_capture
 }
-
-include!("session.rsinc");
