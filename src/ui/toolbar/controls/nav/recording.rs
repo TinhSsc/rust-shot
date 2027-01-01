@@ -125,7 +125,7 @@ impl Nav<'_> {
             return self.live_strip(a, &tip);
         }
         let x = self.layout.narrow_pause_x();
-        if self.tool("pause_resume", x, icon, tip, false, true, 1.) {
+        if self.tool("pause_resume", x, icon, &tip, false, true, 1.) {
             cmd = Some(Command::Toggle);
         }
         let stop_x = self.layout.narrow_stop_x();
@@ -170,7 +170,7 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         self.line(94., 1.);
         self.live_audio(a, t);
-        let mut cmd = self.live_transport(t, pause);
+        let mut cmd = self.live_transport(a, t, pause);
         let snap_x = self.layout.live_snap_x();
         if a.processing {
             self.spinner(snap_x, 1.);
@@ -253,7 +253,7 @@ impl Nav<'_> {
         }
     }
 
-    fn live_transport(&mut self, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
+    fn live_transport(&mut self, a: &State, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
         let mut cmd = None;
         let px = self.layout.live_pause_x();
         let toggle = self.slot(px, 82.);
