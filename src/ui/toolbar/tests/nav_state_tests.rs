@@ -516,49 +516,95 @@ fn scope_button_truncates_label_inside_pill_and_keeps_full_tooltip() {
 
 #[test]
 fn record_and_pause_tooltips_include_current_shortcut() {
-    let ctx = Context::default();
-    setup(&ctx);
-    let mut s = State::default();
-    s.prefs.lang = Language::Vi;
-    s.prefs.reduce_motion = true;
-    s.mode = Mode::Video;
-    s.selection = Some(Region::between((0, 0), (320, 180)).unwrap());
-    let _ = frame(&ctx, &mut s, vec![]);
-    assert!(has_tip(&ctx, "Ctrl + Shift + R"), "{:?}", hint_labels(&ctx));
-    let ctl = crate::core::clock::Control::default();
-    ctl.begin();
-    ctl.mark_ready();
-    let mut r = State {
-        mode: Mode::Video,
-        status: Some(ctl.snapshot()),
-        ..Default::default()
+    let record_hints = {
+        let ctx = Context::default();
+        setup(&ctx);
+        let mut s = State::default();
+        s.prefs.lang = Language::Vi;
+        s.prefs.reduce_motion = true;
+        s.mode = Mode::Video;
+        s.selection = Some(Region::between((0, 0), (320, 180)).unwrap());
+        let _ = frame(&ctx, &mut s, vec![]);
+        hint_labels(&ctx)
     };
-    r.prefs.lang = Language::Vi;
-    r.prefs.reduce_motion = true;
-    let _ = frame(&ctx, &mut r, vec![]);
     assert!(
-        has_tip(&ctx, "Tạm dừng · Ctrl + Shift + P"),
-        "{:?}",
-        hint_labels(&ctx)
+        record_hints
+            .iter()
+            .any(|(_, l)| l.contains("Ctrl + Shift + R")),
+        "{record_hints:?}"
     );
-    r.prefs
-        .shortcuts
-        .get_mut(crate::core::shortcuts::Id::Stop)
-        .key = Some("ctrl+shift+q".into());
-    let _ = frame(&ctx, &mut r, vec![]);
-    assert!(
-        has_tip(&ctx, "Dừng · Ctrl + Shift + Q"),
-        "{:?}",
+    let pause_hints = {
+        let ctx = Context::default();
+        setup(&ctx);
+        let ctl = crate::core::clock::Control::default();
+        ctl.begin();
+        ctl.mark_ready();
+        let mut r = State {
+            mode: Mode::Video,
+            status: Some(ctl.snapshot()),
+            ..Default::default()
+        };
+        r.prefs.lang = Language::Vi;
+        r.prefs.reduce_motion = true;
+        let _ = frame(&ctx, &mut r, vec![]);
         hint_labels(&ctx)
+    };
+    assert!(
+        pause_hints
+            .iter()
+            .any(|(_, l)| l.contains("Tạm dừng · Ctrl + Shift + P")),
+        "{pause_hints:?}"
     );
-    r.prefs
-        .shortcuts
-        .get_mut(crate::core::shortcuts::Id::Pause)
-        .enabled = false;
-    let _ = frame(&ctx, &mut r, vec![]);
-    assert!(
-        !has_tip(&ctx, "Ctrl + Shift + P"),
-        "{:?}",
+    let stop_hints = {
+        let ctx = Context::default();
+        setup(&ctx);
+        let ctl = crate::core::clock::Control::default();
+        ctl.begin();
+        ctl.mark_ready();
+        let mut r = State {
+            mode: Mode::Video,
+            status: Some(ctl.snapshot()),
+            ..Default::default()
+        };
+        r.prefs.lang = Language::Vi;
+        r.prefs.reduce_motion = true;
+        r.prefs
+            .shortcuts
+            .get_mut(crate::core::shortcuts::Id::Stop)
+            .key = Some("ctrl+shift+q".into());
+        let _ = frame(&ctx, &mut r, vec![]);
         hint_labels(&ctx)
+    };
+    assert!(
+        stop_hints
+            .iter()
+            .any(|(_, l)| l.contains("Dừng · Ctrl + Shift + Q")),
+        "{stop_hints:?}"
+    );
+    let disabled_hints = {
+        let ctx = Context::default();
+        setup(&ctx);
+        let ctl = crate::core::clock::Control::default();
+        ctl.begin();
+        ctl.mark_ready();
+        let mut r = State {
+            mode: Mode::Video,
+            status: Some(ctl.snapshot()),
+            ..Default::default()
+        };
+        r.prefs.lang = Language::Vi;
+        r.prefs.reduce_motion = true;
+        r.prefs
+            .shortcuts
+            .get_mut(crate::core::shortcuts::Id::Pause)
+            .enabled = false;
+        let _ = frame(&ctx, &mut r, vec![]);
+        hint_labels(&ctx)
+    };
+    assert!(
+        !disabled_hints
+            .iter()
+            .any(|(_, l)| l.contains("Ctrl + Shift + P")),
+        "{disabled_hints:?}"
     );
 }

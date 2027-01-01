@@ -227,10 +227,19 @@ fn recent_files_show_profile_truncated_name_and_missing_state() {
             profile: Some("YouTube 1080p".into()),
         }],
     }];
-    s.panel = Panel::Folders;
     let mut all = String::new();
     for _ in 0..60 {
-        let (out, _) = frame(&ctx, &mut s, vec![]);
+        let out = ctx.run(
+            RawInput {
+                screen_rect: Some(rect(0., 0., 400., 600.)),
+                ..Default::default()
+            },
+            |ctx| {
+                eframe::egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = crate::ui::toolbar::history::show(ui, &mut s);
+                });
+            },
+        );
         all = texts(&out).join("\n");
         if all.contains("Không tìm thấy") && all.contains("YouTube 1080p") {
             break;

@@ -122,7 +122,7 @@ impl Nav<'_> {
             shortcut_suffix(a, crate::core::shortcuts::Id::Pause)
         );
         if self.r.width() >= 396. {
-            return self.live_strip(a, &tip);
+            return self.live_strip(a, pause_label, &tip);
         }
         let x = self.layout.narrow_pause_x();
         if self.tool("pause_resume", x, icon, &tip, false, true, 1.) {
@@ -166,11 +166,11 @@ impl Nav<'_> {
         cmd
     }
 
-    fn live_strip(&mut self, a: &mut State, pause: &str) -> Option<Command> {
+    fn live_strip(&mut self, a: &mut State, pause: &str, pause_tip: &str) -> Option<Command> {
         let t = a.prefs.lang.text();
         self.line(94., 1.);
         self.live_audio(a, t);
-        let mut cmd = self.live_transport(a, t, pause);
+        let mut cmd = self.live_transport(a, t, pause, pause_tip);
         let snap_x = self.layout.live_snap_x();
         if a.processing {
             self.spinner(snap_x, 1.);
