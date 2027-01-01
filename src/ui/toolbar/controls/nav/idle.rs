@@ -110,7 +110,6 @@ impl Nav<'_> {
         let p = self.p;
         let layout = self.layout;
         let mode_at_start = a.mode;
-        let ready = a.can_start();
         let video = mode_at_start == Mode::Video;
         let instant = self.reduce || self.moving;
         let tab_target = if video { 1. } else { 0. };

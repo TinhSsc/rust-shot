@@ -123,21 +123,6 @@ impl Nav<'_> {
             fg,
         }
     }
-    pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
-        self.button_visual(
-            key,
-            r,
-            r,
-            tip,
-            true,
-            false,
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            14,
-            1.,
-        )
-        .clicked
-    }
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn tool(
         &mut self,
