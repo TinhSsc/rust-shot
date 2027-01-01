@@ -37,7 +37,7 @@ impl Nav<'_> {
         }
         let (video, ready) = self.idle_tabs(a);
         let narrow = a.narrow;
-        let x = if narrow { 88. } else { 192. };
+        let x = self.layout.idle_base_x(narrow);
         let photo_countdown = !video && a.countdown.is_some();
         let photo_busy = !video && (a.processing || a.countdown.is_some());
         let photo_loading = !video && a.photo_loading(std::time::Instant::now());
@@ -57,7 +57,7 @@ impl Nav<'_> {
                 extra,
             )
             .or(cmd);
-        let line_x = 288. + self.layout.shift;
+        let line_x = self.layout.line_x();
         if video && !narrow {
             let record_right = self.record_rect(x, extra).right();
             let gap = line_x - record_right;
@@ -65,7 +65,7 @@ impl Nav<'_> {
             if mic_alpha > 0.01
                 && self.tool(
                     "mic",
-                    line_x - 10.,
+                    self.layout.mic_x(),
                     Icon::Mic,
                     a.prefs.lang.text().audio,
                     a.panel == Panel::Audio,
@@ -80,7 +80,7 @@ impl Nav<'_> {
             let alpha = self.layout.alpha(350. + self.layout.shift);
             if alpha > 0.01 {
                 self.line(line_x, alpha);
-                self.utilities(a, 312. + self.layout.shift, alpha);
+                self.utilities(a, self.layout.utilities_x(), alpha);
             }
         }
         let more_alpha = if narrow && !a.folded {
@@ -91,7 +91,7 @@ impl Nav<'_> {
         if more_alpha > 0.01
             && self.tool(
                 "more",
-                self.layout.w - 24.,
+                self.layout.more_x(),
                 Icon::More,
                 a.prefs.lang.text().more,
                 a.panel == Panel::More,
@@ -148,14 +148,21 @@ impl Nav<'_> {
             let x = center + i * step;
             let weight = if i == 0. { 1. - tab_pos } else { tab_pos };
             let c = p.text.lerp_to_gamma(p.blue, (lit * weight).clamp(0., 1.));
-            if !a.starting()
-                && a.countdown.is_none()
-                && self.button(
-                    key,
-                    self.slot(x, size),
-                    if i == 0. { t.drag } else { t.drag_video },
-                )
-            {
+            let enabled = !a.starting() && a.countdown.is_none();
+            let tab_slot = self.slot(x, size);
+            let hit = self.button_visual(
+                key,
+                tab_slot,
+                tab_slot,
+                if i == 0. { t.drag } else { t.drag_video },
+                enabled,
+                false,
+                Color32::TRANSPARENT,
+                Color32::TRANSPARENT,
+                14,
+                1.,
+            );
+            if hit.clicked {
                 a.switch_mode(mode);
                 a.folded = false;
                 a.selecting = true;
@@ -164,15 +171,9 @@ impl Nav<'_> {
             trace::tool(
                 icon,
                 a.selecting && mode == mode_at_start,
-                !a.starting()
-                    && a.countdown.is_none()
-                    && self.interactive(self.slot(x, size), 1., true),
+                enabled && self.interactive(tab_slot, 1., true),
             );
-            let tab_slot = self.slot(x, size);
-            let tab_hovered = self
-                .ui
-                .input(|i| i.pointer.hover_pos())
-                .is_some_and(|pt| tab_slot.contains(pt));
+            let tab_hovered = hit.hovered;
             let instant_icons = self.static_icons || self.moving || self.reduce;
             icon.paint_motion(
                 self.ui,
@@ -198,7 +199,7 @@ impl Nav<'_> {
                 );
             }
         }
-        (video, ready)
+        (a.mode == Mode::Video, a.can_start())
     }
 
     fn selection_strip(&mut self, a: &mut State) -> Option<Command> {
@@ -272,6 +273,7 @@ impl Nav<'_> {
                     "record" => cmd = Some(Command::Start),
                     _ => {
                         a.session_mic = None;
+                        a.session_system = None;
                         a.clear_selection(false);
                         a.selecting = false;
                         a.panel = Panel::None;
@@ -322,19 +324,20 @@ impl Nav<'_> {
                     a.scope_kind,
                     ScopeKind::Window | ScopeKind::Monitor | ScopeKind::Screen
                 );
+            let enabled = !a.starting() && a.countdown.is_none();
             let hit = self.button_visual(
                 "scope",
                 scope,
                 self.slot(x + 25., 32.),
                 t.scope_region,
-                true,
+                enabled,
                 selected,
                 p.well,
                 Color32::TRANSPARENT,
                 14,
                 alpha,
             );
-            if !a.starting() && a.countdown.is_none() && hit.clicked {
+            if hit.clicked {
                 a.panel(Panel::Scope);
             }
             let instant_icons = self.static_icons || self.moving || self.reduce;

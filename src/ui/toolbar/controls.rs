@@ -1,5 +1,5 @@
 use super::*;
-mod nav;
+pub(super) mod nav;
 use nav::{Nav, NavLayout};
 
 fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {

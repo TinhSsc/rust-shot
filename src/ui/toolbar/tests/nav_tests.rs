@@ -238,8 +238,8 @@ fn stable_width_across_photo_and_video() {
         s.processing = false;
     }
     s.narrow = true;
-    assert_eq!(s.target_width(), 396.);
-    click(&ctx, &mut s, 300.);
+    assert_eq!(s.target_width(), 360.);
+    click(&ctx, &mut s, 264.);
     assert_eq!(s.panel, Panel::More);
 }
 

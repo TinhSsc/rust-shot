@@ -138,6 +138,7 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
         let sound = a.session_system.unwrap_or(a.prefs.video.system_audio);
+        let mut cmd = None;
         self.line(94., 1.);
         if self.tool("live-mic", 112., Icon::Mic, t.microphone, mic, true, 1.) {
             a.session_mic = Some(!mic);
@@ -168,7 +169,7 @@ impl Nav<'_> {
         );
         self.text(203., pause, 13., hit.fg);
         if hit.clicked {
-            return Some(Command::Toggle);
+            cmd = Some(Command::Toggle);
         }
         let stop = self.slot(272., 52.);
         let hit = self.button_visual(
@@ -184,13 +185,13 @@ impl Nav<'_> {
             1.,
         );
         self.text(272., t.flow_stop, 13., self.p.on_accent);
-        if hit.clicked {
-            return Some(Command::Stop);
+        if hit.clicked && cmd.is_none() {
+            cmd = Some(Command::Stop);
         }
         if a.processing {
             self.spinner(314., 1.);
-        } else if self.tool("snap", 314., Icon::Camera, t.snap, false, true, 1.) {
-            return Some(Command::Snapshot);
+        } else if self.tool("snap", 314., Icon::Camera, t.snap, false, true, 1.) && cmd.is_none() {
+            cmd = Some(Command::Snapshot);
         }
         if self.tool(
             "scope",
@@ -203,54 +204,57 @@ impl Nav<'_> {
         ) {
             if a.selecting {
                 a.restore_video();
-            } else {
-                return Some(Command::Reset);
+            } else if cmd.is_none() {
+                cmd = Some(Command::Reset);
             }
         }
-        None
+        cmd
     }
 
     fn recording_controls(&mut self, a: &mut State, stopped: bool) -> Option<Command> {
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;
-        let snap_alpha = self.layout.alpha(211.);
-        if snap_alpha > 0.01 {
-            self.line(171., snap_alpha);
-            if a.processing {
-                self.ui.painter().rect_filled(
-                    self.slot(195., 32.),
-                    12,
-                    p.tab_active.gamma_multiply(snap_alpha),
-                );
-                self.spinner(195., snap_alpha);
-            } else if self.tool("snap", 195., Icon::Camera, t.snap, false, true, snap_alpha) {
-                cmd = Some(Command::Snapshot);
+        let saving = stopped && a.failed_video.is_none();
+        if !saving {
+            let snap_alpha = self.layout.alpha(211.);
+            if snap_alpha > 0.01 {
+                self.line(171., snap_alpha);
+                if a.processing {
+                    self.ui.painter().rect_filled(
+                        self.slot(195., 32.),
+                        12,
+                        p.tab_active.gamma_multiply(snap_alpha),
+                    );
+                    self.spinner(195., snap_alpha);
+                } else if self.tool("snap", 195., Icon::Camera, t.snap, false, true, snap_alpha) {
+                    cmd = Some(Command::Snapshot);
+                }
             }
-        }
-        let scope_alpha = self.layout.alpha(247.);
-        if scope_alpha > 0.01
-            && self.tool(
-                "scope",
-                231.,
-                Icon::Maximize,
-                t.scope_region,
-                a.selecting,
-                true,
-                scope_alpha,
-            )
-        {
-            if a.selecting {
-                a.restore_video();
-            } else {
-                cmd = Some(Command::Reset);
+            let scope_alpha = self.layout.alpha(247.);
+            if scope_alpha > 0.01
+                && self.tool(
+                    "scope",
+                    231.,
+                    Icon::Maximize,
+                    t.scope_region,
+                    a.selecting,
+                    true,
+                    scope_alpha,
+                )
+            {
+                if a.selecting {
+                    a.restore_video();
+                } else {
+                    cmd = Some(Command::Reset);
+                }
             }
         }
         let mic_alpha = self.layout.alpha(283.);
         if mic_alpha > 0.01
             && self.tool(
                 "mic",
-                267.,
+                self.layout.recording_mic_x(),
                 Icon::Mic,
                 a.prefs.lang.text().audio,
                 a.panel == Panel::Audio,
@@ -260,9 +264,11 @@ impl Nav<'_> {
         {
             a.panel(Panel::Audio);
         }
-        let utilities_alpha = self.layout.alpha(343.);
-        if utilities_alpha > 0.01 {
-            self.utilities(a, 303. + (self.r.width() - 398.).max(0.), utilities_alpha);
+        if !saving {
+            let utilities_alpha = self.layout.alpha(343.);
+            if utilities_alpha > 0.01 {
+                self.utilities(a, self.layout.recording_utilities_x(), utilities_alpha);
+            }
         }
         cmd
     }
