@@ -96,3 +96,60 @@ fn colours_live_only_in_theme() {
         "hardcoded colours outside theme.rs: {bad:?}"
     );
 }
+
+fn relative_luminance(c: eframe::egui::Color32) -> f32 {
+    let f = |v: u8| {
+        let s = v as f32 / 255.;
+        if s <= 0.03928 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
+}
+
+fn contrast_ratio(a: eframe::egui::Color32, b: eframe::egui::Color32) -> f32 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+#[test]
+fn light_and_dark_palettes_keep_readable_contrast() {
+    use super::*;
+    for dark in [false, true] {
+        let p = palette(dark);
+        assert!(
+            contrast_ratio(p.text, p.surface) >= 7.0,
+            "text dark={dark}: {}",
+            contrast_ratio(p.text, p.surface)
+        );
+        assert!(
+            contrast_ratio(p.muted, p.surface) >= 4.5,
+            "muted dark={dark}: {}",
+            contrast_ratio(p.muted, p.surface)
+        );
+        for (name, c) in [
+            ("blue", p.blue),
+            ("danger", p.danger),
+            ("warning", p.warning),
+            ("pause", p.pause),
+        ] {
+            assert!(
+                contrast_ratio(c, p.surface) >= 3.5,
+                "{name} dark={dark}: {}",
+                contrast_ratio(c, p.surface)
+            );
+        }
+        assert!(
+            contrast_ratio(p.on_danger, p.danger) >= 4.5,
+            "on_danger dark={dark}: {}",
+            contrast_ratio(p.on_danger, p.danger)
+        );
+        assert!(
+            contrast_ratio(p.on_accent, p.blue) >= 4.5,
+            "on_accent dark={dark}: {}",
+            contrast_ratio(p.on_accent, p.blue)
+        );
+    }
+}

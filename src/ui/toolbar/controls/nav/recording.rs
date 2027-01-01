@@ -136,7 +136,7 @@ impl Nav<'_> {
             loading: false,
             error: false,
             tone: NavTone::Danger,
-            radius: 12,
+            radius: theme::CONTROL_RADIUS,
             alpha: 1.,
         });
         if hit.clicked {
@@ -258,7 +258,7 @@ impl Nav<'_> {
             loading: false,
             error: false,
             tone: NavTone::Neutral,
-            radius: 16,
+            radius: theme::BUTTON_RADIUS,
             alpha: 1.,
         });
         self.text(px, pause, 13., hit.fg);
@@ -277,7 +277,7 @@ impl Nav<'_> {
             loading: false,
             error: false,
             tone: NavTone::Danger,
-            radius: 16,
+            radius: theme::BUTTON_RADIUS,
             alpha: 1.,
         });
         self.text(sx, t.flow_stop, 13., hit.fg);

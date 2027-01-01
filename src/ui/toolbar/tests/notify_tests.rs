@@ -123,3 +123,80 @@ fn turning_off_notices_removes_success_but_keeps_errors() {
     assert!(s.notices.iter().all(|n| n.kind != NoticeKind::Success));
     assert!(s.notices.iter().any(|n| n.kind == NoticeKind::Error));
 }
+
+#[test]
+fn notice_rows_show_profile_meta_middle_ellipsis_links_and_full_tooltip() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    let long = format!("A · {}.mp4", "rat-dai-".repeat(25));
+    let path = PathBuf::from("C://Users//Test//Videos//very-long-file-name.mp4");
+    let path2 = PathBuf::from("C://Users//Test//Videos//two.mp4");
+    s.notice_next = 1;
+    s.notices.push(Notice {
+        id: 1,
+        kind: NoticeKind::Success,
+        rows: vec![
+            NoticeRow {
+                label: long,
+                path: Some(path),
+                error: None,
+                retry: None,
+                profile: Some("Video 60 FPS không tiếng".into()),
+                meta: Some("12,3 MB · 00:05".into()),
+            },
+            NoticeRow {
+                label: "B · two.mp4".into(),
+                path: Some(path2),
+                error: None,
+                retry: None,
+                profile: Some("Tùy chỉnh 30 FPS".into()),
+                meta: Some("1,0 MB · 00:05".into()),
+            },
+        ],
+        retry: None,
+        copy_failed: false,
+        save_failed: false,
+        progress: None,
+        ffmpeg: false,
+        shortcuts: false,
+        title: "Đã lưu 2 tệp".into(),
+        message: "00:05".into(),
+        error: false,
+        path: None,
+        image: None,
+        created: Instant::now(),
+        remaining: Duration::from_secs(5),
+        total: Duration::from_secs(5),
+        shown: Duration::ZERO,
+        count: 1,
+        collapsed: false,
+    });
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    let joined = all.join("\n");
+    assert!(joined.contains('…'), "{joined}");
+    assert!(joined.contains(".mp4"), "{joined}");
+    assert!(joined.contains("Video 60 FPS không tiếng"), "{joined}");
+    assert!(joined.contains("12,3 MB · 00:05"), "{joined}");
+    assert!(all.iter().any(|t| t == "Mở"), "{all:?}");
+    assert!(all.iter().any(|t| t == "Mở thư mục"), "{all:?}");
+    let name_rect = out
+        .shapes
+        .iter()
+        .find_map(|sh| match &sh.shape {
+            Shape::Text(t) => {
+                let s: String = t.galley.rows.iter().map(|r| r.text()).collect();
+                (s.contains('…')).then(|| t.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .expect("truncated name");
+    let status = text_rect(&out, s.prefs.lang.text().flow_saved);
+    assert!(
+        name_rect.right() <= status.left() + 0.5,
+        "name {name_rect:?} overlaps status {status:?}"
+    );
+}

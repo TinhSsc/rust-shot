@@ -185,7 +185,11 @@ fn recent_area_description_and_label_show_size_and_kind() {
     let all = texts(&out).join("\n");
     assert!(all.contains("Sử dụng lại vùng trước đó."), "{all}");
     assert!(!all.contains("Toàn màn hình · "), "{all}");
-    assert!(all.contains("Gần đây"), "{all}");
+    let hints = crate::platform::tooltips::take_hints(&ctx);
+    assert!(
+        hints.iter().any(|(_, l)| l.contains("Gần đây")),
+        "{hints:?}"
+    );
 }
 
 #[test]
@@ -255,4 +259,53 @@ fn preflight_panel_lists_sources_outputs_and_file_count() {
     assert!(all.contains("Đầu ra"), "{all}");
     assert!(all.contains("Sẽ tạo 2 tệp"), "{all}");
     assert!(all.contains("30 FPS"), "{all}");
+}
+
+#[test]
+fn hints_only_show_for_enabled_multi_sources_and_profiles() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let area = Region::between((0, 0), (320, 180)).unwrap();
+    let b = Region::between((400, 0), (800, 200)).unwrap();
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.mode = Mode::Video;
+    s.selection = Some(area);
+    s.panel = Panel::Scope;
+    s.prefs.export.draft = drafts(&[("youtube.low", "one")]);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out).join("\n");
+    assert!(
+        !all.contains("Nhiều vùng được thêm vào video ghép"),
+        "{all}"
+    );
+    assert!(!all.contains("Nhiều profile đang bật"), "{all}");
+    s.prefs.export.draft = drafts(&[("youtube.low", "one"), ("youtube.low", "two")]);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out).join("\n");
+    assert!(
+        all.contains("Nhiều profile đang bật: sẽ tạo 2 tệp"),
+        "{all}"
+    );
+    assert!(
+        !all.contains("Nhiều vùng được thêm vào video ghép"),
+        "{all}"
+    );
+    s.prefs.export.draft = drafts(&[("youtube.low", "one")]);
+    s.prefs.video.multi_source = true;
+    s.sources.add(SourceKind::Region, area, None);
+    s.sources.add(SourceKind::Region, b, None);
+    s.selection = Some(b);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out).join("\n");
+    assert!(all.contains("Nhiều vùng được thêm vào video ghép"), "{all}");
+    assert!(!all.contains("Nhiều profile đang bật"), "{all}");
+    s.prefs.lang = Language::En;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out).join("\n");
+    assert!(
+        all.contains("Multiple areas are added to the merged video"),
+        "{all}"
+    );
 }

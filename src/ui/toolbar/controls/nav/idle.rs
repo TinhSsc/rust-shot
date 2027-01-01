@@ -4,6 +4,10 @@ use super::model::{mic_icon, reset_tip, scope_icon, scope_label, scope_tip, NavT
 use super::Nav;
 use super::NavLayout;
 
+/// Label starts after the 20px icon and stops before the chevron at x+81.
+pub(in crate::ui::toolbar) const SCOPE_TEXT_X: f32 = 42.;
+pub(in crate::ui::toolbar) const SCOPE_TEXT_MAX_W: f32 = 29.;
+
 pub(super) struct ActionFlags {
     pub(super) ready: bool,
     pub(super) photo_busy: bool,
@@ -131,9 +135,24 @@ impl Nav<'_> {
         let center = 25. + 29. * expand;
         let size = 32. + 52. * expand;
         let pill_x = center + tab_pos * step;
+        let group_left = center - size * 0.5;
+        let group_right = center + step + size * 0.5;
+        let group = Rect::from_center_size(
+            self.at((group_left + group_right) * 0.5),
+            vec2(group_right - group_left, 32.),
+        );
+        self.ui
+            .painter()
+            .rect_filled(group, theme::PILL_RADIUS, p.well.gamma_multiply(0.5));
+        self.ui.painter().rect_stroke(
+            group,
+            theme::PILL_RADIUS,
+            Stroke::new(1_f32, p.edge.gamma_multiply(0.6)),
+            StrokeKind::Inside,
+        );
         self.ui.painter().rect_filled(
             self.slot(pill_x, size).expand2(vec2(0., expand)),
-            17,
+            theme::PILL_RADIUS,
             p.tab_active,
         );
         for (i, mode, icon, label, tip, key) in [
@@ -154,7 +173,7 @@ impl Nav<'_> {
                 loading: false,
                 error: false,
                 tone: NavTone::Neutral,
-                radius: 14,
+                radius: theme::CONTROL_RADIUS,
                 alpha: 1.,
             });
             let c = if !enabled {
@@ -277,11 +296,19 @@ impl Nav<'_> {
             loading: false,
             error: a.source_missing,
             tone: NavTone::Neutral,
-            radius: 14,
+            radius: theme::CONTROL_RADIUS,
             alpha,
         });
         if hit.clicked {
             a.panel(Panel::Scope);
+        }
+        if !selected && alpha > 0.01 {
+            self.ui.painter().rect_stroke(
+                scope.shrink(0.5),
+                theme::CONTROL_RADIUS,
+                Stroke::new(1_f32, self.p.edge.gamma_multiply(0.7 * alpha)),
+                StrokeKind::Inside,
+            );
         }
         let instant_icons = self.static_icons || self.moving || self.reduce;
         kind.paint_motion(
@@ -296,7 +323,21 @@ impl Nav<'_> {
             instant_icons,
         );
         if labelled {
-            self.text(x + 51., &scope_label(a, t), 13., hit.fg);
+            let max_w = SCOPE_TEXT_MAX_W;
+            let mut job = eframe::egui::text::LayoutJob::simple_singleline(
+                scope_label(a, t),
+                theme::strong(13.),
+                hit.fg,
+            );
+            job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(max_w);
+            let galley = self.ui.painter().layout_job(job);
+            let clip = self.slot(x + 47., 86.);
+            let painter = self.ui.painter().with_clip_rect(clip);
+            painter.galley(
+                pos2(x + SCOPE_TEXT_X, clip.center().y - galley.size().y * 0.5),
+                galley,
+                hit.fg,
+            );
         }
         Icon::ChevronDown.paint_motion(
             self.ui,

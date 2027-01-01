@@ -45,12 +45,16 @@ fn multi_result_card_lists_every_file_and_grows() {
                 path: Some(std::path::PathBuf::from("one.mp4")),
                 error: None,
                 retry: None,
+                profile: None,
+                meta: None,
             },
             NoticeRow {
                 label: "B · two.mp4".into(),
                 path: None,
                 error: Some("disk full".into()),
                 retry: None,
+                profile: None,
+                meta: None,
             },
         ],
         save_failed: false,
@@ -100,6 +104,8 @@ fn session_retry_multiple_failures_offers_one_action() {
             path: None,
             error: Some("disk full".into()),
             retry: Some("session-a".into()),
+            profile: None,
+            meta: None,
         });
     }
     s.notices.push(n);

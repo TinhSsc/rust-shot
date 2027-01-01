@@ -272,6 +272,23 @@ fn preflight_section(ui: &mut Ui, a: &State) {
                     .size(12.)
                     .color(p.text),
             );
+            if pf.sources.len() > 1 {
+                ui.label(
+                    RichText::new(t.hint_multi_sources)
+                        .size(11.5)
+                        .color(p.muted),
+                );
+            }
+            if pf.files > 1 {
+                ui.label(
+                    RichText::new(format!(
+                        "{} {} {}",
+                        t.hint_multi_profiles, pf.files, t.files
+                    ))
+                    .size(11.5)
+                    .color(p.muted),
+                );
+            }
         }
         None => {
             ui.label(RichText::new(t.preflight_failed).size(11.5).color(p.muted));

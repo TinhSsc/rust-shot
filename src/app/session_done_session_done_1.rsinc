@@ -82,7 +82,7 @@ impl App {
                 let partial = !full_success;
                 let previous_notice = self.bar.notice_next;
                 self.notice(title, message, partial, saved_paths.first().cloned(), None);
-                let rows = self.output_rows(&out.outputs, retry.as_deref());
+                let rows = self.output_rows(&out.outputs, retry.as_deref(), v.plan.as_ref(), elapsed);
                 if let Some(notice) = self
                     .bar
                     .notices

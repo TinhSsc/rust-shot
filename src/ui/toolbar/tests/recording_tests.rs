@@ -394,3 +394,28 @@ fn exporting_stage_shows_exporting_label_instead_of_saving() {
     assert!(labels.iter().any(|x| x == "Đang xuất"), "{labels:?}");
     assert!(!labels.iter().any(|x| x == "Đang lưu"), "{labels:?}");
 }
+
+#[test]
+fn recording_and_idle_actions_keep_distinct_labels_without_overlap() {
+    for lang in [crate::i18n::Language::Vi, crate::i18n::Language::En] {
+        let ctx = Context::default();
+        setup(&ctx);
+        let t = *lang.text();
+        let ctl = crate::core::clock::Control::default();
+        ctl.begin();
+        ctl.mark_ready();
+        let mut s = State {
+            mode: Mode::Video,
+            status: Some(ctl.snapshot()),
+            ..Default::default()
+        };
+        s.prefs.lang = lang;
+        s.prefs.reduce_motion = true;
+        let (out, _) = frame(&ctx, &mut s, vec![]);
+        let pause = text_rect(&out, t.pause);
+        let stop = text_rect(&out, t.flow_stop);
+        assert!(!pause.intersects(stop), "{lang:?}: {pause:?} {stop:?}");
+        assert!(pause.right() <= stop.left());
+        assert!(stop.right() <= 850.);
+    }
+}

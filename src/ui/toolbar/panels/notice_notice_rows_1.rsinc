@@ -43,7 +43,7 @@ pub(crate) fn notice_rows(
         Id::new(("session", id)),
         pos2(left + 10., top + 22.),
         color,
-        19.,
+        theme::STATUS_ICON,
         ui.style().animation_time <= 0.,
     );
     let header = rect(left + 28., top + 6., card.width() - 88., 60.);
@@ -88,7 +88,7 @@ pub(crate) fn notice_rows(
             for (i, row) in rows.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     ui.horizontal(|ui| {
-                        ui.set_min_height(37.);
+                        ui.set_min_height(38.);
                         let (status, color) = if row.error.is_some() && row.path.is_some() {
                             (t.missing_sound, p.warning)
                         } else if row.error.is_some() {
@@ -96,20 +96,49 @@ pub(crate) fn notice_rows(
                         } else {
                             (t.flow_saved, p.blue)
                         };
+                        let status_w = ui
+                            .painter()
+                            .layout_no_wrap(status.to_owned(), FontId::proportional(13.), color)
+                            .size()
+                            .x;
                         let tip = row
                             .error
                             .clone()
                             .or_else(|| row.path.as_ref().map(|p| p.display().to_string()))
                             .unwrap_or_default();
-                        ui.add_sized(
-                            [(ui.available_width() - 180.).max(60.), 34.],
-                            eframe::egui::Label::new(&row.label).truncate(),
-                        )
-                        .on_hover_text(tip);
+                        let name_w = (ui.available_width() - status_w - 140.).max(60.);
+                        let font = theme::strong(13.);
+                        let name = fit_middle(ui, &row.label, name_w, font.clone());
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.;
+                            ui.add_sized(
+                                [name_w, 18.],
+                                eframe::egui::Label::new(RichText::new(name).font(font))
+                                    .truncate(),
+                            )
+                            .on_hover_text(tip.clone());
+                            let detail = [row.profile.clone(), row.meta.clone()]
+                                .into_iter()
+                                .flatten()
+                                .collect::<Vec<_>>()
+                                .join(" · ");
+                            if !detail.is_empty() {
+                                ui.add_sized(
+                                    [name_w, 14.],
+                                    eframe::egui::Label::new(
+                                        RichText::new(detail).size(11.).color(p.muted),
+                                    )
+                                    .truncate(),
+                                );
+                            }
+                        });
                         ui.colored_label(color, status);
                         if let Some(path) = &row.path {
                             if ui.link(t.open_path).clicked() {
                                 cmd = Some(Command::Open(path.clone()));
+                            }
+                            if ui.link(t.flow_files).clicked() {
+                                cmd = Some(Command::Reveal(path.clone()));
                             }
                             icon_menu_button(ui, Icon::More, t.more, 15., |ui| {
                                 if ui.button(t.copy_path).clicked() {
@@ -129,7 +158,7 @@ pub(crate) fn notice_rows(
     let mut action_x = left;
     if let Some(session) = rows.iter().find_map(|row| row.retry.as_ref()) {
         let r = rect(action_x, card.bottom() - 44., 112., 32.);
-        ui.painter().rect_filled(r, 10, p.blue);
+        ui.painter().rect_filled(r, theme::ROW_RADIUS, p.blue);
         ui.painter().text(
             r.center(),
             Align2::CENTER_CENTER,
@@ -150,7 +179,7 @@ pub(crate) fn notice_rows(
         } else {
             t.flow_files
         };
-        ui.painter().rect_filled(r, 16, p.tab_active);
+        ui.painter().rect_filled(r, theme::BUTTON_RADIUS, p.tab_active);
         ui.painter().text(
             r.center(),
             Align2::CENTER_CENTER,

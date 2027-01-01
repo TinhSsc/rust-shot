@@ -77,7 +77,7 @@ impl Nav<'_> {
             loading: loading && !countdown,
             error: false,
             tone,
-            radius: 18,
+            radius: theme::ACTION_RADIUS,
             alpha: layout_alpha,
         });
         let cmd = if hit.clicked { action } else { None };
