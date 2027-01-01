@@ -82,6 +82,13 @@ pub struct State {
     pub keyboard_resize: bool,
     pub photo_draft: Option<Region>,
     pub audio_test: crate::platform::audio::AudioTest,
+    pub mic_missing: bool,
+    pub mic_error: bool,
+    pub system_missing: bool,
+    pub system_error: bool,
+    pub audio_level_mic: f32,
+    pub audio_flash: Option<(bool, f64)>,
+    pub source_missing: bool,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};

@@ -284,41 +284,43 @@ fn keyboard_tab_focuses_buttons() {
 }
 
 #[test]
-fn labelled_tab_has_active_background_only_while_selecting() {
+fn tab_highlight_follows_current_mode() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State {
-        selecting: true,
+        selecting: false,
         ..Default::default()
     };
     s.prefs.reduce_motion = true;
-    let bg = theme::palette(false).tab_active;
+    let p = theme::palette(false);
     let has_bg = |out: &FullOutput, x: f32| {
         out.shapes.iter().any(|sh| {
             matches!(&sh.shape, Shape::Rect(rc)
-                if rc.fill == bg && rc.rect.contains(pos2(x, HEIGHT / 2.)))
+                if rc.fill == p.tab_active && rc.rect.contains(pos2(x, HEIGHT / 2.)))
         })
     };
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(has_bg(&out, 20.), "photo tab carries the active wash");
+    assert!(has_bg(&out, 20.), "photo tab stays selected by mode");
     assert!(
         !has_bg(&out, 140.),
-        "video tab has no wash while photo is active"
+        "video tab is not selected in photo mode"
     );
     s.mode = Mode::Video;
     let (out, _) = frame(&ctx, &mut s, vec![]);
     assert!(has_bg(&out, 140.), "video tab carries the active wash");
     assert!(!has_bg(&out, 20.), "photo tab loses the wash");
-    s.selecting = false;
+    s.selecting = true;
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    assert!(!has_bg(&out, 20.), "idle photo tab loses the wash");
-    assert!(!has_bg(&out, 140.), "idle video tab loses the wash");
-    let text = theme::palette(false).text;
+    assert!(has_bg(&out, 140.), "selecting keeps video tab selected");
+    assert!(
+        !has_bg(&out, 20.),
+        "photo tab stays unselected while selecting"
+    );
     assert!(out
         .shapes
         .iter()
         .any(|sh| matches!(&sh.shape, Shape::Text(t)
-        if t.galley.text().contains("Video") && t.fallback_color == text)));
+        if t.galley.text().contains("Ảnh") && t.fallback_color == p.text)));
 }
 
 fn frame_at(

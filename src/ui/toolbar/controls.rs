@@ -32,6 +32,7 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
         static_buttons: motion_reduced || !a.prefs.effects.buttons,
         static_icons: motion_reduced || !a.prefs.effects.icons,
         moving: a.moving_nav,
+        row: 0,
         layout: NavLayout::new(r.width(), a.narrow),
     };
     let tip = if a.prefs.on_close == crate::settings::preferences::CloseAction::Quit {

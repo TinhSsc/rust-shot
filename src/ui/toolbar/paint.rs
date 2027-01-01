@@ -99,7 +99,8 @@ pub(crate) fn reset_animation(ctx: &Context) {
         d.remove::<NavTween>(Id::new("panel.tween"));
         d.remove::<NavTween>(Id::new("nav.tab.pos"));
         d.remove::<NavTween>(Id::new("nav.tab.lit"));
-        d.remove::<NavTween>(Id::new("nav.fold"));
+        d.remove::<NavTween>(Id::new(("nav.fold", 0)));
+        d.remove::<NavTween>(Id::new(("nav.fold", 1)));
         d.remove::<PanelPaint>(Id::new("panel-paint"));
         d.remove::<PanelSize>(Id::new("panel-size"));
     });
