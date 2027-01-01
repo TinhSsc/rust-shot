@@ -185,7 +185,11 @@ fn recent_area_description_and_label_show_size_and_kind() {
     let all = texts(&out).join("\n");
     assert!(all.contains("Sử dụng lại vùng trước đó."), "{all}");
     assert!(!all.contains("Toàn màn hình · "), "{all}");
-    assert!(all.contains("Gần đây"), "{all}");
+    let hints = crate::platform::tooltips::take_hints(&ctx);
+    assert!(
+        hints.iter().any(|(_, l)| l.contains("Gần đây")),
+        "{hints:?}"
+    );
 }
 
 #[test]

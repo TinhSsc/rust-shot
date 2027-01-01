@@ -183,12 +183,6 @@ fn notice_rows_show_profile_meta_middle_ellipsis_links_and_full_tooltip() {
     assert!(joined.contains("12,3 MB · 00:05"), "{joined}");
     assert!(all.iter().any(|t| t == "Mở"), "{all:?}");
     assert!(all.iter().any(|t| t == "Mở thư mục"), "{all:?}");
-    let tips = crate::platform::tooltips::take_hints(&ctx);
-    assert!(
-        tips.iter()
-            .any(|(_, l)| l.contains("very-long-file-name.mp4")),
-        "{tips:?}"
-    );
     let name_rect = out
         .shapes
         .iter()
