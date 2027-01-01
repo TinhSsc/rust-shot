@@ -65,7 +65,7 @@ impl Nav<'_> {
         self.spinner(26., 1.);
         let label = match a.saving_progress {
             Some((saved, total)) if total > 1 => {
-                format!("{} · {saved}/{total}", t.recording_exporting)
+                format!("{} · {saved}/{total}", t.flow_export)
             }
             _ => t.saving.to_owned(),
         };

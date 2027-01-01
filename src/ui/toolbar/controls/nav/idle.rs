@@ -136,9 +136,9 @@ impl Nav<'_> {
             17,
             p.tab_active,
         );
-        for (i, mode, icon, tip, key) in [
-            (0., Mode::Photo, Icon::Camera, t.photo, "photo"),
-            (1., Mode::Video, Icon::Video, t.video, "video"),
+        for (i, mode, icon, label, tip, key) in [
+            (0., Mode::Photo, Icon::Camera, t.photo, t.drag, "photo"),
+            (1., Mode::Video, Icon::Video, t.video, t.drag_video, "video"),
         ] {
             let x = center + i * step;
             let weight = if i == 0. { 1. - tab_pos } else { tab_pos };
@@ -192,7 +192,7 @@ impl Nav<'_> {
                 painter.text(
                     self.at(x + 11. * expand),
                     Align2::CENTER_CENTER,
-                    tip,
+                    label,
                     theme::strong(14.),
                     c.gamma_multiply(label_t),
                 );
@@ -233,7 +233,13 @@ impl Nav<'_> {
                     ScopeKind::Window | ScopeKind::Monitor | ScopeKind::Screen | ScopeKind::Recent
                 );
             let enabled = !a.starting() && a.countdown.is_none();
-            let tip = scope_tip(a, t);
+            let mut tip = scope_tip(a, t);
+            if a.scope_kind == ScopeKind::Region {
+                tip = format!("{tip} · {}", t.drag_to_define_the_area);
+            }
+            if a.source_missing {
+                tip = format!("{tip} · {}", t.source_missing);
+            }
             let hit = self.button(ButtonSpec {
                 key: "scope",
                 rect: scope,
