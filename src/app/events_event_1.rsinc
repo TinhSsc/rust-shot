@@ -69,6 +69,7 @@ impl App {
                 Action::Stop => self.stop_video(),
                 Action::Quit => self.window_action(lifecycle::WindowAction::RequestExit),
                 Action::Captured(id, area) => {
+                    self.restore_after_photo_capture();
                     if self.jobs.photos.get(&id) == Some(&area)
                         && self.feedback.last_photo.is_none_or(|last| id > last)
                     {

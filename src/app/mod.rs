@@ -92,6 +92,8 @@ pub struct App {
     tray_ok: bool,
     hotkey_show_ok: bool,
     was_visible_before_lock: bool,
+    capture_ui_hidden: bool,
+    capture_restore_visible: bool,
 }
 
 impl App {

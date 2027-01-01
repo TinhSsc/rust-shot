@@ -22,6 +22,7 @@ impl App {
                         .count()
                     >= 4)
             {
+                self.restore_after_photo_capture();
                 self.error(self.bar.prefs.lang.text().four_pending_images.into());
                 return;
             }
@@ -91,6 +92,10 @@ impl App {
             {
                 self.hide();
             }
+            let toolbar_hwnd = self.shell.bus.hwnd;
+            let toolbar_hidden = !video
+                && self.bar.capture_clean
+                && photo_capture_hides_toolbar(self.bar.prefs.allow_self_capture);
             std::thread::spawn(move || {
                 unsafe {
                     windows_sys::Win32::Graphics::Dwm::DwmFlush();
@@ -226,6 +231,7 @@ impl App {
                         }
                     }
                 } else {
+                    wait_for_clean_composite(toolbar_hidden, toolbar_hwnd);
                     let captured = match window {
                         Some(hwnd) => capture::screenshot_window(hwnd, r, t),
                         None => capture::screenshot(r, t),

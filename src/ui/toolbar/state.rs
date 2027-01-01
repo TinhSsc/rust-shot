@@ -1,6 +1,7 @@
 use super::kinds::*;
 use super::paint::{
-    animated_panel, animated_row_width, panel_instant, PanelKey, PanelPaint, PanelSize,
+    animated_panel, animated_row_width, clear_panel_capture, panel_instant, PanelKey, PanelPaint,
+    PanelSize,
 };
 use super::{overlay_windows_detailed, shortcuts, Failure};
 use crate::core::clock::Snapshot;
@@ -89,6 +90,7 @@ pub struct State {
     pub audio_level_mic: f32,
     pub audio_flash: Option<(bool, f64)>,
     pub source_missing: bool,
+    pub capture_clean: bool,
 }
 pub(crate) use crate::core::layout::CLOSE_SLOT;
 pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
