@@ -126,7 +126,5 @@ mod recording;
 mod strip;
 pub(in crate::ui::toolbar) use base::gear_angle;
 pub(crate) use base::record_tip;
-pub(in crate::ui::toolbar) use model::{
-    fold_tip, mic_icon, mic_tip, reset_tip, resolve_state, scope_icon, scope_label, scope_tip,
-    system_icon, system_tip, NavState, NavTone, NavVisual,
-};
+#[cfg(test)]
+pub(in crate::ui::toolbar) use model::{mic_icon, resolve_state, system_icon, NavState};

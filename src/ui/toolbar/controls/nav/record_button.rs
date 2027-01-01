@@ -13,7 +13,6 @@ impl Nav<'_> {
         extra: f32,
     ) -> Option<Command> {
         let t = a.prefs.lang.text();
-        let p = self.p;
         let ActionFlags {
             ready,
             photo_busy,

@@ -1,15 +1,13 @@
 use super::super::super::motion;
 use super::super::super::*;
-use super::model::{fold_tip, resolve_state, NavState, NavTone};
+use super::model::{fold_tip, resolve_state, NavTone};
 use super::Nav;
 
 pub(super) struct ButtonHit {
     pub(super) clicked: bool,
     pub(super) hovered: bool,
-    pub(super) pressed: bool,
     pub(super) fg: Color32,
     pub(super) icon: Color32,
-    pub(super) state: NavState,
 }
 
 pub(super) struct ButtonSpec<'a> {
@@ -118,10 +116,8 @@ impl Nav<'_> {
         ButtonHit {
             clicked,
             hovered,
-            pressed,
             fg,
             icon,
-            state,
         }
     }
     #[allow(clippy::too_many_arguments)]

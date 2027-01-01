@@ -209,7 +209,6 @@ impl Nav<'_> {
         ready: bool,
     ) -> Option<Command> {
         let t = a.prefs.lang.text();
-        let p = self.p;
         let mut cmd = None;
         let alpha = if photo_busy {
             0.

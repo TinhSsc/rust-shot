@@ -157,7 +157,7 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         self.line(94., 1.);
         self.live_audio(a, t);
-        let mut cmd = self.live_transport(a, t, pause);
+        let mut cmd = self.live_transport(t, pause);
         let snap_x = self.layout.live_snap_x();
         if a.processing {
             self.spinner(snap_x, 1.);
@@ -240,12 +240,7 @@ impl Nav<'_> {
         }
     }
 
-    fn live_transport(
-        &mut self,
-        a: &mut State,
-        t: &crate::i18n::Text,
-        pause: &str,
-    ) -> Option<Command> {
+    fn live_transport(&mut self, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
         let mut cmd = None;
         let px = self.layout.live_pause_x();
         let toggle = self.slot(px, 82.);
