@@ -427,7 +427,7 @@ pub(crate) fn recent_area(a: &State) -> Option<Region> {
 
 pub(crate) fn area_description(r: Region, t: &crate::i18n::Text) -> String {
     let monitors = super::platform_monitors();
-    let full = monitors.iter().any(|m| *m == r) || r == super::platform_screen();
+    let full = monitors.contains(&r) || r == super::platform_screen();
     let kind = if full { t.screen } else { t.flow_short };
     format!("{kind} · {}×{}", r.w, r.h)
 }
@@ -439,7 +439,7 @@ pub(crate) fn source_kind_label(
 ) -> String {
     use crate::core::source::SourceKind;
     let monitors = super::platform_monitors();
-    if monitors.iter().any(|m| *m == area) || area == super::platform_screen() {
+    if monitors.contains(&area) || area == super::platform_screen() {
         return t.screen.to_owned();
     }
     match kind {
