@@ -183,20 +183,23 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.scope_sub = Some(ScopeKind::Monitor);
     }
     let recent = recent_area(a);
-    let recent_tip = if recent.is_some() {
-        a.prefs.lang.text().most_recent
-    } else {
-        a.prefs.lang.text().no_recent_area_yet
+    let recent_desc = match recent {
+        Some(r) => area_description(r, t),
+        None => t.reuse_the_previous_area.to_owned(),
+    };
+    let recent_tip = match recent {
+        Some(r) => format!("{} · {}×{} · ({}, {})", t.most_recent, r.w, r.h, r.x, r.y),
+        None => t.no_recent_area_yet.to_owned(),
     };
     if scope_desc_row(
         ui,
         &p,
         Icon::History,
         a.prefs.lang.text().most_recent,
-        a.prefs.lang.text().reuse_the_previous_area,
+        &recent_desc,
         a.scope_kind == ScopeKind::Recent,
         recent.is_some(),
-        recent_tip,
+        &recent_tip,
     ) {
         a.scope_kind = ScopeKind::Recent;
         a.scope_sub = None;
@@ -224,7 +227,86 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         ui.separator();
         source_list(ui, a);
     }
+    preflight_section(ui, a);
     cmd
+}
+
+fn preflight_section(ui: &mut Ui, a: &State) {
+    if a.mode != Mode::Video || (a.selection.is_none() && a.sources.selected().is_none()) {
+        return;
+    }
+    let p = theme::panels(ui);
+    let t = a.prefs.lang.text();
+    ui.separator();
+    ui.label(RichText::new(t.preflight_title).strong().size(12.));
+    match a.preflight() {
+        Some(pf) => {
+            for s in &pf.sources {
+                ui.add(
+                    Label::new(
+                        RichText::new(format!(
+                            "{} · {} · {}×{}",
+                            s.label, s.kind, s.area.w, s.area.h
+                        ))
+                        .size(12.),
+                    )
+                    .truncate(),
+                );
+            }
+            ui.label(RichText::new(t.preflight_outputs).size(11.5).color(p.muted));
+            for o in &pf.outputs {
+                let audio = if o.audio { t.audio } else { t.no_audio_short };
+                ui.add(
+                    Label::new(
+                        RichText::new(format!(
+                            "{} · {}×{} · {} FPS · {}",
+                            o.name, o.width, o.height, o.fps, audio
+                        ))
+                        .size(12.),
+                    )
+                    .truncate(),
+                );
+            }
+            ui.label(
+                RichText::new(format!("{} {} {}", t.preflight_files, pf.files, t.files))
+                    .size(12.)
+                    .color(p.text),
+            );
+        }
+        None => {
+            ui.label(RichText::new(t.preflight_failed).size(11.5).color(p.muted));
+        }
+    }
+}
+
+pub(crate) fn replace_source(a: &mut State, id: u64, area: Region) -> bool {
+    if a.selection.is_none() {
+        return false;
+    }
+    let Some(current) = a
+        .sources
+        .sources
+        .iter()
+        .find(|s| s.id == id)
+        .map(|s| s.area)
+    else {
+        return false;
+    };
+    if current == area {
+        return false;
+    }
+    let identity = a.selection_window.map(|id| id.to_string());
+    let previous = a.sources.selected;
+    if !a.sources.select(id) {
+        return false;
+    }
+    let changed = a.sources.update_selected_source(area, identity);
+    if changed {
+        sync_selected_source(a);
+    } else {
+        a.sources.selected = previous;
+    }
+    changed
 }
 
 fn source_list(ui: &mut Ui, a: &mut State) {
@@ -239,7 +321,7 @@ fn source_list(ui: &mut Ui, a: &mut State) {
         );
     });
     let instant = ui.style().animation_time <= 0.;
-    let rows: Vec<(u64, String, Region, bool)> = a
+    let rows: Vec<(u64, String, Region, bool, crate::core::source::SourceKind)> = a
         .sources
         .sources
         .iter()
@@ -249,21 +331,46 @@ fn source_list(ui: &mut Ui, a: &mut State) {
                 s.label.clone(),
                 s.area,
                 a.sources.selected == Some(s.id),
+                s.kind,
             )
         })
         .collect();
     let mut select = None;
     let mut remove = None;
-    for (id, label, area, selected) in rows {
+    let mut replace = None;
+    for (id, label, area, selected, kind) in rows {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::hover());
-        let b = interactive_row(ui, &p, r, t.remove_source, selected);
+        let b = interactive_row(ui, &p, r, t.select_source, selected);
+        let kind_label = source_kind_label(kind, area, t);
         ui.painter().text(
             pos2(r.left() + 12., r.center().y),
             Align2::LEFT_CENTER,
-            format!("{label}   {}×{}   ({}, {})", area.w, area.h, area.x, area.y),
+            format!(
+                "{label}   {}×{}   ({}, {})   · {kind_label}",
+                area.w, area.h, area.x, area.y
+            ),
             FontId::proportional(12.5),
             if selected { p.text } else { p.muted },
         );
+        if let Some(new_area) = a.selection.filter(|r| *r != area) {
+            let swap = Rect::from_center_size(pos2(r.right() - 42., r.center().y), vec2(24., 24.));
+            let sb = ui.interact(swap, ui.id().with(("replace-source", id)), Sense::click());
+            Icon::Reset.paint_motion(
+                ui,
+                sb.id,
+                swap.center(),
+                if sb.hovered() { p.text } else { p.muted },
+                13.,
+                sb.hovered(),
+                sb.clicked(),
+                0.,
+                instant,
+            );
+            crate::platform::tooltips::describe(ui, swap, t.replace_source);
+            if sb.clicked() {
+                replace = Some((id, new_area));
+            }
+        }
         let trash = Rect::from_center_size(pos2(r.right() - 16., r.center().y), vec2(24., 24.));
         let tb = ui.interact(trash, ui.id().with(("remove-source", id)), Sense::click());
         Icon::Trash.paint_motion(
@@ -277,19 +384,29 @@ fn source_list(ui: &mut Ui, a: &mut State) {
             0.,
             instant,
         );
+        crate::platform::tooltips::describe(ui, trash, t.remove_source);
         if tb.clicked() {
             remove = Some(id);
         } else if b.clicked() {
             select = Some(id);
         }
     }
-    if let Some(id) = remove {
+    if let Some((id, area)) = replace {
+        replace_source(a, id, area);
+    } else if let Some(id) = remove {
         a.sources.remove(id);
         sync_selected_source(a);
     } else if let Some(id) = select {
         if a.sources.select(id) {
             sync_selected_source(a);
         }
+    }
+    if a.sources.len() > 1 {
+        ui.label(
+            RichText::new(format!("{} {}", t.sources_kept, a.sources.len()))
+                .size(11.5)
+                .color(p.warning),
+        );
     }
 }
 
@@ -301,11 +418,36 @@ fn sync_selected_source(a: &mut State) {
         .and_then(|id| id.parse::<u64>().ok());
 }
 
-fn recent_area(a: &State) -> Option<Region> {
+pub(crate) fn recent_area(a: &State) -> Option<Region> {
     a.selection.or(a.prefs.area).filter(|r| {
         let monitors = super::platform_monitors();
         monitors.is_empty() || monitors.iter().any(|m| r.intersection(*m) == Some(*r))
     })
+}
+
+pub(crate) fn area_description(r: Region, t: &crate::i18n::Text) -> String {
+    let monitors = super::platform_monitors();
+    let full = monitors.contains(&r) || r == super::platform_screen();
+    let kind = if full { t.screen } else { t.flow_short };
+    format!("{kind} · {}×{}", r.w, r.h)
+}
+
+pub(crate) fn source_kind_label(
+    kind: crate::core::source::SourceKind,
+    area: Region,
+    t: &crate::i18n::Text,
+) -> String {
+    use crate::core::source::SourceKind;
+    let monitors = super::platform_monitors();
+    if monitors.contains(&area) || area == super::platform_screen() {
+        return t.screen.to_owned();
+    }
+    match kind {
+        SourceKind::Window => t.scope_window.to_owned(),
+        SourceKind::Screen => t.screen.to_owned(),
+        SourceKind::Monitor => t.display.to_owned(),
+        SourceKind::Region | SourceKind::Recent => t.flow_short.to_owned(),
+    }
 }
 
 fn scope_submenu(ui: &mut Ui, a: &mut State) -> Option<Command> {

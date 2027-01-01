@@ -160,24 +160,28 @@ pub(in crate::ui::toolbar) fn scope_icon(a: &State) -> Icon {
     }
 }
 
-pub(in crate::ui::toolbar) fn scope_label(a: &State, t: &crate::i18n::Text) -> &'static str {
+pub(in crate::ui::toolbar) fn scope_label(a: &State, t: &crate::i18n::Text) -> String {
     if a.multi_region() && a.sources.len() > 1 {
-        return t.scope_multi;
+        return t.scope_multi.to_owned();
     }
     match a.scope_kind {
-        ScopeKind::Region => t.flow_short,
-        ScopeKind::Window => t.scope_window,
-        ScopeKind::Screen => t.screen,
-        ScopeKind::Monitor => t.scope_monitor,
-        ScopeKind::Recent => t.recent,
+        ScopeKind::Region => t.flow_short.to_owned(),
+        ScopeKind::Window => t.scope_window.to_owned(),
+        ScopeKind::Screen => t.screen.to_owned(),
+        ScopeKind::Monitor => t.scope_monitor.to_owned(),
+        ScopeKind::Recent => match crate::ui::toolbar::panels::recent_area(a) {
+            Some(r) => crate::ui::toolbar::panels::area_description(r, t),
+            None => t.recent.to_owned(),
+        },
     }
 }
 
 pub(in crate::ui::toolbar) fn scope_tip(a: &State, t: &crate::i18n::Text) -> String {
     let source = scope_label(a, t);
+    let detailed = a.scope_kind == ScopeKind::Recent && !(a.multi_region() && a.sources.len() > 1);
     match a.bar_source() {
-        Some(r) => format!("{source} · {}×{} · {}", r.w, r.h, t.scope_choose),
-        None => format!("{source} · {}", t.scope_choose),
+        Some(r) if !detailed => format!("{source} · {}×{} · {}", r.w, r.h, t.scope_choose),
+        _ => format!("{source} · {}", t.scope_choose),
     }
 }
 

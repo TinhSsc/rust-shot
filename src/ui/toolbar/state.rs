@@ -109,5 +109,25 @@ pub enum Phase {
     Saving,
     Exporting,
 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreflightSource {
+    pub label: String,
+    pub kind: String,
+    pub area: Region,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreflightOutput {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub audio: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Preflight {
+    pub sources: Vec<PreflightSource>,
+    pub outputs: Vec<PreflightOutput>,
+    pub files: usize,
+}
 
 include!("state.rsinc");
