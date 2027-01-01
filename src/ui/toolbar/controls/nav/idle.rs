@@ -296,7 +296,7 @@ impl Nav<'_> {
             instant_icons,
         );
         if labelled {
-            self.text(x + 51., scope_label(a, t), 13., hit.fg);
+            self.text(x + 51., &scope_label(a, t), 13., hit.fg);
         }
         Icon::ChevronDown.paint_motion(
             self.ui,

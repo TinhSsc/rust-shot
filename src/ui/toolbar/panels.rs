@@ -10,6 +10,7 @@ mod settings_search;
 pub(crate) use settings_card::*;
 mod update;
 pub(super) use menus::render;
+pub(crate) use scope::{area_description, recent_area, replace_source, source_kind_label};
 pub(super) use settings::toggle_row;
 
 fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {

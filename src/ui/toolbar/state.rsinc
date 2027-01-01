@@ -523,6 +523,89 @@ impl State {
         }
         PanelKey::NONE
     }
+    pub fn preflight(&self) -> Option<Preflight> {
+        if self.mode != Mode::Video {
+            return None;
+        }
+        let r = self
+            .selection
+            .or_else(|| self.sources.selected().map(|s| s.area))?;
+        let p = &self.prefs;
+        let multi = self.sources.len() > 1 && p.video.multi_source;
+        let plan_sources = if multi {
+            self.sources.areas()
+        } else {
+            vec![r]
+        };
+        let input = crate::core::export::resolve::PlanInput {
+            source: r,
+            sources: plan_sources,
+            source_fps: p.video.fps.max(1),
+            dir: p.directories[1].clone(),
+            prefix: p.prefix.clone(),
+            session: "preflight".into(),
+            probe: p.export.probe.clone(),
+            source_mode: p.sources,
+            merge_layout: p.merge_layout,
+            vi: p.lang == crate::i18n::Language::Vi,
+            intermediate: p.video.intermediate,
+        };
+        let plan = crate::core::export::resolve::resolve(&p.export.draft, &input).ok()?;
+        let t = p.lang.text();
+        let kind_label = crate::ui::toolbar::panels::source_kind_label;
+        let sources = if multi {
+            self.sources
+                .sources
+                .iter()
+                .map(|s| PreflightSource {
+                    label: s.label.clone(),
+                    kind: kind_label(s.kind, s.area, t),
+                    area: s.area,
+                })
+                .collect()
+        } else {
+            vec![PreflightSource {
+                label: "A".into(),
+                kind: kind_label(crate::core::source::SourceKind::Region, r, t),
+                area: r,
+            }]
+        };
+        let outputs: Vec<PreflightOutput> = plan
+            .outputs
+            .iter()
+            .map(|o| PreflightOutput {
+                name: o.name.clone(),
+                width: o.width,
+                height: o.height,
+                fps: o.fps,
+                audio: o.audio,
+            })
+            .collect();
+        let files = outputs.len();
+        Some(Preflight {
+            sources,
+            outputs,
+            files,
+        })
+    }
+    fn scope_extra_height(&self) -> f32 {
+        let mut h = 0.;
+        if self.multi_region() && self.sources.len() > 1 {
+            h += 12. + 20. + 34. * self.sources.len() as f32 + 18.;
+        }
+        if self.mode == Mode::Video && (self.selection.is_some() || self.sources.selected().is_some())
+        {
+            if let Some(pf) = self.preflight() {
+                h += 12. + 22. + 18. * pf.sources.len() as f32
+                    + 20.
+                    + 18. * pf.outputs.len() as f32
+                    + 22.;
+            } else {
+                h += 12. + 22. + 20.;
+            }
+        }
+        h
+    }
     pub fn dimensions(&self, ctx: &Context, limit: f32) -> (f32, f32) {
         let width = animated_row_width(
             ctx,
@@ -562,7 +645,7 @@ impl State {
                 239.
             }
             Panel::More => 204.,
-            Panel::Scope if self.scope_sub.is_none() => 306.,
+            Panel::Scope if self.scope_sub.is_none() => 306. + self.scope_extra_height(),
             Panel::Settings if self.export_large() => 660.,
             Panel::Settings if self.group == 2 => 620.,
             Panel::Settings => 420.,
