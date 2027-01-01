@@ -215,39 +215,36 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;
-        let saving = stopped && a.failed_video.is_none();
-        if !saving {
-            let snap_alpha = self.layout.alpha(211.);
-            if snap_alpha > 0.01 {
-                self.line(171., snap_alpha);
-                if a.processing {
-                    self.ui.painter().rect_filled(
-                        self.slot(195., 32.),
-                        12,
-                        p.tab_active.gamma_multiply(snap_alpha),
-                    );
-                    self.spinner(195., snap_alpha);
-                } else if self.tool("snap", 195., Icon::Camera, t.snap, false, true, snap_alpha) {
-                    cmd = Some(Command::Snapshot);
-                }
+        let snap_alpha = self.layout.alpha(211.);
+        if snap_alpha > 0.01 {
+            self.line(171., snap_alpha);
+            if a.processing {
+                self.ui.painter().rect_filled(
+                    self.slot(195., 32.),
+                    12,
+                    p.tab_active.gamma_multiply(snap_alpha),
+                );
+                self.spinner(195., snap_alpha);
+            } else if self.tool("snap", 195., Icon::Camera, t.snap, false, true, snap_alpha) {
+                cmd = Some(Command::Snapshot);
             }
-            let scope_alpha = self.layout.alpha(247.);
-            if scope_alpha > 0.01
-                && self.tool(
-                    "scope",
-                    231.,
-                    Icon::Maximize,
-                    t.scope_region,
-                    a.selecting,
-                    true,
-                    scope_alpha,
-                )
-            {
-                if a.selecting {
-                    a.restore_video();
-                } else {
-                    cmd = Some(Command::Reset);
-                }
+        }
+        let scope_alpha = self.layout.alpha(247.);
+        if scope_alpha > 0.01
+            && self.tool(
+                "scope",
+                231.,
+                Icon::Maximize,
+                t.scope_region,
+                a.selecting,
+                true,
+                scope_alpha,
+            )
+        {
+            if a.selecting {
+                a.restore_video();
+            } else {
+                cmd = Some(Command::Reset);
             }
         }
         let mic_alpha = self.layout.alpha(283.);
@@ -264,11 +261,9 @@ impl Nav<'_> {
         {
             a.panel(Panel::Audio);
         }
-        if !saving {
-            let utilities_alpha = self.layout.alpha(343.);
-            if utilities_alpha > 0.01 {
-                self.utilities(a, self.layout.recording_utilities_x(), utilities_alpha);
-            }
+        let utilities_alpha = self.layout.alpha(343.);
+        if utilities_alpha > 0.01 {
+            self.utilities(a, self.layout.recording_utilities_x(), utilities_alpha);
         }
         cmd
     }
