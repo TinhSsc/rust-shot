@@ -159,8 +159,12 @@ impl Nav<'_> {
             });
             let c = if !enabled {
                 p.muted
+            } else if weight <= 0.001 {
+                p.text
+            } else if weight >= 0.999 {
+                p.blue
             } else {
-                p.text.lerp_to_gamma(p.blue, weight.clamp(0., 1.))
+                p.text.lerp_to_gamma(p.blue, weight)
             };
             if hit.clicked {
                 a.switch_mode(mode);

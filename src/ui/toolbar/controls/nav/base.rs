@@ -287,7 +287,7 @@ impl Nav<'_> {
 
 pub(in crate::ui::toolbar) fn gear_angle(ctx: &Context, open: bool, instant: bool) -> f32 {
     let target = if open { 1. } else { 0. };
-    motion::tween_to(ctx, Id::new("panel.tween"), target, 0., instant).clamp(0., 1.)
+    motion::tween_to(ctx, Id::new("nav.gear"), target, 0., instant).clamp(0., 1.)
         * std::f32::consts::FRAC_PI_2
 }
 
