@@ -143,6 +143,34 @@ impl App {
                         );
                     }
                 }
+                Command::SelfTest => {
+                    let t = self.bar.prefs.lang.text();
+                    let screen = crate::platform::overlay::screen();
+                    let area = crate::Region {
+                        x: screen.x + (screen.w - 32) / 2,
+                        y: screen.y + (screen.h - 32) / 2,
+                        w: 32.min(screen.w),
+                        h: 32.min(screen.h),
+                    };
+                    let video = self
+                        .bar
+                        .last_saved
+                        .clone()
+                        .filter(|p| p.extension().is_some_and(|e| e == "mp4"));
+                    let report = crate::features::capture::selftest::run(
+                        area,
+                        Some(self.shell.bus.hwnd as u64),
+                        video.as_deref(),
+                        t,
+                    );
+                    let (title, message) = report.summary(t);
+                    let kind = if report.ok() {
+                        NoticeKind::Success
+                    } else {
+                        NoticeKind::Warning
+                    };
+                    self.notice_kind(kind, title, message, None, None);
+                }
                 Command::OpenUrl(url) => {
                     let _ = crate::platform::open::uri(&url);
                 }

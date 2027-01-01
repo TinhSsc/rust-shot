@@ -80,6 +80,7 @@ pub enum Command {
     OpenShortcuts,
     RestoreShortcuts,
     UninstallApp,
+    SelfTest,
     OpenUrl(String),
 }
 pub enum ExportPayload {

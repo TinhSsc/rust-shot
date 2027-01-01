@@ -23,6 +23,7 @@ pub use recover::recover;
 pub(crate) use recover::valid_mp4;
 pub use recover::verify_decode;
 pub(crate) use recover::verify_video;
+pub mod verify;
 use std::path::Path;
 
 pub fn record(

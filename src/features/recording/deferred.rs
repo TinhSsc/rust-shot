@@ -254,6 +254,7 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
             skipped: 0,
             error: None,
             recoverable: false,
+            warnings: Vec::new(),
         },
         Err(reason) => {
             let mut error = match &run {
@@ -272,6 +273,7 @@ fn convert_one(output: &OutputPlan, source: &std::path::Path, t: Text) -> Output
                 skipped: 0,
                 error: Some(error),
                 recoverable: true,
+                warnings: Vec::new(),
             }
         }
     }
@@ -303,6 +305,7 @@ fn all_failed(plan: ResolvedPlan, error: String, started: Instant) -> SessionOut
                 skipped: 0,
                 error: Some(error.clone()),
                 recoverable: true,
+                warnings: Vec::new(),
             })
             .collect(),
         session_id: plan.session_id,

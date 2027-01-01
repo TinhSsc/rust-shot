@@ -63,6 +63,7 @@ pub fn copy_with(img: &RgbaImage, protect: bool) -> Result<(), String> {
 }
 mod deliver;
 mod save;
+pub mod selftest;
 pub use deliver::Output;
 #[cfg(test)]
 pub use save::save;

@@ -153,6 +153,29 @@ impl App {
                                     )
                                 })
                                 .collect();
+                            let verify_meta: Vec<(
+                                String,
+                                crate::core::export::Container,
+                                crate::core::export::Codec,
+                                u32,
+                                u32,
+                                u32,
+                                bool,
+                            )> = pl
+                                .outputs
+                                .iter()
+                                .map(|o| {
+                                    (
+                                        o.output_id.clone(),
+                                        o.container,
+                                        o.codec,
+                                        o.width,
+                                        o.height,
+                                        o.fps,
+                                        o.audio,
+                                    )
+                                })
+                                .collect();
                             let out = if deferred {
                                 let mut grab = |bmp: &mut crate::platform::bitmap::Bitmap| {
                                     capturers
@@ -206,6 +229,37 @@ impl App {
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                            }
+                            let duration = out.elapsed_ms as f64 / 1000.;
+                            for result in &mut out.outputs {
+                                if result.state != recording::BranchState::Saved {
+                                    continue;
+                                }
+                                if let Some((_, container, codec, width, height, fps, audio)) =
+                                    verify_meta.iter().find(|(id, ..)| id == &result.output_id)
+                                {
+                                    let expected = recording::verify::Expected {
+                                        container: *container,
+                                        codec: *codec,
+                                        width: *width,
+                                        height: *height,
+                                        fps: *fps,
+                                        audio: *audio,
+                                        duration,
+                                    };
+                                    result.warnings =
+                                        recording::verify::output_warnings(&result.path, &expected);
+                                    if !result.warnings.is_empty() {
+                                        crate::logging::event(
+                                            "VERIFY",
+                                            &format!(
+                                                "{}: {}",
+                                                result.output_id,
+                                                result.warnings.join("; ")
+                                            ),
+                                        );
                                     }
                                 }
                             }

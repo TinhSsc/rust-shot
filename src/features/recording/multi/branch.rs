@@ -288,6 +288,7 @@ fn finish_branch(
                 skipped: counts.skipped,
                 error: None,
                 recoverable: false,
+                warnings: Vec::new(),
             }
         }
         Err(e) => {
@@ -317,6 +318,7 @@ fn failed(
         skipped: 0,
         error: Some(error),
         recoverable,
+        warnings: Vec::new(),
     }
 }
 
