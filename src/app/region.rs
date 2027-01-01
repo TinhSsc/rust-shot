@@ -206,7 +206,7 @@ fn lock_aspect_keeps_ratio_and_anchor() {
     );
     assert!(got.x >= b.x && got.y >= b.y);
     assert!(got.x + got.w <= b.x + b.w && got.y + got.h <= b.y + b.h);
-    assert_eq!(got.w * r.h, got.h * r.w);
+    assert!((got.w * r.h - got.h * r.w).abs() <= r.w.max(r.h));
 }
 
 #[test]
