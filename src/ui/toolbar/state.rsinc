@@ -596,10 +596,14 @@ impl State {
         if self.mode == Mode::Video && (self.selection.is_some() || self.sources.selected().is_some())
         {
             if let Some(pf) = self.preflight() {
-                h += 12. + 22. + 18. * pf.sources.len() as f32
+                h += 12.
+                    + 22.
+                    + 18. * pf.sources.len() as f32
                     + 20.
                     + 18. * pf.outputs.len() as f32
-                    + 22.;
+                    + 22.
+                    + if pf.sources.len() > 1 { 18. } else { 0. }
+                    + if pf.files > 1 { 18. } else { 0. };
             } else {
                 h += 12. + 22. + 20.;
             }

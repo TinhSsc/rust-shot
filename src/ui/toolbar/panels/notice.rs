@@ -108,7 +108,8 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
         right -= width;
         let r = rect(right, y - 18., width, 36.);
         right -= 6.;
-        ui.painter().rect_filled(r, 16, p.tab_active);
+        ui.painter()
+            .rect_filled(r, theme::BUTTON_RADIUS, p.tab_active);
         ui.painter().text(
             r.center(),
             Align2::CENTER_CENTER,
@@ -189,6 +190,52 @@ pub(crate) fn notice_card(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.notices.pop();
     }
     command
+}
+
+/// Shortens `text` in the middle with an ellipsis so the head and the file
+/// extension stay visible within `max_w` pixels.
+pub(crate) fn fit_middle(ui: &Ui, text: &str, max_w: f32, font: FontId) -> String {
+    let color = ui.visuals().text_color();
+    let fits = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_owned(), font.clone(), color)
+            .size()
+            .x
+            <= max_w
+    };
+    if fits(text) {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let build = |keep: usize| -> String {
+        if keep == 0 {
+            return "…".to_owned();
+        }
+        let head = keep.div_ceil(2);
+        let tail = keep - head;
+        let mut out: String = chars[..head].iter().collect();
+        out.push('…');
+        if tail > 0 {
+            out.extend(chars[chars.len() - tail..].iter());
+        }
+        out
+    };
+    let mut lo = 0usize;
+    let mut hi = chars.len().saturating_sub(1);
+    let mut best = "…".to_owned();
+    while lo <= hi {
+        let mid = (lo + hi) / 2;
+        let candidate = build(mid);
+        if fits(&candidate) {
+            best = candidate;
+            lo = mid + 1;
+        } else if mid == 0 {
+            break;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    best
 }
 
 fn mb_text(bytes: u64, vi: bool) -> String {

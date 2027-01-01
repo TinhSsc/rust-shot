@@ -88,8 +88,11 @@ impl App {
         &self,
         outputs: &[recording::OutputResult],
         retry: Option<&str>,
+        plan: Option<&crate::core::export::resolve::ResolvedPlan>,
+        elapsed: Duration,
     ) -> Vec<toolbar::NoticeRow> {
         let unknown = self.bar.prefs.lang.text().unknown_error.to_owned();
+        let vi = self.bar.prefs.lang == crate::i18n::Language::Vi;
         outputs
             .iter()
             .enumerate()
@@ -101,12 +104,21 @@ impl App {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| o.output_id.clone());
                 let label = format!("{letter} · {name}");
+                let profile = plan
+                    .and_then(|pl| pl.outputs.iter().find(|p| p.output_id == o.output_id))
+                    .map(|p| p.name.clone());
+                let meta = (o.state == BranchState::Saved).then(|| {
+                    let size = std::fs::metadata(&o.path).map(|m| m.len()).unwrap_or(0);
+                    row_meta(size, elapsed, vi)
+                });
                 if o.state == BranchState::Saved {
                     toolbar::NoticeRow {
                         label,
                         path: Some(o.path.clone()),
                         error: o.error.clone(),
                         retry: None,
+                        profile,
+                        meta,
                     }
                 } else {
                     toolbar::NoticeRow {
@@ -114,6 +126,8 @@ impl App {
                         path: None,
                         error: Some(o.error.clone().unwrap_or_else(|| unknown.clone())),
                         retry: retry.filter(|_| o.recoverable).map(str::to_owned),
+                        profile,
+                        meta: None,
                     }
                 }
             })
@@ -236,6 +250,16 @@ impl App {
             }
         }
     }
+}
+
+fn row_meta(bytes: u64, elapsed: Duration, vi: bool) -> String {
+    let mb = format!("{:.1}", bytes as f64 / (1024. * 1024.));
+    let mb = if vi { mb.replace('.', ",") } else { mb };
+    format!(
+        "{mb} MB · {:02}:{:02}",
+        elapsed.as_secs() / 60,
+        elapsed.as_secs() % 60
+    )
 }
 
 #[cfg(test)]

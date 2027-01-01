@@ -199,6 +199,8 @@ pub struct NoticeRow {
     pub path: Option<PathBuf>,
     pub error: Option<String>,
     pub retry: Option<String>,
+    pub profile: Option<String>,
+    pub meta: Option<String>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum NoticeKind {

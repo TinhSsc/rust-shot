@@ -486,3 +486,30 @@ fn capture_clean_clears_panel_replay_and_cache() {
     }
     assert_eq!(big_surface(&render_at(&ctx, &mut s, t + 0.1)), 1);
 }
+
+#[test]
+fn scope_button_truncates_label_inside_pill_and_keeps_full_tooltip() {
+    for dpi in [1.0_f32, 1.25, 1.5] {
+        let ctx = Context::default();
+        setup(&ctx);
+        ctx.set_pixels_per_point(dpi);
+        let mut s = State::default();
+        s.prefs.lang = Language::Vi;
+        s.prefs.reduce_motion = true;
+        s.scope_kind = ScopeKind::Screen;
+        let (out, _) = frame(&ctx, &mut s, vec![]);
+        let found = out.shapes.iter().find_map(|sh| match &sh.shape {
+            Shape::Text(t) => {
+                let txt: String = t.galley.rows.iter().map(|r| r.text()).collect();
+                (txt.starts_with("To") && txt.contains('…'))
+                    .then(|| (txt, t.visual_bounding_rect()))
+            }
+            _ => None,
+        });
+        let (txt, rect) = found.unwrap_or_else(|| panic!("no truncated scope label at dpi {dpi}"));
+        assert_ne!(txt, "Toàn màn hình");
+        assert!(rect.left() >= 192. + 41., "dpi {dpi}: {rect:?}");
+        assert!(rect.right() <= 282. + 0.5, "dpi {dpi}: {rect:?}");
+        assert!(has_tip(&ctx, "Toàn màn hình"), "dpi {dpi}: missing tooltip");
+    }
+}

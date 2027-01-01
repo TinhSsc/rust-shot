@@ -10,6 +10,12 @@ pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
+pub const CONTROL_RADIUS: u8 = 14;
+pub const PILL_RADIUS: u8 = 17;
+pub const BUTTON_RADIUS: u8 = 16;
+pub const ACTION_RADIUS: u8 = 18;
+pub const ROW_RADIUS: u8 = 10;
+pub const STATUS_ICON: f32 = 18.;
 pub const DEFAULT_THEME: u8 = 7;
 
 pub struct Palette {
@@ -68,7 +74,7 @@ pub fn palette(dark: bool) -> Palette {
             tab_active: c(227, 237, 255),
             danger: c(213, 43, 64),
             warning: c(185, 106, 0),
-            pause: c(233, 152, 32),
+            pause: c(166, 98, 0),
             on_danger: c(255, 255, 255),
             stop_bg: c(255, 230, 233),
             focus: c(47, 133, 255),
