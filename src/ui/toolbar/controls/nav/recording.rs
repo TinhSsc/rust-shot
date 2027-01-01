@@ -253,7 +253,13 @@ impl Nav<'_> {
         }
     }
 
-    fn live_transport(&mut self, a: &State, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
+    fn live_transport(
+        &mut self,
+        a: &State,
+        t: &crate::i18n::Text,
+        pause: &str,
+        pause_tip: &str,
+    ) -> Option<Command> {
         let mut cmd = None;
         let px = self.layout.live_pause_x();
         let toggle = self.slot(px, 82.);
