@@ -82,6 +82,9 @@ impl State {
             return Phase::Countdown;
         }
         if let Some(s) = self.status {
+            if s.stage == crate::core::clock::Stage::Exporting {
+                return Phase::Exporting;
+            }
             return if s.stopped {
                 Phase::Saving
             } else if s.paused {

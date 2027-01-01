@@ -189,19 +189,21 @@ impl App {
                                         if let Some((_, container, kbps, mono, _)) =
                                             audio_meta.iter().find(|(id, ..)| id == &result.output_id)
                                         {
-                                            if recording::audio::mux(
+                                            if let Err(e) = recording::audio::mux(
                                                 &result.path,
                                                 &tracks,
                                                 *container,
                                                 *kbps,
                                                 *mono,
                                                 audio_cfg.split,
-                                            )
-                                            .is_err()
-                                            {
-                                                result.error = Some(t.missing_sound.to_owned());
-                                                out.interrupted = true;
-                                                crate::logging::event("AUDIO", "mux failed");
+                                            ) {
+                                                crate::logging::event(
+                                                    "AUDIO",
+                                                    &format!("mux failed: {e}"),
+                                                );
+                                                if mark_mux_failure(result, t.missing_sound) {
+                                                    out.interrupted = true;
+                                                }
                                             }
                                         }
                                     }

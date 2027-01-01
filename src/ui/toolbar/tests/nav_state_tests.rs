@@ -76,6 +76,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
                 elapsed: std::time::Duration::from_secs(4),
                 paused: false,
                 stopped: false,
+                stage: Default::default(),
             }),
             false,
             false,
@@ -88,6 +89,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
                 elapsed: std::time::Duration::from_secs(4),
                 paused: true,
                 stopped: false,
+                stage: Default::default(),
             }),
             false,
             false,
@@ -100,6 +102,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
                 elapsed: std::time::Duration::from_secs(4),
                 paused: false,
                 stopped: true,
+                stage: Default::default(),
             }),
             false,
             false,
@@ -269,6 +272,7 @@ fn record_states_change_tooltip_and_action() {
         elapsed: std::time::Duration::ZERO,
         paused: false,
         stopped: false,
+        stage: Default::default(),
     });
     let _ = frame(&ctx, &mut s, vec![]);
     assert!(has_tip(&ctx, t.record_starting));

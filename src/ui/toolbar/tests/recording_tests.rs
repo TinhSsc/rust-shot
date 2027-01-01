@@ -19,6 +19,7 @@ fn closing_panel_on_recording_transition_discards_cached_geometry() {
         elapsed: std::time::Duration::from_secs(1),
         paused: false,
         stopped: false,
+        stage: Default::default(),
     });
     assert_eq!(state.dimensions(&ctx, 850.), (state.target_width(), 0.));
 }
@@ -130,6 +131,7 @@ fn only_one_control_row_is_painted_on_every_recording_transition() {
             elapsed: std::time::Duration::from_secs(84),
             paused: false,
             stopped: saving,
+            stage: Default::default(),
         });
         let out = ctx.run(
             RawInput {
@@ -183,6 +185,7 @@ fn close_is_separate_from_fold_and_confirmed_before_stopping() {
             elapsed: std::time::Duration::from_secs(4),
             paused,
             stopped: false,
+            stage: Default::default(),
         });
         s.folded = paused;
         let x = s.target_width() - 23.;
@@ -271,6 +274,7 @@ fn recording_timer_keeps_fixed_text_size_past_100_minutes() {
             elapsed: std::time::Duration::from_secs(84),
             paused: false,
             stopped: false,
+            stage: Default::default(),
         }),
         ..Default::default()
     };
@@ -282,6 +286,7 @@ fn recording_timer_keeps_fixed_text_size_past_100_minutes() {
         elapsed: std::time::Duration::from_secs(6000),
         paused: false,
         stopped: false,
+        stage: Default::default(),
     });
     let (out, _) = frame(&ctx, &mut s, vec![]);
     let long = text_rect(&out, "100:00");
@@ -339,6 +344,7 @@ fn recording_pulse_stops_when_paused() {
         elapsed: std::time::Duration::from_secs(4),
         paused: false,
         stopped: false,
+        stage: Default::default(),
     });
     let out = render_at(&mut s, 1.0);
     let fill = circle_fill(&out).expect("active REC dot");
@@ -347,10 +353,44 @@ fn recording_pulse_stops_when_paused() {
         elapsed: std::time::Duration::from_secs(4),
         paused: true,
         stopped: false,
+        stage: Default::default(),
     });
     let out = render_at(&mut s, 1.0);
     assert!(
         circle_fill(&out).is_none(),
         "paused state must not draw pulsing REC dot"
     );
+}
+
+#[test]
+fn exporting_stage_shows_exporting_label_instead_of_saving() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    ctl.mark_ready();
+    ctl.stop();
+    ctl.mark_exporting();
+    let mut s = State {
+        mode: Mode::Video,
+        status: Some(ctl.snapshot()),
+        ..Default::default()
+    };
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    assert_eq!(s.phase(), Phase::Exporting);
+    let out = ctx.run(
+        RawInput {
+            time: Some(0.1),
+            screen_rect: Some(rect(0., 0., 800., 200.)),
+            ..Default::default()
+        },
+        |ctx| {
+            let w = s.dimensions(ctx, 800.).0;
+            render(&mut s, ctx, rect(0., 0., w, HEIGHT), None);
+        },
+    );
+    let labels = texts(&out);
+    assert!(labels.iter().any(|x| x == "Đang xuất"), "{labels:?}");
+    assert!(!labels.iter().any(|x| x == "Đang lưu"), "{labels:?}");
 }

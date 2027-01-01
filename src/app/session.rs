@@ -96,6 +96,18 @@ pub(super) fn wait_for_clean_composite(toolbar_hidden: bool, hwnd: isize) {
     }
 }
 
+/// Marks a saved output as failed when audio muxing fails, keeping its video
+/// path so the silent recording remains available for recovery.
+pub(super) fn mark_mux_failure(result: &mut recording::OutputResult, reason: &str) -> bool {
+    if result.state != BranchState::Saved {
+        return false;
+    }
+    result.state = BranchState::Failed;
+    result.error = Some(reason.to_owned());
+    result.recoverable = true;
+    true
+}
+
 impl App {
     /// Lock or sleep: cancel pending work, hide the UI, stop-and-save active
     /// sessions, and remember whether the window was visible.
@@ -369,6 +381,50 @@ fn restore_visibility_only_when_window_was_visible() {
     assert!(!restore_visible_after_capture(false, false, false));
     assert!(!restore_visible_after_capture(true, true, false));
     assert!(!restore_visible_after_capture(true, false, true));
+}
+
+#[test]
+fn mux_failure_marks_saved_output_failed_recoverable_and_keeps_video() {
+    let path = std::env::temp_dir().join(format!(
+        "rust-shot-mux-fail-{}.mp4",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::write(&path, b"video").unwrap();
+    let mut results = vec![
+        recording::OutputResult {
+            output_id: "a".into(),
+            path: path.clone(),
+            state: BranchState::Saved,
+            frames: 3,
+            duplicated: 0,
+            skipped: 0,
+            error: None,
+            recoverable: false,
+        },
+        recording::OutputResult {
+            output_id: "b".into(),
+            path: path.clone(),
+            state: BranchState::Failed,
+            frames: 0,
+            duplicated: 0,
+            skipped: 0,
+            error: Some("capture".into()),
+            recoverable: false,
+        },
+    ];
+    assert!(mark_mux_failure(&mut results[0], "missing sound"));
+    assert!(!mark_mux_failure(&mut results[1], "missing sound"));
+    assert_eq!(results[0].state, BranchState::Failed);
+    assert_eq!(results[0].error.as_deref(), Some("missing sound"));
+    assert!(results[0].recoverable);
+    assert_eq!(results[0].path, path);
+    assert_eq!(results[1].state, BranchState::Failed);
+    assert_eq!(results[1].error.as_deref(), Some("capture"));
+    assert!(!results[1].recoverable);
+    assert!(!mark_mux_failure(&mut results[0], "other"));
+    assert_eq!(results[0].error.as_deref(), Some("missing sound"));
+    assert_eq!(std::fs::read(&path).unwrap(), b"video");
+    let _ = std::fs::remove_file(&path);
 }
 
 #[test]

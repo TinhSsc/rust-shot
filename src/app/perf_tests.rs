@@ -343,6 +343,7 @@ fn bench_all() {
             elapsed: Duration::from_secs(12),
             paused: false,
             stopped: false,
+            stage: Default::default(),
         }),
         ..State::idle(Preferences::default())
     };

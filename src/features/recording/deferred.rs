@@ -53,6 +53,7 @@ pub fn record_with_keep(
         outputs: vec![source_output],
     };
     let source_status = statuses_of(&source_plan);
+    let phase = control.clone();
     let source = multi::run(source_plan, control, source_status, t, grab);
     if !source.all_saved() {
         let error = source
@@ -67,6 +68,7 @@ pub fn record_with_keep(
         let _ = manifest.save();
         return all_failed(plan, error, started);
     }
+    phase.mark_exporting();
 
     let mut results = Vec::new();
     for (index, output) in plan.outputs.iter().enumerate() {
@@ -191,8 +193,8 @@ pub fn retry_failed(
 fn source_output(plan: &ResolvedPlan, dir: &Path, source_path: &Path) -> Option<OutputPlan> {
     let first = plan.outputs.first()?.clone();
     Some(OutputPlan {
-        width: plan.source.w as u32,
-        height: plan.source.h as u32,
+        width: ((plan.source.w.max(1) + 1) & !1) as u32,
+        height: ((plan.source.h.max(1) + 1) & !1) as u32,
         fps: plan.capture_fps,
         graph: "[0:v]format=yuv420p[out]".into(),
         bg_inputs: Vec::new(),

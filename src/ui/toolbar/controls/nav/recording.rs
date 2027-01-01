@@ -63,10 +63,14 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         let p = self.p;
         self.spinner(26., 1.);
-        let label = match a.saving_progress {
-            Some((saved, total)) if total > 1 => {
+        let exporting = a
+            .status
+            .is_some_and(|s| s.stage == crate::core::clock::Stage::Exporting);
+        let label = match (exporting, a.saving_progress) {
+            (_, Some((saved, total))) if total > 1 => {
                 format!("{} · {saved}/{total}", t.flow_export)
             }
+            (true, _) => t.flow_export.to_owned(),
             _ => t.saving.to_owned(),
         };
         self.text(104., &label, 14., p.text);

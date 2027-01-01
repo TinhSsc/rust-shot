@@ -264,6 +264,7 @@ fn fold_delay_tracks_three_second_idle_deadline() {
             elapsed: std::time::Duration::from_secs(2),
             paused: false,
             stopped: false,
+            stage: Default::default(),
         }),
         ..State::idle(prefs)
     };

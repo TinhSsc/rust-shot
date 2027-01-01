@@ -112,3 +112,65 @@ fn source_then_convert_end_to_end() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn source_output_rounds_odd_dimensions_to_even_and_keeps_origin() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-deferred-size-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let plan = make_plan(&dir, "odd", RunMode::Deferred);
+    let cases = [
+        (
+            crate::Region {
+                x: -15,
+                y: 7,
+                w: 319,
+                h: 179,
+            },
+            320,
+            180,
+        ),
+        (
+            crate::Region {
+                x: 3,
+                y: 4,
+                w: 640,
+                h: 360,
+            },
+            640,
+            360,
+        ),
+        (
+            crate::Region {
+                x: 0,
+                y: 0,
+                w: 1,
+                h: 1,
+            },
+            2,
+            2,
+        ),
+        (
+            crate::Region {
+                x: 9,
+                y: 11,
+                w: 0,
+                h: -5,
+            },
+            2,
+            2,
+        ),
+    ];
+    for (source, want_w, want_h) in cases {
+        let mut plan = plan.clone();
+        plan.source = source;
+        let out = source_output(&plan, &dir, &dir.join("source.mp4")).unwrap();
+        assert_eq!((out.width, out.height), (want_w, want_h), "{source:?}");
+        assert_eq!(out.width % 2, 0);
+        assert_eq!(out.height % 2, 0);
+        assert_eq!(out.final_path, dir.join("source.mp4"));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

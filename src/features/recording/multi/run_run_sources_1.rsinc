@@ -137,6 +137,7 @@ pub fn run_sources(
     });
     let mut produced = 0u64;
     let mut captured = 0u64;
+    let mut capture_error: Option<String> = None;
     let fps = plan.capture_fps.max(1);
     let layout: MergeLayout = plan.merge_layout;
     loop {
@@ -154,8 +155,10 @@ pub fn run_sources(
                 }
             }
             if !ok {
+                let error = t.read_fail.to_owned();
+                capture_error = Some(error.clone());
                 for (index, result) in results.iter_mut().enumerate() {
-                    result.error = Some(t.read_fail.into());
+                    result.error = Some(error.clone());
                     set_status(&statuses, index, |st| st.state = BranchState::Failed);
                 }
                 control.stop();
@@ -223,6 +226,14 @@ pub fn run_sources(
             {
                 results[index] = result;
             }
+        }
+    }
+    if let Some(error) = capture_error {
+        for (index, result) in results.iter_mut().enumerate() {
+            result.state = BranchState::Failed;
+            result.error = Some(error.clone());
+            result.recoverable = true;
+            set_status(&statuses, index, |st| st.state = BranchState::Failed);
         }
     }
     finish(plan, results, started)

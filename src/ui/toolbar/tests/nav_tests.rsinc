@@ -388,6 +388,7 @@ fn audio_panel_anchor_tracks_mic_button() {
         elapsed: std::time::Duration::from_secs(1),
         paused: false,
         stopped: false,
+        stage: Default::default(),
     });
     assert!((s.panel_anchor(434.) - 112.).abs() < 0.01);
 }
