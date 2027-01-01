@@ -123,12 +123,20 @@ impl Region {
             h = bounds.h;
             w = scale_w(h);
         }
-        let (x, y) = if near_left || near_right {
+        let horizontal = near_left || near_right;
+        let vertical = near_top || near_bottom;
+        let (x, y) = if horizontal && vertical {
+            let ax = if near_left { old_r } else { self.x };
+            let ay = if near_top { old_b } else { self.y };
+            let x = if near_left { ax - w } else { ax };
+            let y = if near_top { ay - h } else { ay };
+            (x, y)
+        } else if horizontal {
             let ax = if near_left { old_r } else { self.x };
             let x = if near_left { ax - w } else { ax };
             let cy = self.y + self.h / 2;
             (x, cy - h / 2)
-        } else if near_top || near_bottom {
+        } else if vertical {
             let ay = if near_top { old_b } else { self.y };
             let y = if near_top { ay - h } else { ay };
             let cx = self.x + self.w / 2;
