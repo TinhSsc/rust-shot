@@ -34,7 +34,6 @@ impl Nav<'_> {
         self.layout = NavLayout::new(self.r.width(), a.narrow);
         if a.mode == Mode::Video
             && a.selecting
-            && a.panel != Panel::Scope
             && a.can_start()
             && !a.starting()
             && !a.folded
