@@ -86,6 +86,7 @@ fn completed_region_auto_captures_only_photos() {
             elapsed: std::time::Duration::from_secs(84),
             paused: false,
             stopped,
+            stage: Default::default(),
         });
         assert!(s.accept_region(area));
         s.processing = true;

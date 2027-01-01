@@ -18,10 +18,10 @@ impl App {
             if self.bar.confirm_open() {
                 self.bar.panel = Panel::None;
             }
-            let audio_failed = out
-                .outputs
-                .iter()
-                .any(|o| o.state == BranchState::Saved && o.error.is_some());
+            let missing_sound = self.bar.prefs.lang.text().missing_sound;
+            let audio_failed = out.outputs.iter().any(|o| {
+                o.state == BranchState::Failed && o.error.as_deref() == Some(missing_sound)
+            });
             let full_success = out.all_saved() && !out.interrupted && !audio_failed;
             self.hidden = (self.tray_hidden || self.temp_open) && full_success;
             if full_success {

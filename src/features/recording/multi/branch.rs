@@ -101,6 +101,9 @@ fn pump_branch(
             break;
         }
         if written == 0 {
+            if s.stopped {
+                break;
+            }
             if pipe.write_all(&frame).is_err() {
                 broken = true;
                 break;
@@ -345,6 +348,109 @@ mod tests {
         assert_eq!(skipped, 60);
         assert_eq!(pipe.len(), 30 * 4);
         assert!(duplicated >= 29);
+    }
+    fn sleeper() -> Child {
+        Command::new("cmd")
+            .args(["/C", "ping -n 30 127.0.0.1 >nul"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+    fn frame_feed() -> Feed {
+        let feed = Feed::new();
+        feed.publish(1, Arc::new(vec![1u8; 16]));
+        feed
+    }
+    fn running_status() -> Arc<Mutex<Vec<BranchStatus>>> {
+        Arc::new(Mutex::new(vec![BranchStatus {
+            state: BranchState::Running,
+            frames: 0,
+            duplicated: 0,
+            skipped: 0,
+        }]))
+    }
+    #[test]
+    fn pump_branch_writes_no_frame_when_stopped_before_first_frame() {
+        for delay in [0u64, 100] {
+            let mut child = sleeper();
+            let feed = frame_feed();
+            let control = Control::default();
+            control.begin();
+            if delay > 0 {
+                thread::sleep(Duration::from_millis(delay));
+            }
+            control.stop();
+            let statuses = running_status();
+            let mut pipe = Vec::<u8>::new();
+            let (counts, early) =
+                pump_branch(0, 30, &feed, &control, &statuses, &mut pipe, &mut child);
+            let _ = child.kill();
+            let _ = child.wait();
+            assert_eq!(counts.written, 0, "delay {delay}");
+            assert!(!counts.broken);
+            assert!(early.is_none());
+            assert!(pipe.is_empty(), "no fake frame for delay {delay}");
+        }
+    }
+    #[test]
+    fn pump_branch_stops_midway_with_written_frames() {
+        let mut child = sleeper();
+        let feed = frame_feed();
+        let control = Control::default();
+        control.begin();
+        let statuses = running_status();
+        let ctl = control.clone();
+        let st = statuses.clone();
+        let handle = thread::spawn(move || {
+            let mut pipe = Vec::<u8>::new();
+            let (counts, early) = pump_branch(0, 30, &feed, &ctl, &st, &mut pipe, &mut child);
+            (counts, early.is_some(), pipe.len())
+        });
+        thread::sleep(Duration::from_millis(250));
+        control.stop();
+        let (counts, early, pipe_len) = handle.join().unwrap();
+        assert!(counts.written > 0);
+        assert!(!counts.broken);
+        assert!(!early);
+        assert_eq!(pipe_len, counts.written as usize * 16);
+    }
+    #[test]
+    fn pump_branch_keeps_pause_and_resume() {
+        let mut child = sleeper();
+        let feed = frame_feed();
+        let control = Control::default();
+        control.begin();
+        let statuses = running_status();
+        let ctl = control.clone();
+        let st = statuses.clone();
+        let handle = thread::spawn(move || {
+            let mut pipe = Vec::<u8>::new();
+            let (counts, _) = pump_branch(0, 30, &feed, &ctl, &st, &mut pipe, &mut child);
+            counts.written
+        });
+        let wait_written = |min: u64| {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            loop {
+                if statuses.lock().unwrap()[0].frames >= min {
+                    return;
+                }
+                assert!(Instant::now() < deadline, "encoder did not reach {min}");
+                thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait_written(2);
+        control.toggle();
+        thread::sleep(Duration::from_millis(80));
+        let paused_at = statuses.lock().unwrap()[0].frames;
+        thread::sleep(Duration::from_millis(150));
+        assert_eq!(statuses.lock().unwrap()[0].frames, paused_at);
+        control.toggle();
+        wait_written(paused_at + 2);
+        control.stop();
+        let written = handle.join().unwrap();
+        assert!(written > paused_at);
     }
     #[test]
     fn pump_branch_stops_promptly_when_encoder_exits_while_paused() {

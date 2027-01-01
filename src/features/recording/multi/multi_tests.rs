@@ -113,6 +113,42 @@ fn run_for(plan: ResolvedPlan, millis: u64) -> SessionOutcome {
 }
 
 #[test]
+fn capture_failure_is_not_overwritten_by_branch_join() {
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-multi-capture-fail-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let plan = plan(&dir, set(&[("youtube.low", "one"), ("youtube.low", "two")]));
+    let control = Control::default();
+    let statuses = statuses(&plan);
+    let text = *crate::i18n::Language::Vi.text();
+    let mut tick = 0u32;
+    let out = run_sources(plan, control, statuses.clone(), text, |_, bmp| {
+        tick += 1;
+        if tick > 30 {
+            return false;
+        }
+        paint(bmp, tick);
+        true
+    });
+    assert_eq!(out.saved(), 0, "{:?}", out.outputs);
+    assert_eq!(out.outputs.len(), 2);
+    for result in &out.outputs {
+        assert_eq!(result.state, BranchState::Failed);
+        assert_eq!(result.error.as_deref(), Some(text.read_fail));
+        assert!(result.recoverable);
+    }
+    assert!(out.interrupted);
+    assert!(statuses
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|s| s.state == BranchState::Failed));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn synthetic_single_branch_writes_a_valid_file() {
     let dir = std::env::temp_dir().join(format!(
         "rust-shot-multi1-{}",

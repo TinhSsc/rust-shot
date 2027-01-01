@@ -107,6 +107,7 @@ pub enum Phase {
     Recording,
     Paused,
     Saving,
+    Exporting,
 }
 
 include!("state.rsinc");

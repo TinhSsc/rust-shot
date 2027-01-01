@@ -10,6 +10,7 @@ struct State {
     since: Option<Instant>,
     paused: bool,
     stopped: bool,
+    stage: Stage,
 }
 impl State {
     fn elapsed(&self, now: Instant) -> Duration {
@@ -28,6 +29,7 @@ impl State {
             elapsed: self.elapsed(now),
             paused: self.paused,
             stopped: self.stopped,
+            stage: self.stage,
         }
     }
 }
@@ -43,18 +45,36 @@ impl Default for Control {
         Self(Arc::new(Shared::default()))
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stage {
+    /// Recording requested, encoders not yet consuming frames.
+    #[default]
+    Starting,
+    Recording,
+    Paused,
+    /// Stop requested: encoders closing and audio muxing.
+    Finishing,
+    /// Deferred conversion of finished outputs into their final formats.
+    Exporting,
+}
 #[derive(Clone, Copy)]
 pub struct Snapshot {
     pub elapsed: Duration,
     pub paused: bool,
     pub stopped: bool,
+    pub stage: Stage,
 }
 impl Control {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.0.state.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub fn mark_ready(&self) {
-        self.lock().ready = true;
+        let mut s = self.lock();
+        s.ready = true;
+        if !s.stopped && !s.paused && s.stage == Stage::Starting {
+            s.stage = Stage::Recording;
+        }
+        drop(s);
         self.0.wake.notify_all();
     }
     pub fn ready(&self) -> bool {
@@ -64,6 +84,9 @@ impl Control {
         let mut s = self.lock();
         if !s.stopped && !s.paused && s.since.is_none() {
             s.since = Some(Instant::now());
+        }
+        if !s.stopped && !s.paused && s.ready && s.stage == Stage::Starting {
+            s.stage = Stage::Recording;
         }
         drop(s);
         self.0.wake.notify_all();
@@ -79,6 +102,13 @@ impl Control {
             s.freeze(Instant::now());
         }
         s.paused = !s.paused;
+        s.stage = if s.paused {
+            Stage::Paused
+        } else if s.ready {
+            Stage::Recording
+        } else {
+            Stage::Starting
+        };
         drop(s);
         self.0.wake.notify_all();
     }
@@ -87,6 +117,16 @@ impl Control {
         if !s.stopped {
             s.freeze(Instant::now());
             s.stopped = true;
+            s.stage = Stage::Finishing;
+        }
+        drop(s);
+        self.0.wake.notify_all();
+    }
+    /// Marks the deferred conversion phase after the source recording ended.
+    pub fn mark_exporting(&self) {
+        let mut s = self.lock();
+        if s.stopped {
+            s.stage = Stage::Exporting;
         }
         drop(s);
         self.0.wake.notify_all();
@@ -132,6 +172,35 @@ impl Control {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stage_moves_from_starting_to_recording_paused_finishing_and_exporting() {
+        let c = Control::default();
+        assert_eq!(c.snapshot().stage, Stage::Starting);
+        c.begin();
+        assert_eq!(c.snapshot().stage, Stage::Starting);
+        c.mark_ready();
+        assert_eq!(c.snapshot().stage, Stage::Recording);
+        c.toggle();
+        assert_eq!(c.snapshot().stage, Stage::Paused);
+        c.toggle();
+        assert_eq!(c.snapshot().stage, Stage::Recording);
+        c.stop();
+        assert_eq!(c.snapshot().stage, Stage::Finishing);
+        assert!(c.snapshot().stopped);
+        c.mark_exporting();
+        assert_eq!(c.snapshot().stage, Stage::Exporting);
+        let p = Control::default();
+        p.begin();
+        p.mark_ready();
+        p.toggle();
+        p.stop();
+        let snap = p.snapshot();
+        assert!(snap.stopped && snap.paused);
+        assert_eq!(snap.stage, Stage::Finishing);
+        let q = Control::default();
+        q.mark_exporting();
+        assert_eq!(q.snapshot().stage, Stage::Starting);
+    }
     #[test]
     fn pause_is_excluded() {
         let c = Control::default();
