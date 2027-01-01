@@ -185,6 +185,16 @@ pub(in crate::ui::toolbar) fn scope_tip(a: &State, t: &crate::i18n::Text) -> Str
     }
 }
 
+pub(in crate::ui::toolbar) fn shortcut_suffix(a: &State, id: crate::core::shortcuts::Id) -> String {
+    if !a.prefs.shortcuts.get(id).enabled {
+        return String::new();
+    }
+    match a.prefs.shortcuts.binding(id) {
+        Some(binding) => format!(" · {}", binding.text()),
+        None => String::new(),
+    }
+}
+
 pub(in crate::ui::toolbar) fn reset_tip(t: &crate::i18n::Text, ready: bool) -> String {
     if ready {
         t.reset.to_owned()

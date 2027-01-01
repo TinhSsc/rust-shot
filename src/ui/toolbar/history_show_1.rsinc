@@ -154,13 +154,42 @@ pub(super) fn show(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 }
             }
             ui.vertical(|ui| {
-                ui.label(path.file_name().unwrap_or_default().to_string_lossy());
+                let full = path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+                let fitted = crate::ui::toolbar::panels::fit_middle(
+                    ui,
+                    &full,
+                    250.,
+                    theme::strong(13.),
+                );
+                ui.add(
+                    eframe::egui::Label::new(RichText::new(fitted).font(theme::strong(13.)))
+                        .truncate(),
+                )
+                .on_hover_text(path.display().to_string());
+                let profile = a
+                    .sessions
+                    .iter()
+                    .flat_map(|s| s.files.iter())
+                    .find(|f| f.path == path)
+                    .and_then(|f| f.profile.clone());
                 if let Some(m) = &meta {
                     if m.exists {
-                        ui.small(format!("{} · {:.1} KB", m.date, m.len as f64 / 1024.));
+                        let mut detail = Vec::new();
+                        if let Some(p) = &profile {
+                            detail.push(p.clone());
+                        }
+                        detail.push(m.date.clone());
+                        detail.push(format!("{:.1} KB", m.len as f64 / 1024.));
+                        ui.small(detail.join(" · "));
                     } else {
                         ui.label(crate::i18n::text(vi).missing_2);
                     }
+                } else if let Some(p) = &profile {
+                    ui.small(p.clone());
                 }
             });
         });

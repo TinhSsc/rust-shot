@@ -1,7 +1,7 @@
 use super::super::super::*;
 use super::audio::AudioSpec;
 use super::base::ButtonSpec;
-use super::model::{mic_icon, mic_tip, scope_tip, system_tip, NavTone};
+use super::model::{mic_icon, mic_tip, scope_tip, shortcut_suffix, system_tip, NavTone};
 use super::Nav;
 use super::NavLayout;
 
@@ -112,25 +112,34 @@ impl Nav<'_> {
             15.,
             p.text,
         );
-        let (icon, tip) = if s.paused {
+        let (icon, pause_label) = if s.paused {
             (Icon::Play, t.resume)
         } else {
             (Icon::Pause, t.pause)
         };
+        let tip = format!(
+            "{pause_label}{}",
+            shortcut_suffix(a, crate::core::shortcuts::Id::Pause)
+        );
         if self.r.width() >= 396. {
-            return self.live_strip(a, tip);
+            return self.live_strip(a, pause_label, &tip);
         }
         let x = self.layout.narrow_pause_x();
-        if self.tool("pause_resume", x, icon, tip, false, true, 1.) {
+        if self.tool("pause_resume", x, icon, &tip, false, true, 1.) {
             cmd = Some(Command::Toggle);
         }
         let stop_x = self.layout.narrow_stop_x();
         let stop = self.slot(stop_x, 32.);
+        let stop_tip = format!(
+            "{}{}",
+            t.stop,
+            shortcut_suffix(a, crate::core::shortcuts::Id::Stop)
+        );
         let hit = self.button(ButtonSpec {
             key: "stop",
             rect: stop,
             bg_rect: stop,
-            tip: t.stop,
+            tip: &stop_tip,
             enabled: true,
             selected: false,
             loading: false,
@@ -157,11 +166,11 @@ impl Nav<'_> {
         cmd
     }
 
-    fn live_strip(&mut self, a: &mut State, pause: &str) -> Option<Command> {
+    fn live_strip(&mut self, a: &mut State, pause: &str, pause_tip: &str) -> Option<Command> {
         let t = a.prefs.lang.text();
         self.line(94., 1.);
         self.live_audio(a, t);
-        let mut cmd = self.live_transport(t, pause);
+        let mut cmd = self.live_transport(a, t, pause, pause_tip);
         let snap_x = self.layout.live_snap_x();
         if a.processing {
             self.spinner(snap_x, 1.);
@@ -244,7 +253,13 @@ impl Nav<'_> {
         }
     }
 
-    fn live_transport(&mut self, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
+    fn live_transport(
+        &mut self,
+        a: &State,
+        t: &crate::i18n::Text,
+        pause: &str,
+        pause_tip: &str,
+    ) -> Option<Command> {
         let mut cmd = None;
         let px = self.layout.live_pause_x();
         let toggle = self.slot(px, 82.);
@@ -252,7 +267,7 @@ impl Nav<'_> {
             key: "pause_resume",
             rect: toggle,
             bg_rect: toggle,
-            tip: pause,
+            tip: pause_tip,
             enabled: true,
             selected: true,
             loading: false,
@@ -267,11 +282,16 @@ impl Nav<'_> {
         }
         let sx = self.layout.live_stop_x();
         let stop = self.slot(sx, 52.);
+        let stop_tip = format!(
+            "{}{}",
+            t.stop,
+            shortcut_suffix(a, crate::core::shortcuts::Id::Stop)
+        );
         let hit = self.button(ButtonSpec {
             key: "stop",
             rect: stop,
             bg_rect: stop,
-            tip: t.stop,
+            tip: &stop_tip,
             enabled: true,
             selected: true,
             loading: false,

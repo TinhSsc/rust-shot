@@ -34,7 +34,7 @@ impl App {
                     saved_paths.push(output.path.clone());
                 }
             }
-            self.remember_session(&out);
+            self.remember_session(&out, v.plan.as_ref());
             if out.saved() > 0 || out.outputs.iter().any(|o| o.recoverable) {
                 if full_success {
                     self.feedback.saved = Some((v.area, Instant::now()));

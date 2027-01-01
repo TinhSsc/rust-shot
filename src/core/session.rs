@@ -7,6 +7,7 @@ pub struct SessionFile {
     pub name: String,
     pub path: PathBuf,
     pub ok: bool,
+    pub profile: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
