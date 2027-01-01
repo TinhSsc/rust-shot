@@ -112,7 +112,11 @@ pub fn migrate_packaged_startup(prefs: &mut crate::settings::preferences::Prefer
     }
 }
 impl App {
-    pub(super) fn remember_session(&mut self, session: &recording::SessionOutcome) {
+    pub(super) fn remember_session(
+        &mut self,
+        session: &recording::SessionOutcome,
+        plan: Option<&crate::core::export::resolve::ResolvedPlan>,
+    ) {
         let record = SessionRecord {
             id: session.session_id.clone(),
             at: chrono::Local::now().format("%d/%m %H:%M").to_string(),
@@ -127,6 +131,9 @@ impl App {
                         .unwrap_or_else(|| o.output_id.clone()),
                     path: o.path.clone(),
                     ok: o.state == recording::BranchState::Saved,
+                    profile: plan
+                        .and_then(|pl| pl.outputs.iter().find(|p| p.output_id == o.output_id))
+                        .map(|p| p.name.clone()),
                 })
                 .collect(),
         };

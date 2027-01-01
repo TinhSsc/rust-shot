@@ -50,6 +50,7 @@ impl App {
                 let set = p.export.draft.clone();
                 match self.resolve_plan(&set, &p, r, id, t) {
                     Ok((pl, st)) => {
+                        dismiss_notices_for_recording(&mut self.bar.notices);
                         plan = Some(pl);
                         statuses = Some(st);
                     }

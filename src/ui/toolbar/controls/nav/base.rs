@@ -304,9 +304,17 @@ pub(crate) fn record_tip(a: &State, t: &crate::i18n::Text) -> String {
     };
     let count = a.prefs.export.draft.enabled_count() * groups;
     let fps = a.source_fps();
+    let shortcut = super::model::shortcut_suffix(
+        a,
+        if a.mode == Mode::Video {
+            crate::core::shortcuts::Id::Record
+        } else {
+            crate::core::shortcuts::Id::Shot
+        },
+    );
     if count > 1 {
-        format!("{} · {count} {} · {fps} fps", t.record, t.files)
+        format!("{} · {count} {} · {fps} fps{shortcut}", t.record, t.files)
     } else {
-        format!("{} · {fps} fps", t.record)
+        format!("{} · {fps} fps{shortcut}", t.record)
     }
 }

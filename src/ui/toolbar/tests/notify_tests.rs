@@ -200,3 +200,47 @@ fn notice_rows_show_profile_meta_middle_ellipsis_links_and_full_tooltip() {
         "name {name_rect:?} overlaps status {status:?}"
     );
 }
+
+#[test]
+fn recent_files_show_profile_truncated_name_and_missing_state() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    let dir = std::env::temp_dir().join(format!(
+        "rust-shot-history-{}",
+        chrono::Local::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let name = format!("{}.mp4", "rat-dai-".repeat(20));
+    let path = dir.join(&name);
+    let missing = dir.join("khong-ton-tai.mp4");
+    s.history = vec![path.clone(), missing];
+    s.sessions = vec![crate::core::session::SessionRecord {
+        id: "s".into(),
+        at: "01/01 23:00".into(),
+        files: vec![crate::core::session::SessionFile {
+            name: name.clone(),
+            path: path.clone(),
+            ok: true,
+            profile: Some("YouTube 1080p".into()),
+        }],
+    }];
+    s.panel = Panel::Folders;
+    let mut all = String::new();
+    for _ in 0..60 {
+        let (out, _) = frame(&ctx, &mut s, vec![]);
+        all = texts(&out).join("\n");
+        if all.contains("Không tìm thấy") && all.contains("YouTube 1080p") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(all.contains('…'), "{all}");
+    assert!(all.contains(".mp4"), "{all}");
+    assert!(all.contains("YouTube 1080p"), "{all}");
+    assert!(all.contains("Không tìm thấy"), "{all}");
+    assert_eq!(s.history.len(), 2, "missing file stays in history");
+    let _ = std::fs::remove_dir_all(&dir);
+}

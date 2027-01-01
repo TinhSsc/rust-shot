@@ -96,6 +96,20 @@ pub(super) fn wait_for_clean_composite(toolbar_hidden: bool, hwnd: isize) {
     }
 }
 
+/// Removes stale success/warning notices when a recording starts; errors,
+/// pending decisions and tool notices stay visible.
+pub(super) fn dismiss_notices_for_recording(notices: &mut Vec<crate::ui::toolbar::Notice>) {
+    notices.retain(|n| {
+        n.error
+            || matches!(
+                n.kind,
+                crate::ui::toolbar::NoticeKind::Pending | crate::ui::toolbar::NoticeKind::Decision
+            )
+            || n.ffmpeg
+            || n.shortcuts
+    });
+}
+
 /// Marks a saved output as failed when audio muxing fails, keeping its video
 /// path so the silent recording remains available for recovery.
 pub(super) fn mark_mux_failure(result: &mut recording::OutputResult, reason: &str) -> bool {
@@ -434,6 +448,45 @@ fn self_capture_keeps_app_visible_when_exclusion_unavailable() {
     assert!(!hide_when_exclusion_unavailable(false, true));
     assert!(hide_when_exclusion_unavailable(false, false));
     assert!(!hide_when_exclusion_unavailable(true, false));
+}
+
+#[test]
+fn starting_recording_dismisses_old_notices_but_keeps_errors_and_pending() {
+    use crate::ui::toolbar::{Notice, NoticeKind};
+    let make = |kind: NoticeKind, error: bool| Notice {
+        id: 1,
+        kind,
+        rows: Vec::new(),
+        retry: None,
+        copy_failed: false,
+        save_failed: false,
+        progress: None,
+        ffmpeg: false,
+        shortcuts: false,
+        title: String::new(),
+        message: String::new(),
+        error,
+        path: None,
+        image: None,
+        created: Instant::now(),
+        remaining: Duration::ZERO,
+        total: Duration::ZERO,
+        shown: Duration::ZERO,
+        count: 1,
+        collapsed: false,
+    };
+    let mut notices = vec![
+        make(NoticeKind::Success, false),
+        make(NoticeKind::Warning, true),
+        make(NoticeKind::Error, true),
+        make(NoticeKind::Pending, false),
+        make(NoticeKind::Decision, false),
+    ];
+    dismiss_notices_for_recording(&mut notices);
+    assert_eq!(notices.len(), 4);
+    assert!(notices
+        .iter()
+        .all(|n| n.error || matches!(n.kind, NoticeKind::Pending | NoticeKind::Decision)));
 }
 
 include!("session_start_1.rsinc");

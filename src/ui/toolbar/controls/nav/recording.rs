@@ -1,7 +1,7 @@
 use super::super::super::*;
 use super::audio::AudioSpec;
 use super::base::ButtonSpec;
-use super::model::{mic_icon, mic_tip, scope_tip, system_tip, NavTone};
+use super::model::{mic_icon, mic_tip, scope_tip, shortcut_suffix, system_tip, NavTone};
 use super::Nav;
 use super::NavLayout;
 
@@ -112,13 +112,17 @@ impl Nav<'_> {
             15.,
             p.text,
         );
-        let (icon, tip) = if s.paused {
+        let (icon, pause_label) = if s.paused {
             (Icon::Play, t.resume)
         } else {
             (Icon::Pause, t.pause)
         };
+        let tip = format!(
+            "{pause_label}{}",
+            shortcut_suffix(a, crate::core::shortcuts::Id::Pause)
+        );
         if self.r.width() >= 396. {
-            return self.live_strip(a, tip);
+            return self.live_strip(a, &tip);
         }
         let x = self.layout.narrow_pause_x();
         if self.tool("pause_resume", x, icon, tip, false, true, 1.) {
@@ -126,11 +130,16 @@ impl Nav<'_> {
         }
         let stop_x = self.layout.narrow_stop_x();
         let stop = self.slot(stop_x, 32.);
+        let stop_tip = format!(
+            "{}{}",
+            t.stop,
+            shortcut_suffix(a, crate::core::shortcuts::Id::Stop)
+        );
         let hit = self.button(ButtonSpec {
             key: "stop",
             rect: stop,
             bg_rect: stop,
-            tip: t.stop,
+            tip: &stop_tip,
             enabled: true,
             selected: false,
             loading: false,
@@ -267,11 +276,16 @@ impl Nav<'_> {
         }
         let sx = self.layout.live_stop_x();
         let stop = self.slot(sx, 52.);
+        let stop_tip = format!(
+            "{}{}",
+            t.stop,
+            shortcut_suffix(a, crate::core::shortcuts::Id::Stop)
+        );
         let hit = self.button(ButtonSpec {
             key: "stop",
             rect: stop,
             bg_rect: stop,
-            tip: t.stop,
+            tip: &stop_tip,
             enabled: true,
             selected: true,
             loading: false,
