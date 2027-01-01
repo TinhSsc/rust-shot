@@ -210,78 +210,8 @@ impl Nav<'_> {
     ) -> Option<Command> {
         let t = a.prefs.lang.text();
         let mut cmd = None;
-        let alpha = if photo_busy {
-            0.
-        } else {
-            self.layout.alpha(x + 56.)
-        };
-        if alpha > 0.01 {
-            self.line(x, alpha);
-            let kind = scope_icon(a);
-            let labelled =
-                !ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none();
-            let scope = if labelled {
-                self.slot(x + 47., 86.)
-            } else {
-                self.slot(x + 32., 48.)
-            };
-            let selected = a.panel == Panel::Scope
-                || a.dragging
-                || (a.multi_region() && a.sources.len() > 1)
-                || matches!(
-                    a.scope_kind,
-                    ScopeKind::Window | ScopeKind::Monitor | ScopeKind::Screen | ScopeKind::Recent
-                );
-            let enabled = !a.starting() && a.countdown.is_none();
-            let mut tip = scope_tip(a, t);
-            if a.scope_kind == ScopeKind::Region {
-                tip = format!("{tip} · {}", t.drag_to_define_the_area);
-            }
-            if a.source_missing {
-                tip = format!("{tip} · {}", t.source_missing);
-            }
-            let hit = self.button(ButtonSpec {
-                key: "scope",
-                rect: scope,
-                bg_rect: scope,
-                tip: &tip,
-                enabled,
-                selected,
-                loading: false,
-                error: a.source_missing,
-                tone: NavTone::Neutral,
-                radius: 14,
-                alpha,
-            });
-            if hit.clicked {
-                a.panel(Panel::Scope);
-            }
-            let instant_icons = self.static_icons || self.moving || self.reduce;
-            kind.paint_motion(
-                self.ui,
-                Id::new(("nav.scope.icon", self.row)),
-                self.at(x + 25.),
-                hit.icon,
-                20.,
-                hit.hovered,
-                hit.clicked,
-                0.,
-                instant_icons,
-            );
-            if labelled {
-                self.text(x + 51., scope_label(a, t), 13., hit.fg);
-            }
-            Icon::ChevronDown.paint_motion(
-                self.ui,
-                Id::new(("nav.scope.chevron", self.row)),
-                self.at(x + if labelled { 81. } else { 46. }),
-                hit.icon,
-                14.,
-                hit.hovered,
-                false,
-                0.,
-                instant_icons,
-            );
+        if !photo_busy && self.layout.alpha(x + 56.) > 0.01 {
+            self.scope_button(a, t, x);
         }
         let reset_alpha = if photo_busy
             || (!ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none())
@@ -305,5 +235,75 @@ impl Nav<'_> {
             }
         }
         cmd
+    }
+
+    fn scope_button(&mut self, a: &mut State, t: &crate::i18n::Text, x: f32) {
+        let alpha = self.layout.alpha(x + 56.);
+        self.line(x, alpha);
+        let kind = scope_icon(a);
+        let ready = a.can_start();
+        let labelled = !ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none();
+        let scope = if labelled {
+            self.slot(x + 47., 86.)
+        } else {
+            self.slot(x + 32., 48.)
+        };
+        let selected = a.panel == Panel::Scope
+            || a.dragging
+            || (a.multi_region() && a.sources.len() > 1)
+            || matches!(
+                a.scope_kind,
+                ScopeKind::Window | ScopeKind::Monitor | ScopeKind::Screen | ScopeKind::Recent
+            );
+        let enabled = !a.starting() && a.countdown.is_none();
+        let mut tip = scope_tip(a, t);
+        if a.scope_kind == ScopeKind::Region {
+            tip = format!("{tip} · {}", t.drag_to_define_the_area);
+        }
+        if a.source_missing {
+            tip = format!("{tip} · {}", t.source_missing);
+        }
+        let hit = self.button(ButtonSpec {
+            key: "scope",
+            rect: scope,
+            bg_rect: scope,
+            tip: &tip,
+            enabled,
+            selected,
+            loading: false,
+            error: a.source_missing,
+            tone: NavTone::Neutral,
+            radius: 14,
+            alpha,
+        });
+        if hit.clicked {
+            a.panel(Panel::Scope);
+        }
+        let instant_icons = self.static_icons || self.moving || self.reduce;
+        kind.paint_motion(
+            self.ui,
+            Id::new(("nav.scope.icon", self.row)),
+            self.at(x + 25.),
+            hit.icon,
+            20.,
+            hit.hovered,
+            hit.clicked,
+            0.,
+            instant_icons,
+        );
+        if labelled {
+            self.text(x + 51., scope_label(a, t), 13., hit.fg);
+        }
+        Icon::ChevronDown.paint_motion(
+            self.ui,
+            Id::new(("nav.scope.chevron", self.row)),
+            self.at(x + if labelled { 81. } else { 46. }),
+            hit.icon,
+            14.,
+            hit.hovered,
+            false,
+            0.,
+            instant_icons,
+        );
     }
 }
