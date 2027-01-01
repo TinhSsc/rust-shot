@@ -36,6 +36,8 @@ pub struct OutputResult {
     pub skipped: u64,
     pub error: Option<String>,
     pub recoverable: bool,
+    /// Metadata warnings found after the output was written.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug)]

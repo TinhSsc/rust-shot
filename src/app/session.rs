@@ -400,6 +400,7 @@ fn mux_failure_marks_saved_output_failed_recoverable_and_keeps_video() {
             skipped: 0,
             error: None,
             recoverable: false,
+            warnings: Vec::new(),
         },
         recording::OutputResult {
             output_id: "b".into(),
@@ -410,6 +411,7 @@ fn mux_failure_marks_saved_output_failed_recoverable_and_keeps_video() {
             skipped: 0,
             error: Some("capture".into()),
             recoverable: false,
+            warnings: Vec::new(),
         },
     ];
     assert!(mark_mux_failure(&mut results[0], "missing sound"));

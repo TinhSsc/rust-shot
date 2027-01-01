@@ -27,6 +27,7 @@ pub fn run_sources(
             skipped: 0,
             error: None,
             recoverable: false,
+            warnings: Vec::new(),
         })
         .collect();
     let keys = stream_keys(&plan, &sources);

@@ -225,6 +225,12 @@ pub(crate) fn update_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     action_block(ui, a, &p, t, &mut cmd);
     ui.separator();
     uninstall_row(ui, a, &p, t, &mut cmd);
+    ui.separator();
+    ui.horizontal(|ui| {
+        if ui.button(t.selftest).clicked() {
+            cmd = Some(Command::SelfTest);
+        }
+    });
     let footer = match a.update.distribution {
         Distribution::Msix => t.updates_are_managed_by_windows_app_installer,
         Distribution::Setup => t.updates_are_managed_by_velopack,

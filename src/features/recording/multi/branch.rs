@@ -288,6 +288,7 @@ fn finish_branch(
                 skipped: counts.skipped,
                 error: None,
                 recoverable: false,
+                warnings: Vec::new(),
             }
         }
         Err(e) => {
@@ -306,6 +307,7 @@ fn failed(
     statuses: &Arc<Mutex<Vec<BranchStatus>>>,
     error: String,
     recoverable: bool,
+    warnings: Vec::new(),
 ) -> OutputResult {
     set_status(statuses, index, |s| s.state = BranchState::Failed);
     OutputResult {
