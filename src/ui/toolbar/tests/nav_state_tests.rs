@@ -397,6 +397,30 @@ fn selection_strip_tooltip_shows_source_and_size() {
 }
 
 #[test]
+fn selection_strip_scope_opens_dropdown_without_leaving_strip() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.selecting = true;
+    s.selection = Region::between((0, 0), (340, 250));
+    let _ = frame(&ctx, &mut s, vec![]);
+    let _ = click(&ctx, &mut s, 54.);
+    assert_eq!(s.panel, Panel::Scope);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let labels = texts(&out);
+    let t = s.prefs.lang.text();
+    assert!(labels.iter().any(|l| l == t.flow_record), "{labels:?}");
+    assert!(labels.iter().any(|l| l == t.scope), "{labels:?}");
+    assert!(!labels.iter().any(|l| l == t.photo), "{labels:?}");
+    let _ = click(&ctx, &mut s, 54.);
+    assert_eq!(s.panel, Panel::None);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let labels = texts(&out);
+    assert!(labels.iter().any(|l| l == t.flow_record), "{labels:?}");
+}
+
+#[test]
 fn audio_toggle_flash_and_source_missing_warning() {
     let ctx = Context::default();
     setup(&ctx);

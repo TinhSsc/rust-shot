@@ -49,6 +49,9 @@ fn switching_mode_closes_scope_menu_and_restores_each_mode_selection() {
     assert_eq!(s.photo_draft, Some(photo));
     s.panel = Panel::Scope;
     s.scope_sub = Some(ScopeKind::Monitor);
+    // Trong thanh chọn vùng, menu Phạm vi giữ nguyên thanh; đổi chế độ chỉ áp
+    // dụng khi NAV đang ở dạng thường (không chọn vùng).
+    s.selecting = false;
     click(&ctx, &mut s, 54.);
     assert_eq!(s.mode, Mode::Photo);
     assert_eq!(s.panel, Panel::None);

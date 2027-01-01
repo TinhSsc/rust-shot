@@ -109,7 +109,9 @@ impl Nav<'_> {
         tone: NavTone,
     ) -> bool {
         let r = self.slot(x, w);
-        let selected = id == "record";
+        let selected = id == "record"
+            || (id == "scope" && a.panel == Panel::Scope)
+            || (id == "outputs" && a.panel == Panel::Settings && a.group == 2);
         let hit = self.button(ButtonSpec {
             key: id,
             rect: r,
