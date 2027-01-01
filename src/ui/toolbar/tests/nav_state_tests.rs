@@ -111,6 +111,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
         for ready in [false, true] {
             let ctx = Context::default();
             setup(&ctx);
+            let recording = status.is_some();
             let mut s = vi();
             s.mode = mode;
             s.status = status;
@@ -127,7 +128,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
             for (r, label) in &hints {
                 assert!(
                     bar.expand(1.).contains_rect(*r),
-                    "hint {label:?} {r:?} escapes bar {bar:?} in {mode:?}/{status:?}/{narrow}/{folded}"
+                    "hint {label:?} {r:?} escapes bar {bar:?} in {mode:?}/rec={recording}/{narrow}/{folded}"
                 );
             }
             for i in 0..hints.len() {
@@ -137,7 +138,7 @@ fn nav_buttons_never_overlap_or_leave_bar() {
                     let hit = a.intersect(b);
                     assert!(
                         hit.width() <= 0.6 || hit.height() <= 0.6,
-                        "buttons {:?} and {:?} overlap {:?} in {mode:?}/{status:?}/narrow={narrow}/folded={folded}/ready={ready}",
+                        "buttons {:?} and {:?} overlap {:?} in {mode:?}/rec={recording}/narrow={narrow}/folded={folded}/ready={ready}",
                         hints[i].1,
                         hints[j].1,
                         hit

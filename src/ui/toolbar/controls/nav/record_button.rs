@@ -72,7 +72,7 @@ impl Nav<'_> {
             rect,
             bg_rect: rect,
             tip: &tip,
-            enabled: action.is_some(),
+            enabled: action.is_some() || settling,
             selected,
             loading: loading && !countdown,
             error: false,
