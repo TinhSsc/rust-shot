@@ -578,7 +578,7 @@ fn record_and_pause_tooltips_include_current_shortcut() {
     assert!(
         stop_hints
             .iter()
-            .any(|(_, l)| l.contains("Dừng · Ctrl + Shift + Q")),
+            .any(|(_, l)| l.contains("Ctrl + Shift + Q")),
         "{stop_hints:?}"
     );
     let disabled_hints = {

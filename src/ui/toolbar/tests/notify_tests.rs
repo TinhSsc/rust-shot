@@ -215,6 +215,7 @@ fn recent_files_show_profile_truncated_name_and_missing_state() {
     std::fs::create_dir_all(&dir).unwrap();
     let name = format!("{}.mp4", "rat-dai-".repeat(20));
     let path = dir.join(&name);
+    std::fs::write(&path, b"x").unwrap();
     let missing = dir.join("khong-ton-tai.mp4");
     s.history = vec![path.clone(), missing];
     s.sessions = vec![crate::core::session::SessionRecord {
