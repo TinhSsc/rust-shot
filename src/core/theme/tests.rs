@@ -97,7 +97,7 @@ fn colours_live_only_in_theme() {
     );
 }
 
-fn relative_luminance(c: Color32) -> f32 {
+fn relative_luminance(c: eframe::egui::Color32) -> f32 {
     let f = |v: u8| {
         let s = v as f32 / 255.;
         if s <= 0.03928 {
@@ -109,7 +109,7 @@ fn relative_luminance(c: Color32) -> f32 {
     0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
 }
 
-fn contrast_ratio(a: Color32, b: Color32) -> f32 {
+fn contrast_ratio(a: eframe::egui::Color32, b: eframe::egui::Color32) -> f32 {
     let (la, lb) = (relative_luminance(a), relative_luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
