@@ -125,6 +125,7 @@ fn preflight_counts_files_from_resolved_plan_for_profiles_and_sources() {
     assert_eq!(two.files, 2);
     assert_eq!(two.outputs.len(), 2);
     s.prefs.video.multi_source = true;
+    s.prefs.export.draft = drafts(&[("youtube.low", "one")]);
     s.sources.add(SourceKind::Region, area, None);
     s.sources.add(SourceKind::Region, b, None);
     s.selection = Some(b);
