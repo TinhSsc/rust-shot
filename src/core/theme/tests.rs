@@ -153,3 +153,28 @@ fn light_and_dark_palettes_keep_readable_contrast() {
         );
     }
 }
+
+#[test]
+fn ember_uses_cyan_for_selection_and_amber_for_primary_action() {
+    use super::*;
+    for dark in [false, true] {
+        let p = palette_for(7, dark);
+        assert_ne!(p.blue, p.action);
+        assert!(contrast_ratio(p.blue, p.surface) >= 4.5, "blue dark={dark}");
+        assert!(
+            contrast_ratio(p.action, p.surface) >= 3.5,
+            "action dark={dark}"
+        );
+        assert!(
+            contrast_ratio(p.on_action, p.action) >= 4.5,
+            "on_action dark={dark}"
+        );
+        assert!(
+            contrast_ratio(p.focus, p.surface) >= 3.0,
+            "focus dark={dark}"
+        );
+    }
+    let d = palette_for(7, true);
+    assert!(d.blue.b() > d.blue.r());
+    assert!(d.action.r() > d.action.b());
+}

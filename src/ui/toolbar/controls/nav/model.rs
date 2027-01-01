@@ -69,26 +69,26 @@ impl NavState {
             }
             (_, NavState::Error) => v(p.stop_bg, p.danger, p.danger),
             (_, NavState::Loading) => match tone {
-                NavTone::Primary | NavTone::Accent => v(p.blue, p.on_accent, p.on_accent),
+                NavTone::Primary | NavTone::Accent => v(p.action, p.on_action, p.on_action),
                 _ => v(p.well, p.blue, p.blue),
             },
             (NavTone::Neutral, NavState::Selected) => v(p.tab_active, p.blue, p.blue),
             (NavTone::Neutral, NavState::Pressed) => v(press(p.well), p.blue, p.blue),
             (NavTone::Neutral, NavState::Hover) => v(p.well, p.blue, p.blue),
             (NavTone::Neutral, NavState::Normal) => v(Color32::TRANSPARENT, p.text, p.text),
-            (NavTone::Primary, NavState::Selected) => v(p.danger, p.on_danger, p.on_danger),
-            (NavTone::Primary, NavState::Pressed) => v(press(p.danger), p.on_danger, p.on_danger),
-            (NavTone::Primary, NavState::Hover) => v(hover(p.danger), p.on_danger, p.on_danger),
+            (NavTone::Primary, NavState::Selected) => v(p.action, p.on_action, p.on_action),
+            (NavTone::Primary, NavState::Pressed) => v(press(p.action), p.on_action, p.on_action),
+            (NavTone::Primary, NavState::Hover) => v(hover(p.action), p.on_action, p.on_action),
             (NavTone::Primary, NavState::Normal) => v(p.well, p.text, p.text),
-            (NavTone::Danger, NavState::Selected) => v(p.danger, p.on_accent, p.on_accent),
+            (NavTone::Danger, NavState::Selected) => v(p.danger, p.on_danger, p.on_danger),
             (NavTone::Danger, NavState::Pressed) => v(press(p.stop_bg), p.danger, p.danger),
             (NavTone::Danger, NavState::Hover) => v(hover(p.stop_bg), p.danger, p.danger),
             (NavTone::Danger, NavState::Normal) => v(p.stop_bg, p.danger, p.danger),
             (NavTone::Accent, NavState::Selected | NavState::Normal) => {
-                v(p.blue, p.on_accent, p.on_accent)
+                v(p.action, p.on_action, p.on_action)
             }
-            (NavTone::Accent, NavState::Pressed) => v(press(p.blue), p.on_accent, p.on_accent),
-            (NavTone::Accent, NavState::Hover) => v(hover(p.blue), p.on_accent, p.on_accent),
+            (NavTone::Accent, NavState::Pressed) => v(press(p.action), p.on_action, p.on_action),
+            (NavTone::Accent, NavState::Hover) => v(hover(p.action), p.on_action, p.on_action),
         }
     }
 }
