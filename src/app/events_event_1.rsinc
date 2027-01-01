@@ -178,7 +178,7 @@ impl App {
                         None,
                     );
                     let retry = (saved != outputs.len()).then_some(session.as_str());
-                    let rows = self.output_rows(&outputs, retry);
+                    let rows = self.output_rows(&outputs, retry, None, Duration::ZERO);
                     if let Some(notice) = self
                         .bar
                         .notices
