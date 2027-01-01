@@ -93,6 +93,25 @@ impl Tween {
     }
 }
 
+/// Stops panel fade/replay and drops cached panel geometry while a photo is
+/// being captured. The next render must not draw or replay the old panel.
+fn capture_panel(app: &State, ctx: &Context, panel: Option<Rect>) -> (Option<Rect>, PanelKey) {
+    if app.capture_clean {
+        clear_panel_capture(ctx);
+        (None, app.panel_key())
+    } else {
+        (panel, app.panel_key())
+    }
+}
+
+pub(crate) fn clear_panel_capture(ctx: &Context) {
+    ctx.data_mut(|d| {
+        d.remove::<NavTween>(Id::new("panel.tween"));
+        d.remove::<PanelPaint>(Id::new("panel-paint"));
+        d.remove::<PanelSize>(Id::new("panel-size"));
+    });
+}
+
 pub(crate) fn reset_animation(ctx: &Context) {
     ctx.data_mut(|d| {
         d.remove::<NavTween>(Id::new("nav.width"));
@@ -193,9 +212,9 @@ pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) ->
         theme::active(ctx),
         app.prefs.reduced_motion() || app.moving_nav,
     );
+    let (panel, initial_key) = capture_panel(app, ctx, panel);
     #[cfg(debug_assertions)]
     trace::begin(app, nav, panel);
-    let initial_key = app.panel_key();
     let mut action = None;
     CentralPanel::default()
         .frame(Frame::new().fill(Color32::TRANSPARENT))

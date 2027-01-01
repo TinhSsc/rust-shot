@@ -416,3 +416,69 @@ fn out_has_fill(out: &FullOutput, color: Color32) -> bool {
         |sh| matches!(&sh.shape, Shape::Rect(rc) if rc.fill == color && rc.rect.height() > 20.),
     )
 }
+
+#[test]
+fn capture_clean_clears_panel_replay_and_cache() {
+    use crate::ui::toolbar::paint::{NavTween, PanelPaint, PanelSize};
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        panel: Panel::Scope,
+        ..Default::default()
+    };
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.prefs.effects.menus = true;
+    let render_at = |ctx: &Context, s: &mut State, time: f64| -> FullOutput {
+        let mut action = None;
+        let out = ctx.run(
+            RawInput {
+                time: Some(time),
+                screen_rect: Some(rect(0., 0., 850., 480.)),
+                ..Default::default()
+            },
+            |ctx| {
+                let (w, h) = s.dimensions(ctx, 850.);
+                action = render(
+                    s,
+                    ctx,
+                    rect(0., 0., w, HEIGHT),
+                    (h > 0.).then(|| rect(0., 60., s.panel_width(), h)),
+                );
+            },
+        );
+        let _ = action;
+        out
+    };
+    let big_surface = |out: &FullOutput| {
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.height() > 150. && rc.rect.width() > 200. && rc.fill.a() > 0)
+            })
+            .count()
+    };
+    let mut t = 0.;
+    for _ in 0..30 {
+        let _ = render_at(&ctx, &mut s, t);
+        t += 1. / 60.;
+    }
+    assert_eq!(big_surface(&render_at(&ctx, &mut s, t)), 1);
+    assert!(ctx.data(|d| d.get_temp::<PanelPaint>(Id::new("panel-paint")).is_some()));
+    assert!(ctx.data(|d| d.get_temp::<PanelSize>(Id::new("panel-size")).is_some()));
+    s.capture_clean = true;
+    t += 1. / 60.;
+    let out = render_at(&ctx, &mut s, t);
+    assert_eq!(big_surface(&out), 0, "capture frame must not replay panel");
+    assert_eq!(s.dimensions(&ctx, 850.).1, 0., "no cached panel height");
+    assert!(ctx.data(|d| d.get_temp::<PanelPaint>(Id::new("panel-paint")).is_none()));
+    assert!(ctx.data(|d| d.get_temp::<PanelSize>(Id::new("panel-size")).is_none()));
+    assert!(ctx.data(|d| d.get_temp::<NavTween>(Id::new("panel.tween")).is_none()));
+    s.capture_clean = false;
+    for _ in 0..30 {
+        t += 1. / 60.;
+        let _ = render_at(&ctx, &mut s, t);
+    }
+    assert_eq!(big_surface(&render_at(&ctx, &mut s, t + 0.1)), 1);
+}

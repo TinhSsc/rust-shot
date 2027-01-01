@@ -61,6 +61,41 @@ pub(super) fn hide_when_exclusion_unavailable(excluded: bool, allow_self_capture
     !excluded && !allow_self_capture
 }
 
+pub(super) fn photo_capture_hides_toolbar(allow_self_capture: bool) -> bool {
+    !allow_self_capture
+}
+
+pub(super) fn restore_visible_after_capture(
+    was_visible: bool,
+    hidden: bool,
+    minimized: bool,
+) -> bool {
+    was_visible && !hidden && !minimized
+}
+
+/// Waits until the hidden toolbar is no longer visible and at least two DWM
+/// frames have been flushed, so the capture cannot pick up the stale frame.
+pub(super) fn wait_for_clean_composite(toolbar_hidden: bool, hwnd: isize) {
+    if toolbar_hidden {
+        use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+        for _ in 0..100 {
+            if unsafe { IsWindowVisible(hwnd as windows_sys::Win32::Foundation::HWND) } == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    for _ in 0..2 {
+        unsafe {
+            windows_sys::Win32::Graphics::Dwm::DwmFlush();
+        }
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    unsafe {
+        windows_sys::Win32::Graphics::Dwm::DwmFlush();
+    }
+}
+
 impl App {
     /// Lock or sleep: cancel pending work, hide the UI, stop-and-save active
     /// sessions, and remember whether the window was visible.
@@ -174,6 +209,33 @@ impl App {
             syncing.store(false, Ordering::Release);
         });
     }
+    pub(super) fn hide_ui_for_photo_capture(&mut self) {
+        self.bar.panel = Panel::None;
+        self.bar.selecting = false;
+        self.bar.capture_clean = true;
+        if photo_capture_hides_toolbar(self.bar.prefs.allow_self_capture) {
+            self.overlay.hide();
+            self.overlay.commit();
+            self.capture_restore_visible =
+                restore_visible_after_capture(self.window_visible, self.hidden, self.minimized);
+            self.capture_ui_hidden = true;
+            self.shell.bus.hide();
+            self.window_visible = false;
+        }
+        unsafe {
+            windows_sys::Win32::Graphics::Dwm::DwmFlush();
+        }
+    }
+    pub(super) fn restore_after_photo_capture(&mut self) {
+        self.bar.capture_clean = false;
+        if self.capture_ui_hidden {
+            self.capture_ui_hidden = false;
+            let visible = std::mem::take(&mut self.capture_restore_visible);
+            if restore_visible_after_capture(visible, self.hidden, self.minimized) {
+                self.window_visible = self.shell.bus.show_no_activate();
+            }
+        }
+    }
     pub(super) fn request(&mut self, r: Region) {
         let mode = self.bar.mode;
         if self.jobs.pending.is_some()
@@ -189,7 +251,7 @@ impl App {
             }
             self.bar.selection = None;
         }
-        let p = &self.bar.prefs;
+        let p = self.bar.prefs.clone();
         let seconds = if mode == Mode::Photo
             && (self.jobs.video.is_some() || self.bar.failed_video.is_some())
         {
@@ -204,10 +266,12 @@ impl App {
         self.anchor = None;
         self.tips.dismiss();
         if seconds == 0 {
-            if !p.allow_self_capture {
+            if mode == Mode::Photo {
+                self.hide_ui_for_photo_capture();
+            } else if !p.allow_self_capture {
                 self.overlay.hide();
             }
-            self.start(mode, r, p.clone(), window)
+            self.start(mode, r, p, window)
         } else {
             self.overlay.selection(Some(r));
             self.bar.folded = false;
@@ -217,7 +281,7 @@ impl App {
                 mode,
                 r,
                 Instant::now() + Duration::from_secs(seconds.into()),
-                p.clone(),
+                p,
             ))
         }
     }
@@ -291,6 +355,20 @@ fn independent_jobs() {
     assert!(jobs.photos.remove(&2).is_some());
     assert!(jobs.busy());
     assert_eq!(jobs.video.as_ref().unwrap().area, area);
+}
+
+#[test]
+fn photo_capture_hides_toolbar_unless_self_capture_enabled() {
+    assert!(photo_capture_hides_toolbar(false));
+    assert!(!photo_capture_hides_toolbar(true));
+}
+
+#[test]
+fn restore_visibility_only_when_window_was_visible() {
+    assert!(restore_visible_after_capture(true, false, false));
+    assert!(!restore_visible_after_capture(false, false, false));
+    assert!(!restore_visible_after_capture(true, true, false));
+    assert!(!restore_visible_after_capture(true, false, true));
 }
 
 #[test]

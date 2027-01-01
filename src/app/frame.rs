@@ -53,7 +53,7 @@ impl App {
         }
     }
     fn sync_window(&mut self) {
-        if !self.hidden && !self.window_visible {
+        if !self.hidden && !self.window_visible && !self.capture_ui_hidden {
             self.window_visible = self.shell.bus.show_no_activate();
         }
     }
@@ -72,6 +72,9 @@ impl App {
                 self.bar.countdown = None;
                 let (mode, r, _, prefs) = self.jobs.pending.take().unwrap();
                 let window = self.jobs.pending_window.take();
+                if mode == Mode::Photo {
+                    self.hide_ui_for_photo_capture();
+                }
                 self.start(mode, r, prefs, window);
             } else {
                 crate::ui::repaint::after(ctx, countdown_delay(left));

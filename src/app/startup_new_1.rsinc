@@ -95,6 +95,8 @@ impl App {
                 tray_ok,
                 hotkey_show_ok,
                 was_visible_before_lock: false,
+                capture_ui_hidden: false,
+                capture_restore_visible: false,
             };
             app.apply_self_capture();
             if !hidden {

@@ -2,6 +2,7 @@ use super::*;
 use crate::features::recording::BranchState;
 impl App {
     pub(super) fn photo_done(&mut self, id: u64, out: Result<capture::Output, String>) {
+        self.restore_after_photo_capture();
         let Some(area) = self.jobs.photos.remove(&id) else {
             return;
         };
