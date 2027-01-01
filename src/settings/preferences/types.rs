@@ -75,6 +75,14 @@ pub enum NavLevel {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+pub enum NavDock {
+    #[default]
+    Dock,
+    Taskbar,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum NavOnRecord {
     #[default]
     Keep,

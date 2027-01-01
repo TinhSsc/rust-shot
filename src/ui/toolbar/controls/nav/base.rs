@@ -207,7 +207,7 @@ impl Nav<'_> {
     }
     /// Compact NAV: a single round button that shows the current state and
     /// expands the bar when clicked. Pause/Stop stay available via shortcuts.
-    pub(super) fn folded_circle(&mut self, a: &mut State) -> Option<Command> {
+    pub(crate) fn folded_circle(&mut self, a: &mut State) -> Option<Command> {
         use crate::core::clock::Stage;
         let p = self.p;
         let t = a.prefs.lang.text();
@@ -239,10 +239,10 @@ impl Nav<'_> {
             let painter = self.ui.painter();
             painter.circle_filled(center, 20., fill);
             if matches!(stage, None) || busy {
-                painter.circle_stroke(center, 19., Stroke::new(1.5, p.edge));
+                painter.circle_stroke(center, 19., Stroke::new(1.5_f32, p.edge));
             }
             if hit.hovered {
-                painter.circle_stroke(center, 21., Stroke::new(1.5, p.blue));
+                painter.circle_stroke(center, 21., Stroke::new(1.5_f32, p.blue));
             }
             match stage {
                 Some(Stage::Paused) => {
@@ -262,7 +262,7 @@ impl Nav<'_> {
                     painter.circle_filled(center, 6., mark);
                 }
                 None => {
-                    painter.circle_stroke(center, 6., Stroke::new(2., mark));
+                    painter.circle_stroke(center, 6., Stroke::new(2.0_f32, mark));
                 }
             }
         }

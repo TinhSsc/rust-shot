@@ -646,9 +646,9 @@ impl State {
                     && self.status.is_none()
                     && self.countdown.is_none() =>
             {
-                239.
+                283.
             }
-            Panel::More => 204.,
+            Panel::More => 248.,
             Panel::Scope if self.scope_sub.is_none() => 306. + self.scope_extra_height(),
             Panel::Settings if self.export_large() => 660.,
             Panel::Settings if self.group == 2 => 620.,

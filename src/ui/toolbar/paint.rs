@@ -220,7 +220,12 @@ pub fn render(app: &mut State, ctx: &Context, nav: Rect, panel: Option<Rect>) ->
         .frame(Frame::new().fill(Color32::TRANSPARENT))
         .show(ctx, |ui| {
             if nav.is_positive() {
-                let radius = theme::BAR_RADIUS as u8;
+                let radius = if app.prefs.nav_dock == crate::settings::preferences::NavDock::Taskbar
+                {
+                    theme::TASKBAR_RADIUS as u8
+                } else {
+                    theme::BAR_RADIUS as u8
+                };
                 ui.painter().add(p.elevation(3).as_shape(nav, radius));
                 ui.painter()
                     .rect(nav, radius, p.surface, (1., p.edge), StrokeKind::Inside);

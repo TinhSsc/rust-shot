@@ -27,6 +27,7 @@ impl App {
             let w = px(width).min(b.w);
             let height = px(toolbar::HEIGHT);
             let (x, y) = *self.pos.get_or_insert((b.x + (b.w - w) / 2, b.y + px(24.)));
+            let (x, y) = dock_position(x, y, b, self.bar.prefs.nav_dock);
             let nav = Region {
                 x: x.clamp(b.x, b.x + b.w - w),
                 y: y.clamp(b.y, (b.y + b.h - height).max(b.y)),

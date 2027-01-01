@@ -38,6 +38,20 @@ impl App {
 /// side for the whole panel lifecycle. A sticky side keeps the container's top
 /// edge (and therefore the NAV's local position) stable while the cached panel
 /// height changes during fade-in/out, preventing the NAV from jumping.
+/// Taskbar mode keeps the NAV on the top edge of its monitor; Dock mode keeps
+/// the free-floating position.
+pub(super) fn dock_position(
+    x: i32,
+    y: i32,
+    monitor: Region,
+    dock: crate::settings::preferences::NavDock,
+) -> (i32, i32) {
+    match dock {
+        crate::settings::preferences::NavDock::Taskbar => (x, monitor.y),
+        crate::settings::preferences::NavDock::Dock => (x, y),
+    }
+}
+
 fn panel_side(below: i32, h: i32, sticky: Option<bool>) -> bool {
     sticky.unwrap_or(below >= h)
 }
@@ -62,6 +76,22 @@ mod tests {
     #[test]
     fn panel_side_prefers_below_when_space_allows() {
         assert!(panel_side(800, 420, None));
+    }
+
+    #[test]
+    fn dock_position_snaps_taskbar_to_monitor_top_and_keeps_dock() {
+        use crate::settings::preferences::NavDock;
+        let monitor = Region {
+            x: -1920,
+            y: -200,
+            w: 1920,
+            h: 1080,
+        };
+        assert_eq!(
+            dock_position(100, 55, monitor, NavDock::Taskbar),
+            (100, -200)
+        );
+        assert_eq!(dock_position(100, 55, monitor, NavDock::Dock), (100, 55));
     }
 }
 

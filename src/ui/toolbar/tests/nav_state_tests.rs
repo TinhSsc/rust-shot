@@ -421,6 +421,38 @@ fn selection_strip_scope_opens_dropdown_without_leaving_strip() {
 }
 
 #[test]
+fn more_panel_taskbar_toggle_keeps_state_and_shortcuts() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.mode = Mode::Video;
+    let area = Region::between((0, 0), (320, 180)).unwrap();
+    s.selection = Some(area);
+    let shortcuts = s.prefs.shortcuts.clone();
+    s.panel = Panel::More;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let pos = text_rect(&out, s.prefs.lang.text().nav_dock_taskbar).center();
+    click_at(&ctx, &mut s, pos);
+    assert_eq!(
+        s.prefs.nav_dock,
+        crate::settings::preferences::NavDock::Taskbar
+    );
+    assert_eq!(s.mode, Mode::Video);
+    assert_eq!(s.selection, Some(area));
+    assert_eq!(s.prefs.shortcuts, shortcuts);
+    s.panel = Panel::More;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let pos = text_rect(&out, s.prefs.lang.text().nav_dock_taskbar).center();
+    click_at(&ctx, &mut s, pos);
+    assert_eq!(
+        s.prefs.nav_dock,
+        crate::settings::preferences::NavDock::Dock
+    );
+}
+
+#[test]
 fn audio_toggle_flash_and_source_missing_warning() {
     let ctx = Context::default();
     setup(&ctx);

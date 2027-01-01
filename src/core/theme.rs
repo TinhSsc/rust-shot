@@ -8,6 +8,7 @@ pub use style::{slider, strong, style_panel};
 
 pub const BAR_H: f32 = 48.;
 pub const BAR_RADIUS: f32 = 24.;
+pub const TASKBAR_RADIUS: f32 = 10.;
 pub const MENU_ICON: f32 = 16.;
 pub const PANEL_RADIUS: f32 = 14.;
 pub const CONTROL_RADIUS: u8 = 14;

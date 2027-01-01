@@ -21,6 +21,15 @@ pub(crate) fn more_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     if menu_row(ui, &p, Icon::Folder, t.folders, true) {
         a.panel(Panel::FolderMenu);
     }
+    let taskbar = a.prefs.nav_dock == crate::settings::preferences::NavDock::Taskbar;
+    if menu_row(ui, &p, Icon::Monitor, t.nav_dock_taskbar, taskbar) {
+        a.prefs.nav_dock = if taskbar {
+            crate::settings::preferences::NavDock::Dock
+        } else {
+            crate::settings::preferences::NavDock::Taskbar
+        };
+        a.panel = Panel::None;
+    }
     if a.narrow
         && !a.folded
         && a.status.is_none()
