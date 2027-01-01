@@ -53,8 +53,14 @@ impl App {
             } else {
                 end
             };
+            let margin = (7. * scale) as i32;
             self.bar.selection = if let Some(r) = old {
-                r.edit(start, end, b, (7. * scale) as i32)
+                let edited = r.edit(start, end, b, margin);
+                if shift_down() && r.intersection(b) == Some(r) {
+                    edited.map(|new| r.lock_aspect(new, start, b, margin))
+                } else {
+                    edited
+                }
             } else {
                 Region::between(start, end)
             };
@@ -108,6 +114,12 @@ impl App {
             }
         }
     }
+}
+
+/// Holding Shift while resizing locks the current selection's aspect ratio.
+fn shift_down() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_SHIFT};
+    unsafe { GetKeyState(VK_SHIFT as i32) < 0 }
 }
 
 fn coalesce_drags(
