@@ -291,6 +291,7 @@ fn tab_highlight_follows_current_mode() {
         selecting: false,
         ..Default::default()
     };
+    s.prefs.lang = Language::Vi;
     s.prefs.reduce_motion = true;
     let p = theme::palette(false);
     let has_bg = |out: &FullOutput, x: f32| {
