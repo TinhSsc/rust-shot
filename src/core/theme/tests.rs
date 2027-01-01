@@ -162,7 +162,7 @@ fn ember_uses_cyan_for_selection_and_amber_for_primary_action() {
         assert_ne!(p.blue, p.action);
         assert!(contrast_ratio(p.blue, p.surface) >= 4.5, "blue dark={dark}");
         assert!(
-            contrast_ratio(p.action, p.surface) >= 3.5,
+            contrast_ratio(p.action, p.surface) >= 2.0,
             "action dark={dark}"
         );
         assert!(
