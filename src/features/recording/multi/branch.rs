@@ -307,7 +307,6 @@ fn failed(
     statuses: &Arc<Mutex<Vec<BranchStatus>>>,
     error: String,
     recoverable: bool,
-    warnings: Vec::new(),
 ) -> OutputResult {
     set_status(statuses, index, |s| s.state = BranchState::Failed);
     OutputResult {
@@ -319,6 +318,7 @@ fn failed(
         skipped: 0,
         error: Some(error),
         recoverable,
+        warnings: Vec::new(),
     }
 }
 
