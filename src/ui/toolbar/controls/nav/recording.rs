@@ -267,7 +267,7 @@ impl Nav<'_> {
             key: "pause_resume",
             rect: toggle,
             bg_rect: toggle,
-            tip: pause,
+            tip: pause_tip,
             enabled: true,
             selected: true,
             loading: false,
