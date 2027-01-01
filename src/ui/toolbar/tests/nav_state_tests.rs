@@ -1,0 +1,418 @@
+use super::*;
+
+fn vi() -> State {
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s
+}
+
+fn hint_labels(ctx: &Context) -> Vec<(Rect, String)> {
+    crate::platform::tooltips::take_hints(ctx)
+        .into_iter()
+        .filter(|(r, _)| r.center().y < HEIGHT)
+        .collect()
+}
+
+fn has_tip(ctx: &Context, want: &str) -> bool {
+    hint_labels(ctx)
+        .iter()
+        .any(|(_, label)| label.contains(want))
+}
+
+#[test]
+fn model_state_priority_and_icons_are_explicit() {
+    use crate::ui::toolbar::controls::nav::{mic_icon, resolve_state, system_icon, NavState};
+    assert_eq!(
+        resolve_state(false, true, true, true, true, true),
+        NavState::Error
+    );
+    assert_eq!(
+        resolve_state(false, true, false, false, true, true),
+        NavState::Disabled
+    );
+    assert_eq!(
+        resolve_state(true, false, true, false, true, true),
+        NavState::Loading
+    );
+    assert_eq!(
+        resolve_state(true, true, false, false, true, true),
+        NavState::Pressed
+    );
+    assert_eq!(
+        resolve_state(true, true, false, false, true, false),
+        NavState::Selected
+    );
+    assert_eq!(
+        resolve_state(true, false, false, false, true, false),
+        NavState::Hover
+    );
+    assert_eq!(
+        resolve_state(true, false, false, false, false, false),
+        NavState::Normal
+    );
+    assert_eq!(mic_icon(true, true, false), Icon::Mic);
+    assert_eq!(mic_icon(false, true, false), Icon::MicOff);
+    assert_eq!(mic_icon(true, false, false), Icon::MicOff);
+    assert_eq!(mic_icon(true, true, true), Icon::Warning);
+    assert_eq!(system_icon(true, true, false), Icon::Volume);
+    assert_eq!(system_icon(false, true, false), Icon::VolumeOff);
+    assert_eq!(system_icon(true, false, false), Icon::VolumeOff);
+    assert_eq!(system_icon(true, true, true), Icon::Warning);
+}
+
+#[test]
+fn nav_buttons_never_overlap_or_leave_bar() {
+    let cases: Vec<(Mode, Option<Snapshot>, bool, bool, bool, bool)> = vec![
+        (Mode::Photo, None, false, false, false, false),
+        (Mode::Video, None, false, false, false, false),
+        (Mode::Video, None, false, false, true, false),
+        (Mode::Video, None, false, false, false, true),
+        (Mode::Photo, None, false, true, false, false),
+        (Mode::Photo, None, false, false, false, false),
+        (
+            Mode::Video,
+            Some(Snapshot {
+                elapsed: std::time::Duration::from_secs(4),
+                paused: false,
+                stopped: false,
+            }),
+            false,
+            false,
+            false,
+            false,
+        ),
+        (
+            Mode::Video,
+            Some(Snapshot {
+                elapsed: std::time::Duration::from_secs(4),
+                paused: true,
+                stopped: false,
+            }),
+            false,
+            false,
+            false,
+            false,
+        ),
+        (
+            Mode::Video,
+            Some(Snapshot {
+                elapsed: std::time::Duration::from_secs(4),
+                paused: false,
+                stopped: true,
+            }),
+            false,
+            false,
+            false,
+            false,
+        ),
+    ];
+    for (mode, status, selecting, folded, narrow, processing) in cases {
+        for ready in [false, true] {
+            let ctx = Context::default();
+            setup(&ctx);
+            let recording = status.is_some();
+            let mut s = vi();
+            s.mode = mode;
+            s.status = status;
+            s.selecting = selecting;
+            s.folded = folded;
+            s.narrow = narrow;
+            s.processing = processing;
+            if ready {
+                s.selection = Region::between((10, 10), (340, 250));
+            }
+            let (out, _) = frame(&ctx, &mut s, vec![]);
+            let bar = rect(0., 0., s.target_width(), HEIGHT);
+            let hints = hint_labels(&ctx);
+            for (r, label) in &hints {
+                assert!(
+                    bar.expand(1.).contains_rect(*r),
+                    "hint {label:?} {r:?} escapes bar {bar:?} in {mode:?}/rec={recording}/{narrow}/{folded}"
+                );
+            }
+            for i in 0..hints.len() {
+                for j in i + 1..hints.len() {
+                    let a = hints[i].0;
+                    let b = hints[j].0;
+                    let hit = a.intersect(b);
+                    assert!(
+                        hit.width() <= 0.6 || hit.height() <= 0.6,
+                        "buttons {:?} and {:?} overlap {:?} in {mode:?}/rec={recording}/narrow={narrow}/folded={folded}/ready={ready}",
+                        hints[i].1,
+                        hints[j].1,
+                        hit
+                    );
+                }
+            }
+            let _ = out;
+        }
+    }
+}
+
+#[test]
+fn scope_selected_highlight_matches_hit_rect() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Photo,
+        scope_kind: ScopeKind::Window,
+        selecting: false,
+        ..Default::default()
+    };
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let p = theme::palette(false);
+    let pill = out
+        .shapes
+        .iter()
+        .find_map(|sh| match &sh.shape {
+            Shape::Rect(rc)
+                if rc.fill == p.tab_active
+                    && (rc.rect.width() - 86.).abs() < 0.5
+                    && (rc.rect.height() - 32.).abs() < 0.5 =>
+            {
+                Some(rc.rect)
+            }
+            _ => None,
+        })
+        .expect("scope pill covers the whole labelled button");
+    let hints = hint_labels(&ctx);
+    let (hit, label) = hints
+        .iter()
+        .find(|(r, label)| (r.width() - 86.).abs() < 0.5 && label.contains("Cửa sổ"))
+        .expect("scope tooltip");
+    assert_eq!(*hit, pill, "hit rect must match highlight rect");
+    assert!(label.contains("Chọn nguồn quay"));
+    assert!(
+        out.shapes
+            .iter()
+            .any(|sh| matches!(&sh.shape, Shape::Text(t)
+            if t.galley.text() == "Cửa sổ" && t.fallback_color == p.blue)),
+        "label follows selected color"
+    );
+}
+
+#[test]
+fn mic_and_system_toggle_states_and_tooltips() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.status = Some(ctl.snapshot());
+    s.session_mic = Some(false);
+    s.session_system = Some(false);
+    let _ = frame(&ctx, &mut s, vec![]);
+    let labels = hint_labels(&ctx);
+    assert!(labels
+        .iter()
+        .any(|(_, l)| l.contains(crate::i18n::text(true).mic_turn_on)));
+    assert!(labels
+        .iter()
+        .any(|(_, l)| l.contains(crate::i18n::text(true).system_turn_on)));
+    click(&ctx, &mut s, 112.);
+    assert_eq!(s.session_mic, Some(true));
+    assert!(s.audio_flash.is_some());
+    let _ = frame(&ctx, &mut s, vec![]);
+    let labels = hint_labels(&ctx);
+    assert!(labels
+        .iter()
+        .any(|(_, l)| l.contains(crate::i18n::text(true).mic_turn_off)));
+    s.session_system = Some(true);
+    let _ = frame(&ctx, &mut s, vec![]);
+    let labels = hint_labels(&ctx);
+    assert!(labels
+        .iter()
+        .any(|(_, l)| l.contains(crate::i18n::text(true).system_turn_off)));
+    s.mic_missing = true;
+    s.session_mic = Some(false);
+    let before = s.session_mic;
+    let _ = frame(&ctx, &mut s, vec![]);
+    let labels = hint_labels(&ctx);
+    assert!(labels
+        .iter()
+        .any(|(_, l)| l.contains(crate::i18n::text(true).mic_unavailable)));
+    assert!(click(&ctx, &mut s, 112.).is_none());
+    assert_eq!(s.session_mic, before);
+    s.mic_missing = false;
+    s.mic_error = true;
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, crate::i18n::text(true).mic_error));
+}
+
+#[test]
+fn record_states_change_tooltip_and_action() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let t = *crate::i18n::text(true);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.record_needs_region));
+    assert!(click(&ctx, &mut s, 319.).is_none());
+
+    s.selection = Region::between((0, 0), (400, 300));
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.record));
+    assert!(matches!(click(&ctx, &mut s, 319.), Some(Command::Start)));
+
+    s.countdown = Some(3);
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.cancel));
+    assert!(matches!(click(&ctx, &mut s, 319.), Some(Command::Cancel)));
+    s.countdown = None;
+
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::ZERO,
+        paused: false,
+        stopped: false,
+    });
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.record_starting));
+    assert!(click(&ctx, &mut s, 319.).is_none());
+    s.status = None;
+
+    s.mode = Mode::Photo;
+    s.processing = true;
+    s.processing_since = Some(std::time::Instant::now());
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.record_busy));
+    assert!(click(&ctx, &mut s, 241.).is_none());
+}
+
+#[test]
+fn fold_and_reset_disabled_tooltips() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let t = *crate::i18n::text(true);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.selection = Region::between((0, 0), (340, 250));
+    s.countdown = Some(3);
+    let width = s.target_width();
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.fold_locked));
+    click(&ctx, &mut s, width - 59.);
+    assert!(!s.folded);
+
+    let mut s = vi();
+    s.mode = Mode::Photo;
+    s.narrow = true;
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.reset_needs_region));
+    assert!(click(&ctx, &mut s, 161.).is_none());
+
+    s.selection = Region::between((0, 0), (200, 200));
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, t.reset));
+    assert!(matches!(click(&ctx, &mut s, 161.), Some(Command::Reset)));
+}
+
+#[test]
+fn settings_gear_tracks_panel_fade() {
+    use crate::ui::toolbar::controls::nav::gear_angle;
+    let ctx = Context::default();
+    setup(&ctx);
+    let angle = |ctx: &Context, time: f64, open: bool| -> f32 {
+        let mut out = 0.;
+        let _ = ctx.run(
+            RawInput {
+                time: Some(time),
+                ..Default::default()
+            },
+            |ctx| {
+                out = gear_angle(ctx, open, false);
+            },
+        );
+        out
+    };
+    let rest = angle(&ctx, 0., false);
+    assert!(rest.abs() < 0.01);
+    let _ = angle(&ctx, 0.01, true);
+    let mid = angle(&ctx, 0.08, true);
+    assert!(mid > 0.05 && mid < std::f32::consts::FRAC_PI_2);
+    let open = angle(&ctx, 0.3, true);
+    assert!((open - std::f32::consts::FRAC_PI_2).abs() < 0.01);
+    let closing = angle(&ctx, 0.32, false);
+    assert!(closing > 0.1);
+    let closed = angle(&ctx, 0.7, false);
+    assert!(closed.abs() < 0.01);
+}
+
+#[test]
+fn audio_level_bars_follow_mic_level() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    let bars = |level: f32| -> usize {
+        let ctx = Context::default();
+        setup(&ctx);
+        let mut s = vi();
+        s.mode = Mode::Video;
+        s.status = Some(ctl.snapshot());
+        s.session_mic = Some(true);
+        s.audio_level_mic = level;
+        let (out, _) = frame(&ctx, &mut s, vec![]);
+        out.shapes
+            .iter()
+            .filter(|sh| {
+                matches!(&sh.shape, Shape::Rect(rc)
+                    if rc.rect.width() <= 3.
+                        && rc.rect.height() <= 10.
+                        && rc.rect.center().y > 28.
+                        && rc.rect.center().x < 130.)
+            })
+            .count()
+    };
+    assert_eq!(bars(0.), 0);
+    assert!(bars(0.9) >= 4);
+}
+
+#[test]
+fn selection_strip_tooltip_shows_source_and_size() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.selecting = true;
+    s.selection = Region::between((0, 0), (340, 250));
+    let _ = frame(&ctx, &mut s, vec![]);
+    let labels = hint_labels(&ctx);
+    assert!(
+        labels
+            .iter()
+            .any(|(_, l)| l.contains("340×250") && l.contains("Chọn nguồn quay")),
+        "{labels:?}"
+    );
+    assert!(labels.iter().any(|(_, l)| l.contains("fps")), "{labels:?}");
+    assert!(matches!(click(&ctx, &mut s, 331.), Some(Command::Start)));
+}
+
+#[test]
+fn audio_toggle_flash_and_source_missing_warning() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.selection = Region::between((0, 0), (340, 250));
+    s.scope_kind = ScopeKind::Window;
+    s.selection_window = Some(99);
+    s.window_ids = vec![7];
+    s.refresh_source_missing(None);
+    assert!(s.source_missing);
+    let _ = frame(&ctx, &mut s, vec![]);
+    let p = theme::palette(false);
+    assert!(ctx.data(|d| d.get_temp::<u8>(Id::new("never")).is_none()));
+    let has_stop_bg = out_has_fill(&frame(&ctx, &mut s, vec![]).0, p.stop_bg);
+    assert!(has_stop_bg, "missing source uses the error wash");
+}
+
+fn out_has_fill(out: &FullOutput, color: Color32) -> bool {
+    out.shapes.iter().any(
+        |sh| matches!(&sh.shape, Shape::Rect(rc) if rc.fill == color && rc.rect.height() > 20.),
+    )
+}

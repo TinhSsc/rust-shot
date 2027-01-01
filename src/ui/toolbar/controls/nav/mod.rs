@@ -62,9 +62,42 @@ impl NavLayout {
     pub(in crate::ui::toolbar) fn recording_mic_x(&self) -> f32 {
         267.
     }
+    pub(in crate::ui::toolbar) fn recording_snap_x(&self) -> f32 {
+        195.
+    }
+    pub(in crate::ui::toolbar) fn recording_scope_x(&self) -> f32 {
+        231.
+    }
+    pub(in crate::ui::toolbar) fn live_mic_x(&self) -> f32 {
+        112.
+    }
+    pub(in crate::ui::toolbar) fn live_system_x(&self) -> f32 {
+        145.
+    }
+    pub(in crate::ui::toolbar) fn live_pause_x(&self) -> f32 {
+        203.
+    }
+    pub(in crate::ui::toolbar) fn live_stop_x(&self) -> f32 {
+        272.
+    }
+    pub(in crate::ui::toolbar) fn live_snap_x(&self) -> f32 {
+        314.
+    }
+    pub(in crate::ui::toolbar) fn live_scope_x(&self) -> f32 {
+        345.
+    }
+    pub(in crate::ui::toolbar) fn narrow_pause_x(&self) -> f32 {
+        111.
+    }
+    pub(in crate::ui::toolbar) fn narrow_stop_x(&self) -> f32 {
+        147.
+    }
+    pub(in crate::ui::toolbar) fn selection_mic_x(&self) -> f32 {
+        241.
+    }
     pub(in crate::ui::toolbar) fn more_x(&self) -> f32 {
-        // Keep one full gap between the More slot and the Fold slot on the right.
-        self.fold_x() - 37.
+        // One full gap from the Fold slot; still inside the narrow Video layout.
+        self.fold_x() - 33.
     }
     pub(super) fn fold_x(&self) -> f32 {
         self.width - 23.
@@ -80,11 +113,18 @@ pub(super) struct Nav<'a> {
     pub(super) static_buttons: bool,
     pub(super) static_icons: bool,
     pub(super) moving: bool,
+    pub(super) row: u8,
     pub(super) layout: NavLayout,
 }
 
+mod audio;
 mod base;
 mod idle;
+mod model;
 mod record_button;
 mod recording;
+mod strip;
+pub(in crate::ui::toolbar) use base::gear_angle;
 pub(crate) use base::record_tip;
+#[cfg(test)]
+pub(in crate::ui::toolbar) use model::{mic_icon, resolve_state, system_icon, NavState};

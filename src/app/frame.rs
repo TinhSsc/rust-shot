@@ -139,6 +139,9 @@ impl App {
             } else if !s.paused {
                 let elapsed_ms = s.elapsed.as_millis() as u64;
                 add(Duration::from_millis(1000 - elapsed_ms % 1000));
+                if self.bar.prefs.video.mic {
+                    add(Duration::from_millis(60));
+                }
                 let ui_now = ctx.input(|i| i.time);
                 if let Some(fold) = self.bar.fold_delay(ui_now) {
                     add(fold);

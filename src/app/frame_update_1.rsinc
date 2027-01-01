@@ -67,6 +67,25 @@ impl App {
             self.tick_pending(ctx);
             let status = self.jobs.status();
             self.bar.status = status;
+            let (mut mic_level, mut mic_err, mut sys_err) = (0., false, false);
+            if let Some(v) = self.jobs.video.as_ref() {
+                if let Ok(guard) = v.audio.lock() {
+                    if let Some(live) = guard.as_ref() {
+                        use crate::platform::audio::Source;
+                        mic_level = live.meter().get(Source::Mic);
+                        let elapsed = status.map_or(0, |s| s.elapsed.as_millis());
+                        if elapsed > 800 {
+                            mic_err = self.bar.prefs.video.mic
+                                && !live.has_source(Source::Mic);
+                            sys_err = self.bar.prefs.video.system_audio
+                                && !live.has_source(Source::System);
+                        }
+                    }
+                }
+            }
+            self.bar.audio_level_mic = mic_level;
+            self.bar.mic_error = mic_err;
+            self.bar.system_error = sys_err;
             self.bar.saving_progress = self.jobs.saving_progress();
             self.bar.source = self
                 .jobs
@@ -129,6 +148,7 @@ impl App {
                 self.anchor = None;
                 self.bar.selection = None;
             }
+            self.bar.refresh_source_missing(Some(self.overlay.screen));
     
             if !self.bar.moving_nav
                 && self.bar.selecting
@@ -156,6 +176,7 @@ impl App {
                 self.bar.folded,
                 self.bar.selecting,
                 self.bar.notices.len(),
+                self.bar.recording_row(),
             );
             let drag_ended = was_moving && !self.bar.moving_nav;
             let (nav, panel) = self.layout(ctx, scale, drag_ended);
@@ -174,6 +195,7 @@ impl App {
                     self.bar.folded,
                     self.bar.selecting,
                     self.bar.notices.len(),
+                    self.bar.recording_row(),
                 )
             {
                 crate::ui::repaint::now(ctx);

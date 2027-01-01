@@ -1,9 +1,13 @@
-use super::super::super::motion;
 use super::super::super::*;
-use super::{Nav, NavLayout};
+use super::audio::AudioSpec;
+use super::base::ButtonSpec;
+use super::model::{mic_icon, mic_tip, scope_tip, system_tip, NavTone};
+use super::Nav;
+use super::NavLayout;
 
 impl Nav<'_> {
     pub(crate) fn recording(&mut self, a: &mut State) -> Option<Command> {
+        self.row = 1;
         self.layout = NavLayout::new(self.r.width(), a.narrow);
         let stopped = a.status.is_none_or(|s| s.stopped);
         let mut cmd = self.recording_status(a, stopped);
@@ -27,6 +31,7 @@ impl Nav<'_> {
 
     fn recording_failed(&mut self, a: &mut State) -> Option<Command> {
         let p = self.p;
+        let t = a.prefs.lang.text();
         let mut cmd = None;
         let instant_icons = self.static_icons || self.moving || self.reduce;
         Icon::Warning.paint_reveal_once(
@@ -37,14 +42,14 @@ impl Nav<'_> {
             20.,
             instant_icons,
         );
-        self.text(78., a.prefs.lang.text().save_failed, 14., p.text);
+        self.text(78., t.save_failed, 14., p.text);
         if a.recovering {
             self.spinner(145., 1.);
         } else if self.tool(
             "recover",
             145.,
             Icon::Reset,
-            a.prefs.lang.text().try_saving_another_file,
+            t.try_saving_another_file,
             false,
             true,
             1.,
@@ -59,7 +64,9 @@ impl Nav<'_> {
         let p = self.p;
         self.spinner(26., 1.);
         let label = match a.saving_progress {
-            Some((saved, total)) if total > 1 => format!("{} · {saved}/{total}", t.flow_export),
+            Some((saved, total)) if total > 1 => {
+                format!("{} · {saved}/{total}", t.flow_export)
+            }
             _ => t.saving.to_owned(),
         };
         self.text(104., &label, 14., p.text);
@@ -74,16 +81,16 @@ impl Nav<'_> {
         if s.paused {
             Icon::Pause.paint_reveal_once(
                 self.ui,
-                eframe::egui::Id::new("nav.rec.paused.icon"),
+                eframe::egui::Id::new(("nav.rec.paused.icon", self.row)),
                 self.at(24.),
                 p.pause,
                 17.,
                 self.static_icons || self.moving || self.reduce,
             );
         } else {
-            self.ui
-                .ctx()
-                .data_mut(|d| d.remove::<f64>(eframe::egui::Id::new("nav.rec.paused.icon")));
+            self.ui.ctx().data_mut(|d| {
+                d.remove::<f64>(eframe::egui::Id::new(("nav.rec.paused.icon", self.row)))
+            });
             let dot = if a.prefs.effects.pulse && !self.motion_reduced {
                 crate::ui::repaint::rate(self.ui.ctx(), 25.0);
                 let now = self.ui.input(|i| i.time) as f32;
@@ -109,22 +116,34 @@ impl Nav<'_> {
         if self.r.width() >= 396. {
             return self.live_strip(a, tip);
         }
-        if self.tool("pause_resume", 111., icon, tip, false, true, 1.) {
+        let x = self.layout.narrow_pause_x();
+        if self.tool("pause_resume", x, icon, tip, false, true, 1.) {
             cmd = Some(Command::Toggle);
         }
-        let stop = self.slot(147., 32.);
-        let hit = self.button_visual(
-            "stop", stop, stop, t.stop, true, false, p.stop_bg, p.stop_bg, 12, 1.,
-        );
+        let stop_x = self.layout.narrow_stop_x();
+        let stop = self.slot(stop_x, 32.);
+        let hit = self.button(ButtonSpec {
+            key: "stop",
+            rect: stop,
+            bg_rect: stop,
+            tip: t.stop,
+            enabled: true,
+            selected: false,
+            loading: false,
+            error: false,
+            tone: NavTone::Danger,
+            radius: 12,
+            alpha: 1.,
+        });
         if hit.clicked {
             cmd = Some(Command::Stop);
         }
         let instant_icons = self.static_icons || self.moving || self.reduce;
         Icon::Stop.paint_motion(
             self.ui,
-            eframe::egui::Id::new("nav.rec.stop.icon"),
-            self.at(147.),
-            self.red(),
+            eframe::egui::Id::new(("nav.rec.stop.icon", self.row)),
+            self.at(stop_x),
+            hit.icon,
             22.,
             hit.hovered,
             hit.clicked,
@@ -136,71 +155,38 @@ impl Nav<'_> {
 
     fn live_strip(&mut self, a: &mut State, pause: &str) -> Option<Command> {
         let t = a.prefs.lang.text();
-        let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
-        let sound = a.session_system.unwrap_or(a.prefs.video.system_audio);
-        let mut cmd = None;
         self.line(94., 1.);
-        if self.tool("live-mic", 112., Icon::Mic, t.microphone, mic, true, 1.) {
-            a.session_mic = Some(!mic);
-        }
-        if self.tool(
-            "live-system",
-            145.,
-            Icon::Volume,
-            t.system_audio,
-            sound,
-            true,
-            1.,
-        ) {
-            a.session_system = Some(!sound);
-        }
-        let toggle = self.slot(203., 82.);
-        let hit = self.button_visual(
-            "pause_resume",
-            toggle,
-            toggle,
-            pause,
-            true,
-            false,
-            self.p.tab_active,
-            self.p.tab_active,
-            16,
-            1.,
-        );
-        self.text(203., pause, 13., hit.fg);
-        if hit.clicked {
-            cmd = Some(Command::Toggle);
-        }
-        let stop = self.slot(272., 52.);
-        let hit = self.button_visual(
-            "stop",
-            stop,
-            stop,
-            t.stop,
-            true,
-            false,
-            self.red(),
-            self.red(),
-            16,
-            1.,
-        );
-        self.text(272., t.flow_stop, 13., self.p.on_accent);
-        if hit.clicked && cmd.is_none() {
-            cmd = Some(Command::Stop);
-        }
+        self.live_audio(a, t);
+        let mut cmd = self.live_transport(t, pause);
+        let snap_x = self.layout.live_snap_x();
         if a.processing {
-            self.spinner(314., 1.);
-        } else if self.tool("snap", 314., Icon::Camera, t.snap, false, true, 1.) && cmd.is_none() {
+            self.spinner(snap_x, 1.);
+        } else if self.tool_sized(
+            "snap",
+            snap_x,
+            32.,
+            Icon::Camera,
+            t.snap,
+            false,
+            true,
+            1.,
+            0.,
+        ) && cmd.is_none()
+        {
             cmd = Some(Command::Snapshot);
         }
-        if self.tool(
+        let scope_x = self.layout.live_scope_x();
+        let scope_tip = scope_tip(a, t);
+        if self.tool_sized(
             "scope",
-            347.,
+            scope_x,
+            26.,
             Icon::Maximize,
-            t.scope_region,
+            &scope_tip,
             a.selecting,
             true,
             1.,
+            0.,
         ) {
             if a.selecting {
                 a.restore_video();
@@ -211,55 +197,159 @@ impl Nav<'_> {
         cmd
     }
 
+    fn live_audio(&mut self, a: &mut State, t: &crate::i18n::Text) {
+        let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
+        let sound = a.session_system.unwrap_or(a.prefs.video.system_audio);
+        let mic_tip = mic_tip(t, mic, !a.mic_missing, a.mic_error);
+        let mic_x = self.layout.live_mic_x();
+        if self.audio_toggle(
+            a,
+            AudioSpec {
+                key: "live-mic",
+                x: mic_x,
+                width: 32.,
+                on: mic,
+                available: !a.mic_missing,
+                error: a.mic_error,
+                mic: true,
+                tip: &mic_tip,
+                alpha: 1.,
+                level: a.audio_level_mic,
+            },
+        ) {
+            a.session_mic = Some(!mic);
+        }
+        let sys_tip = system_tip(t, sound, !a.system_missing, a.system_error);
+        let sys_x = self.layout.live_system_x();
+        if self.audio_toggle(
+            a,
+            AudioSpec {
+                key: "live-system",
+                x: sys_x,
+                width: 32.,
+                on: sound,
+                available: !a.system_missing,
+                error: a.system_error,
+                mic: false,
+                tip: &sys_tip,
+                alpha: 1.,
+                level: 0.,
+            },
+        ) {
+            a.session_system = Some(!sound);
+        }
+    }
+
+    fn live_transport(&mut self, t: &crate::i18n::Text, pause: &str) -> Option<Command> {
+        let mut cmd = None;
+        let px = self.layout.live_pause_x();
+        let toggle = self.slot(px, 82.);
+        let hit = self.button(ButtonSpec {
+            key: "pause_resume",
+            rect: toggle,
+            bg_rect: toggle,
+            tip: pause,
+            enabled: true,
+            selected: true,
+            loading: false,
+            error: false,
+            tone: NavTone::Neutral,
+            radius: 16,
+            alpha: 1.,
+        });
+        self.text(px, pause, 13., hit.fg);
+        if hit.clicked {
+            cmd = Some(Command::Toggle);
+        }
+        let sx = self.layout.live_stop_x();
+        let stop = self.slot(sx, 52.);
+        let hit = self.button(ButtonSpec {
+            key: "stop",
+            rect: stop,
+            bg_rect: stop,
+            tip: t.stop,
+            enabled: true,
+            selected: true,
+            loading: false,
+            error: false,
+            tone: NavTone::Danger,
+            radius: 16,
+            alpha: 1.,
+        });
+        self.text(sx, t.flow_stop, 13., hit.fg);
+        if hit.clicked && cmd.is_none() {
+            cmd = Some(Command::Stop);
+        }
+        cmd
+    }
+
     fn recording_controls(&mut self, a: &mut State, stopped: bool) -> Option<Command> {
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;
         let snap_alpha = self.layout.alpha(211.);
+        let snap_x = self.layout.recording_snap_x();
         if snap_alpha > 0.01 {
             self.line(171., snap_alpha);
             if a.processing {
                 self.ui.painter().rect_filled(
-                    self.slot(195., 32.),
+                    self.slot(snap_x, 32.),
                     12,
                     p.tab_active.gamma_multiply(snap_alpha),
                 );
-                self.spinner(195., snap_alpha);
-            } else if self.tool("snap", 195., Icon::Camera, t.snap, false, true, snap_alpha) {
+                self.spinner(snap_x, snap_alpha);
+            } else if self.tool_sized(
+                "snap",
+                snap_x,
+                32.,
+                Icon::Camera,
+                t.snap,
+                false,
+                true,
+                snap_alpha,
+                0.,
+            ) {
                 cmd = Some(Command::Snapshot);
             }
         }
         let scope_alpha = self.layout.alpha(247.);
-        if scope_alpha > 0.01
-            && self.tool(
+        let scope_x = self.layout.recording_scope_x();
+        if scope_alpha > 0.01 {
+            let scope_tip = scope_tip(a, t);
+            if self.tool_sized(
                 "scope",
-                231.,
+                scope_x,
+                32.,
                 Icon::Maximize,
-                t.scope_region,
+                &scope_tip,
                 a.selecting,
                 true,
                 scope_alpha,
-            )
-        {
-            if a.selecting {
-                a.restore_video();
-            } else {
-                cmd = Some(Command::Reset);
+                0.,
+            ) {
+                if a.selecting {
+                    a.restore_video();
+                } else {
+                    cmd = Some(Command::Reset);
+                }
             }
         }
         let mic_alpha = self.layout.alpha(283.);
-        if mic_alpha > 0.01
-            && self.tool(
+        let mic_x = self.layout.recording_mic_x();
+        if mic_alpha > 0.01 {
+            let mic_on = a.session_mic.unwrap_or(a.prefs.video.mic);
+            let icon = mic_icon(mic_on, !a.mic_missing, a.mic_error);
+            if self.tool(
                 "mic",
-                self.layout.recording_mic_x(),
-                Icon::Mic,
-                a.prefs.lang.text().audio,
+                mic_x,
+                icon,
+                t.audio,
                 a.panel == Panel::Audio,
                 !stopped,
                 mic_alpha,
-            )
-        {
-            a.panel(Panel::Audio);
+            ) {
+                a.panel(Panel::Audio);
+            }
         }
         let utilities_alpha = self.layout.alpha(343.);
         if utilities_alpha > 0.01 {

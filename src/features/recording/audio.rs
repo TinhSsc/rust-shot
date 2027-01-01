@@ -281,6 +281,12 @@ impl Live {
             done: Vec::new(),
         }
     }
+    pub fn meter(&self) -> Meter {
+        self.meter.clone()
+    }
+    pub fn has_source(&self, source: Source) -> bool {
+        self.tracks.iter().any(|(s, _)| *s == source)
+    }
     pub fn matches_sources(&self, mic: bool, system: bool) -> bool {
         self.tracks.iter().any(|(s, _)| *s == Source::Mic) == mic
             && self.tracks.iter().any(|(s, _)| *s == Source::System) == system

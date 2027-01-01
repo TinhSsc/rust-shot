@@ -40,6 +40,12 @@ impl Meter {
             Source::System => self.system.store(v, Ordering::Relaxed),
         }
     }
+    pub fn get(&self, source: Source) -> f32 {
+        f32::from_bits(match source {
+            Source::Mic => self.mic.load(Ordering::Relaxed),
+            Source::System => self.system.load(Ordering::Relaxed),
+        })
+    }
     #[cfg(test)]
     pub fn levels(&self) -> (f32, f32) {
         (

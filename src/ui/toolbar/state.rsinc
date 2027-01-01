@@ -422,6 +422,21 @@ impl State {
                 _ => WIDTH,
             }
     }
+    pub fn refresh_source_missing(&mut self, screen: Option<Region>) {
+        let area = self.selection.or(self.source);
+        let off_screen = match (area, screen) {
+            (Some(r), Some(s)) => r.intersection(s) != Some(r),
+            _ => false,
+        };
+        let window_gone = self.scope_kind == ScopeKind::Window
+            && self.selection_window.is_some()
+            && !self.window_ids.is_empty()
+            && !self
+                .window_ids
+                .iter()
+                .any(|id| Some(*id) == self.selection_window);
+        self.source_missing = off_screen || window_gone;
+    }
     pub fn panel_anchor(&self, width: f32) -> f32 {
         let layout = super::controls::nav::NavLayout::new(width - CLOSE_SLOT, self.narrow);
         let folder = if self.recording_row() {
@@ -430,13 +445,7 @@ impl State {
             layout.utilities_x()
         };
         match self.panel {
-            Panel::Scope => {
-                if self.narrow {
-                    120.
-                } else {
-                    224.
-                }
-            }
+            Panel::Scope => layout.idle_base_x(self.narrow) + 32.,
             Panel::Audio => {
                 if self.recording_row() {
                     if self.failed_video.is_none() && width >= 396. {

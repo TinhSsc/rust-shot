@@ -1,11 +1,27 @@
 use super::super::super::motion;
 use super::super::super::*;
+use super::model::{fold_tip, resolve_state, NavTone};
 use super::Nav;
 
 pub(super) struct ButtonHit {
     pub(super) clicked: bool,
     pub(super) hovered: bool,
     pub(super) fg: Color32,
+    pub(super) icon: Color32,
+}
+
+pub(super) struct ButtonSpec<'a> {
+    pub(super) key: &'a str,
+    pub(super) rect: Rect,
+    pub(super) bg_rect: Rect,
+    pub(super) tip: &'a str,
+    pub(super) enabled: bool,
+    pub(super) selected: bool,
+    pub(super) loading: bool,
+    pub(super) error: bool,
+    pub(super) tone: NavTone,
+    pub(super) radius: u8,
+    pub(super) alpha: f32,
 }
 
 impl Nav<'_> {
@@ -42,85 +58,66 @@ impl Nav<'_> {
             && self.r.expand(0.5).contains_rect(r)
             && self.r.contains(r.center())
     }
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn button_visual(
-        &mut self,
-        key: &str,
-        r: Rect,
-        bg_rect: Rect,
-        tip: &str,
-        enabled: bool,
-        active: bool,
-        active_bg: Color32,
-        idle_bg: Color32,
-        radius: u8,
-        alpha: f32,
-    ) -> ButtonHit {
+    pub(super) fn button(&mut self, spec: ButtonSpec) -> ButtonHit {
         let ctx = self.ui.ctx().clone();
-        let id = Id::new(("nav", key));
-        let can = self.interactive(r, alpha, enabled);
+        let id = Id::new(("nav", self.row, spec.key));
+        let can = self.interactive(spec.rect, spec.alpha, spec.enabled);
+        let visible = spec.alpha >= 0.5 && self.ui.is_enabled() && !self.moving;
         let res = if can {
-            super::super::platform_describe(self.ui, r, tip);
+            super::super::platform_describe(self.ui, spec.rect, spec.tip);
             let res = self
                 .ui
-                .interact(r, id, Sense::click())
+                .interact(spec.rect, id, Sense::click())
                 .on_hover_cursor(CursorIcon::PointingHand);
-            res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip));
+            res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, spec.tip));
+            Some(res)
+        } else if visible {
+            super::super::platform_describe(self.ui, spec.rect, spec.tip);
+            let res = self.ui.interact(spec.rect, id, Sense::hover());
+            res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, false, spec.tip));
             Some(res)
         } else {
             None
         };
-        let hovered = res.as_ref().is_some_and(|r| r.hovered());
-        let pressed = res.as_ref().is_some_and(|r| r.is_pointer_button_down_on());
-        let clicked = res.as_ref().is_some_and(|r| r.clicked());
-        let base = if active { active_bg } else { idle_bg };
-        let lift = if pressed {
-            0.23
-        } else if hovered {
-            0.09
-        } else {
-            0.
-        };
-        let target_bg = if lift > 0. && base == Color32::TRANSPARENT {
-            self.p
-                .text
-                .gamma_multiply(if pressed { 0.14 } else { 0.07 })
-        } else if lift > 0. {
-            base.lerp_to_gamma(self.p.text, lift)
-        } else {
-            base
-        };
+        let hovered = can && res.as_ref().is_some_and(|r| r.hovered());
+        let pressed = can && res.as_ref().is_some_and(|r| r.is_pointer_button_down_on());
+        let clicked = can && res.as_ref().is_some_and(|r| r.clicked());
+        let state = resolve_state(
+            spec.enabled,
+            spec.selected,
+            spec.loading,
+            spec.error,
+            hovered,
+            pressed,
+        );
+        let visual = state.resolve(self.p, spec.tone);
         let instant = self.static_buttons || self.moving;
-        let bg = motion::color(&ctx, id.with("bg"), target_bg, instant || pressed);
-        let fg_target = if !enabled {
-            self.p.muted
-        } else if active || hovered {
-            self.p.blue
-        } else {
-            self.p.text
-        };
-        let fg = motion::color(&ctx, id.with("fg"), fg_target, instant);
-        let bg = bg.gamma_multiply(alpha);
-        let fg = fg.gamma_multiply(alpha);
+        let bg = motion::color(&ctx, id.with("bg"), visual.bg, instant || pressed);
+        let fg = motion::color(&ctx, id.with("fg"), visual.fg, instant);
+        let icon = motion::color(&ctx, id.with("icon"), visual.icon, instant);
+        let bg = bg.gamma_multiply(spec.alpha);
+        let fg = fg.gamma_multiply(spec.alpha);
+        let icon = icon.gamma_multiply(spec.alpha);
         if bg.a() > 0 {
-            self.ui.painter().rect_filled(bg_rect, radius, bg);
+            self.ui.painter().rect_filled(spec.bg_rect, spec.radius, bg);
         }
         if let Some(res) = res.as_ref() {
             if res.has_focus() {
                 self.ui.painter().rect_stroke(
-                    r,
-                    radius,
-                    Stroke::new(2_f32, self.p.focus.gamma_multiply(alpha)),
+                    spec.rect,
+                    spec.radius,
+                    Stroke::new(2_f32, self.p.focus.gamma_multiply(spec.alpha)),
                     StrokeKind::Inside,
                 );
             }
             #[cfg(debug_assertions)]
-            trace::button(key, res);
+            trace::button(spec.key, res);
         }
         ButtonHit {
             clicked,
             hovered,
             fg,
+            icon,
         }
     }
     #[allow(clippy::too_many_arguments)]
@@ -148,27 +145,43 @@ impl Nav<'_> {
         alpha: f32,
         angle: f32,
     ) -> bool {
-        let r = self.slot(x, 32.);
-        let hit = self.button_visual(
+        self.tool_sized(key, x, 32., icon, tip, on, enabled, alpha, angle)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn tool_sized(
+        &mut self,
+        key: &str,
+        x: f32,
+        width: f32,
+        icon: Icon,
+        tip: &str,
+        on: bool,
+        enabled: bool,
+        alpha: f32,
+        angle: f32,
+    ) -> bool {
+        let r = self.slot(x, width);
+        let hit = self.button(ButtonSpec {
             key,
-            r,
-            r,
+            rect: r,
+            bg_rect: r,
             tip,
             enabled,
-            on,
-            self.p.well,
-            Color32::TRANSPARENT,
-            14,
+            selected: on,
+            loading: false,
+            error: false,
+            tone: NavTone::Neutral,
+            radius: 14,
             alpha,
-        );
+        });
         #[cfg(debug_assertions)]
         trace::tool(icon, on, enabled && self.interactive(r, alpha, enabled));
         let instant = self.static_icons || self.moving || self.reduce;
         icon.paint_motion(
             self.ui,
-            Id::new(("tool.icon", key)),
+            Id::new(("tool.icon", self.row, key)),
             r.center(),
-            hit.fg,
+            hit.icon,
             20.,
             hit.hovered,
             hit.clicked,
@@ -195,24 +208,22 @@ impl Nav<'_> {
     pub(crate) fn fold(&mut self, a: &mut State) {
         let x = self.layout.fold_x();
         let enabled = a.countdown.is_none() && !a.starting();
-        let tip = if a.folded {
-            a.prefs.lang.text().expand
-        } else {
-            a.prefs.lang.text().collapse
-        };
+        let t = a.prefs.lang.text();
+        let tip = fold_tip(t, a.folded, enabled);
         let slot = self.slot(x, 32.);
-        let hit = self.button_visual(
-            "fold",
-            slot,
-            slot,
-            tip,
+        let hit = self.button(ButtonSpec {
+            key: "fold",
+            rect: slot,
+            bg_rect: slot,
+            tip: &tip,
             enabled,
-            false,
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            14,
-            1.,
-        );
+            selected: false,
+            loading: false,
+            error: false,
+            tone: NavTone::Neutral,
+            radius: 14,
+            alpha: 1.,
+        });
         if hit.clicked {
             a.folded = !a.folded;
             a.panel = Panel::None;
@@ -220,24 +231,28 @@ impl Nav<'_> {
         }
         let instant = self.static_icons || self.moving || self.reduce;
         let target = if a.folded { 0. } else { 1. };
-        let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
-        let color = self.p.text.gamma_multiply(if enabled { 1. } else { 0.35 });
+        let morph = motion::tween_to(
+            self.ui.ctx(),
+            Id::new(("nav.fold", self.row)),
+            target,
+            target,
+            instant || !enabled,
+        );
         Icon::paint_morph(
             self.ui,
             Icon::ChevronRight,
             Icon::ChevronLeft,
-            t,
+            morph,
             self.at(x),
-            color,
+            hit.icon,
             20.,
         );
     }
     pub(crate) fn utilities(&mut self, a: &mut State, x: f32, alpha: f32) {
         let t = a.prefs.lang.text();
-        let open = if a.panel == Panel::Settings { 1. } else { 0. };
+        let open = a.panel == Panel::Settings;
         let instant = self.static_icons || self.moving || self.reduce;
-        let gear = motion::tween_to(self.ui.ctx(), Id::new("gear.turn"), open, 0., instant)
-            * std::f32::consts::FRAC_PI_2;
+        let gear = super::gear_angle(self.ui.ctx(), open, instant);
         for (dx, icon, tip, panel, key) in [
             (0., Icon::Folder, t.folders, Panel::FolderMenu, "folder"),
             (36., Icon::Settings, t.options, Panel::Settings, "settings"),
@@ -256,7 +271,7 @@ impl Nav<'_> {
                 };
                 Icon::Download.paint_motion(
                     self.ui,
-                    Id::new("nav.update.badge"),
+                    Id::new(("nav.update.badge", self.row)),
                     self.at(x + dx + 9.) + vec2(0., -9.),
                     self.p.blue.gamma_multiply(alpha),
                     10.,
@@ -268,6 +283,12 @@ impl Nav<'_> {
             }
         }
     }
+}
+
+pub(in crate::ui::toolbar) fn gear_angle(ctx: &Context, open: bool, instant: bool) -> f32 {
+    let target = if open { 1. } else { 0. };
+    motion::tween_to(ctx, Id::new("nav.gear"), target, 0., instant).clamp(0., 1.)
+        * std::f32::consts::FRAC_PI_2
 }
 
 pub(crate) fn record_tip(a: &State, t: &crate::i18n::Text) -> String {
@@ -282,9 +303,10 @@ pub(crate) fn record_tip(a: &State, t: &crate::i18n::Text) -> String {
         1
     };
     let count = a.prefs.export.draft.enabled_count() * groups;
+    let fps = a.source_fps();
     if count > 1 {
-        format!("{} · {count} {}", t.record, t.files)
+        format!("{} · {count} {} · {fps} fps", t.record, t.files)
     } else {
-        t.record.to_owned()
+        format!("{} · {fps} fps", t.record)
     }
 }

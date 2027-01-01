@@ -1,6 +1,7 @@
-use super::super::super::motion;
 use super::super::super::*;
+use super::base::ButtonSpec;
 use super::idle::ActionFlags;
+use super::model::NavTone;
 use super::{record_tip, Nav};
 
 impl Nav<'_> {
@@ -12,7 +13,6 @@ impl Nav<'_> {
         extra: f32,
     ) -> Option<Command> {
         let t = a.prefs.lang.text();
-        let p = self.p;
         let ActionFlags {
             ready,
             photo_busy,
@@ -35,35 +35,53 @@ impl Nav<'_> {
         if layout_alpha <= 0.001 {
             return None;
         }
-        let busy = photo_loading || a.starting() || a.countdown.is_some();
-        let settling = photo_busy && !photo_loading && a.countdown.is_none();
-        let action = if a.countdown.is_some() {
+        let countdown = a.countdown.is_some();
+        let starting = a.starting();
+        let loading = starting || photo_loading;
+        let settling = photo_busy && !photo_loading && !countdown && !starting;
+        let ready_action = ready && !loading && !settling && !countdown;
+        let action = if countdown {
             Some(Command::Cancel)
-        } else if ready && !busy && !settling {
+        } else if ready_action {
             Some(Command::Start)
         } else {
             None
         };
-        let active = a.starting() || a.countdown.is_some() || photo_busy;
-        let tip = if a.countdown.is_some() {
-            t.cancel.to_owned()
+        let (tone, selected) = if countdown || settling {
+            (NavTone::Neutral, true)
+        } else if ready_action {
+            (NavTone::Primary, true)
         } else {
-            record_tip(a, t)
+            (NavTone::Primary, false)
         };
-        let hit = self.button_visual(
-            "nav_record",
+        let tip = if countdown {
+            t.cancel.to_owned()
+        } else if loading {
+            t.record_starting.to_owned()
+        } else if settling {
+            t.record_busy.to_owned()
+        } else if ready_action {
+            record_tip(a, t)
+        } else if a.selection.is_none() {
+            t.record_needs_region.to_owned()
+        } else {
+            t.record_busy.to_owned()
+        };
+        let hit = self.button(ButtonSpec {
+            key: "nav_record",
             rect,
-            rect,
-            &tip,
-            action.is_some(),
-            active,
-            if photo_busy { p.tab_active } else { p.well },
-            if ready { self.red() } else { p.well },
-            18,
-            layout_alpha,
-        );
+            bg_rect: rect,
+            tip: &tip,
+            enabled: action.is_some() || settling,
+            selected,
+            loading: loading && !countdown,
+            error: false,
+            tone,
+            radius: 18,
+            alpha: layout_alpha,
+        });
         let cmd = if hit.clicked { action } else { None };
-        self.record_content(a, rect, ready, busy, settling);
+        self.record_content(a, rect, ready_action, loading || countdown, settling);
         cmd
     }
 
@@ -92,6 +110,7 @@ impl Nav<'_> {
         let static_buttons = self.static_buttons;
         let static_icons = self.static_icons;
         let moving = self.moving;
+        let row = self.row;
         let layout = self.layout;
         let mut child = self.ui.new_child(UiBuilder::new().max_rect(r));
         child.set_clip_rect(rect);
@@ -105,6 +124,7 @@ impl Nav<'_> {
             static_buttons,
             static_icons,
             moving,
+            row,
             layout,
         };
         let cx = rect.center().x - r.left();

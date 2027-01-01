@@ -129,6 +129,14 @@ impl Tooltips {
 pub fn hints(ctx: &egui::Context) -> Hints {
     ctx.data(|d| d.get_temp::<Hints>(key()).unwrap_or_default())
 }
+#[cfg(test)]
+pub fn take_hints(ctx: &egui::Context) -> Hints {
+    ctx.data_mut(|d| {
+        let hints = d.get_temp::<Hints>(key()).unwrap_or_default();
+        d.remove::<Hints>(key());
+        hints
+    })
+}
 
 impl Drop for Tooltips {
     fn drop(&mut self) {
