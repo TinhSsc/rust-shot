@@ -205,6 +205,77 @@ impl Nav<'_> {
             angle,
         );
     }
+    /// Compact NAV: a single round button that shows the current state and
+    /// expands the bar when clicked. Pause/Stop stay available via shortcuts.
+    pub(super) fn folded_circle(&mut self, a: &mut State) -> Option<Command> {
+        use crate::core::clock::Stage;
+        let p = self.p;
+        let t = a.prefs.lang.text();
+        let center = self.at(self.r.width() * 0.5);
+        let r = Rect::from_center_size(center, vec2(40., 40.));
+        let tip = fold_tip(t, true, true);
+        let hit = self.button(ButtonSpec {
+            key: "fold_circle",
+            rect: r,
+            bg_rect: r,
+            tip: &tip,
+            enabled: true,
+            selected: false,
+            loading: false,
+            error: false,
+            tone: NavTone::Neutral,
+            radius: 20,
+            alpha: 1.,
+        });
+        let stage = a.status.map(|s| s.stage);
+        let (fill, mark) = match stage {
+            Some(Stage::Paused) => (p.pause, p.on_danger),
+            Some(Stage::Finishing | Stage::Exporting) => (p.well, p.blue),
+            Some(_) => (p.danger, p.on_danger),
+            None => (p.well, p.text),
+        };
+        let busy = matches!(stage, Some(Stage::Finishing | Stage::Exporting));
+        {
+            let painter = self.ui.painter();
+            painter.circle_filled(center, 20., fill);
+            if matches!(stage, None) || busy {
+                painter.circle_stroke(center, 19., Stroke::new(1.5, p.edge));
+            }
+            if hit.hovered {
+                painter.circle_stroke(center, 21., Stroke::new(1.5, p.blue));
+            }
+            match stage {
+                Some(Stage::Paused) => {
+                    painter.rect_filled(
+                        Rect::from_center_size(center - vec2(4., 0.), vec2(4., 12.)),
+                        2,
+                        mark,
+                    );
+                    painter.rect_filled(
+                        Rect::from_center_size(center + vec2(4., 0.), vec2(4., 12.)),
+                        2,
+                        mark,
+                    );
+                }
+                Some(Stage::Finishing | Stage::Exporting) => {}
+                Some(_) => {
+                    painter.circle_filled(center, 6., mark);
+                }
+                None => {
+                    painter.circle_stroke(center, 6., Stroke::new(2., mark));
+                }
+            }
+        }
+        if busy {
+            self.spinner(self.r.width() * 0.5, 1.);
+        }
+        if hit.clicked {
+            a.folded = false;
+            a.idle_since = None;
+        }
+        None
+    }
+
     pub(crate) fn fold(&mut self, a: &mut State) {
         let x = self.layout.fold_x();
         let enabled = a.countdown.is_none() && !a.starting();

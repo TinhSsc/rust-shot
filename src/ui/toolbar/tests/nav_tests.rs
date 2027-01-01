@@ -148,19 +148,18 @@ fn settings_button_keeps_behavior_when_update_arrow_is_visible() {
 }
 
 #[test]
-fn folded_idle_camera_video_chevron() {
+fn folded_idle_circle_expands_without_changing_mode() {
     let ctx = Context::default();
     setup(&ctx);
     let mut s = State::default();
     s.prefs.reduce_motion = true;
-    for x in [25., 61., 101.] {
+    for mode in [Mode::Photo, Mode::Video] {
+        s.mode = mode;
         s.folded = true;
-        assert_eq!(s.target_width(), 160.);
-        click(&ctx, &mut s, x);
+        assert_eq!(s.target_width(), crate::core::layout::CLOSE_SLOT + 48.);
+        click(&ctx, &mut s, 24.);
         assert!(!s.folded);
-        if x == 61. {
-            assert!(s.mode == Mode::Video);
-        }
+        assert_eq!(s.mode, mode);
     }
 }
 

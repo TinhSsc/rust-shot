@@ -43,7 +43,9 @@ pub(super) fn row(ui: &mut Ui, a: &mut State, r: Rect, p: &theme::Palette) -> Op
     let close = nav.tool("close", r.width() - 23., Icon::Close, tip, false, true, 1.);
     nav.r.max.x -= CLOSE_SLOT;
     nav.layout = NavLayout::new(nav.r.width(), a.narrow);
-    let result = if a.recording_row() {
+    let result = if a.folded {
+        nav.folded_circle(a)
+    } else if a.recording_row() {
         nav.recording(a)
     } else {
         nav.idle(a)

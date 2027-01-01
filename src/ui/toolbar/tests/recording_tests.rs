@@ -34,12 +34,19 @@ fn persistent_record_controls() {
     s.prefs.reduce_motion = true;
     for i in 0..12 {
         s.status = Some(ctl.snapshot());
-        s.folded = i % 4 < 2;
-        assert_eq!(s.target_width(), if s.folded { 242. } else { 434. });
-        let (pause, stop) = if s.folded { (111., 147.) } else { (203., 272.) };
-        assert!(matches!(click(&ctx, &mut s, pause), Some(Command::Toggle)));
-        assert!(matches!(click(&ctx, &mut s, stop), Some(Command::Stop)));
-        ctl.toggle();
+        let folded = i % 4 < 2;
+        s.folded = folded;
+        if folded {
+            assert_eq!(s.target_width(), crate::core::layout::CLOSE_SLOT + 48.);
+            assert!(click(&ctx, &mut s, 24.).is_none());
+            assert!(!s.folded, "round button expands the bar");
+            s.folded = true;
+        } else {
+            assert_eq!(s.target_width(), 434.);
+            assert!(matches!(click(&ctx, &mut s, 203.), Some(Command::Toggle)));
+            assert!(matches!(click(&ctx, &mut s, 272.), Some(Command::Stop)));
+            ctl.toggle();
+        }
     }
 }
 
@@ -79,7 +86,8 @@ fn actual_frames_show_stop_in_both_layouts_through_reversal() {
     s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     let mut previous = 434_f32;
     for frame in 0..80 {
-        s.folded = (4..12).contains(&frame) || (34..56).contains(&frame);
+        let folded = (4..12).contains(&frame) || (34..56).contains(&frame);
+        s.folded = folded;
         if frame == 7 || frame == 42 {
             ctl.toggle();
             s.status = Some(ctl.snapshot());
@@ -96,20 +104,29 @@ fn actual_frames_show_stop_in_both_layouts_through_reversal() {
                 render(&mut s, ctx, rect(0., 0., width, HEIGHT), None);
             },
         );
-        assert!((242. ..=434.).contains(&width));
+        assert!((84. ..=434.).contains(&width));
         assert!(
-            (previous - width).abs() <= 46.,
+            (previous - width).abs() <= 60.,
             "frame {frame}: {previous} -> {width}"
         );
         if frame == 52 {
-            assert_eq!(width, 242.);
+            assert_eq!(width, 84.);
         }
-        assert!(
-            out.shapes
-                .iter()
-                .any(|sh| matches!(&sh.shape,Shape::Rect(rc) if rc.rect==if width>=432. {rect(246.,8.,52.,32.)}else{rect(131.,8.,32.,32.)})),
-            "stop disappeared in frame {frame}"
-        );
+        if folded {
+            assert!(
+                out.shapes.iter().any(
+                    |sh| matches!(&sh.shape, Shape::Circle(c) if (c.radius - 20.).abs() < 0.5)
+                ),
+                "round button missing in frame {frame}"
+            );
+        } else {
+            assert!(
+                out.shapes
+                    .iter()
+                    .any(|sh| matches!(&sh.shape,Shape::Rect(rc) if rc.rect==if width>=432. {rect(246.,8.,52.,32.)}else{rect(131.,8.,32.,32.)})),
+                "stop disappeared in frame {frame}"
+            );
+        }
         previous = width;
     }
     assert_eq!(previous, 434.);

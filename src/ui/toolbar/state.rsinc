@@ -411,9 +411,9 @@ impl State {
     pub(super) fn target_width(&self) -> f32 {
         CLOSE_SLOT
             + match (self.recording_row(), self.folded, self.narrow) {
-                (true, true, _) => 206.,
+                (true, true, _) => 48.,
                 (true, false, _) => 398.,
-                (false, true, _) => 124.,
+                (false, true, _) => 48.,
                 (false, false, true) => {
                     if self.mode == Mode::Photo {
                         228.
