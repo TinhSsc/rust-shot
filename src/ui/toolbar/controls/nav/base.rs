@@ -238,7 +238,7 @@ impl Nav<'_> {
         {
             let painter = self.ui.painter();
             painter.circle_filled(center, 20., fill);
-            if matches!(stage, None) || busy {
+            if stage.is_none() || busy {
                 painter.circle_stroke(center, 19., Stroke::new(1.5_f32, p.edge));
             }
             if hit.hovered {
