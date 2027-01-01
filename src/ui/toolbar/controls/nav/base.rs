@@ -123,21 +123,6 @@ impl Nav<'_> {
             fg,
         }
     }
-    pub(crate) fn button(&mut self, key: &str, r: Rect, tip: &str) -> bool {
-        self.button_visual(
-            key,
-            r,
-            r,
-            tip,
-            true,
-            false,
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            14,
-            1.,
-        )
-        .clicked
-    }
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn tool(
         &mut self,
@@ -208,13 +193,27 @@ impl Nav<'_> {
         );
     }
     pub(crate) fn fold(&mut self, a: &mut State) {
-        let x = self.r.width() - 23.;
+        let x = self.layout.fold_x();
+        let enabled = a.countdown.is_none() && !a.starting();
         let tip = if a.folded {
             a.prefs.lang.text().expand
         } else {
             a.prefs.lang.text().collapse
         };
-        if a.countdown.is_none() && !a.starting() && self.button("fold", self.slot(x, 32.), tip) {
+        let slot = self.slot(x, 32.);
+        let hit = self.button_visual(
+            "fold",
+            slot,
+            slot,
+            tip,
+            enabled,
+            false,
+            Color32::TRANSPARENT,
+            Color32::TRANSPARENT,
+            14,
+            1.,
+        );
+        if hit.clicked {
             a.folded = !a.folded;
             a.panel = Panel::None;
             a.idle_since = None;
@@ -222,13 +221,14 @@ impl Nav<'_> {
         let instant = self.static_icons || self.moving || self.reduce;
         let target = if a.folded { 0. } else { 1. };
         let t = motion::tween_to(self.ui.ctx(), Id::new("nav.fold"), target, target, instant);
+        let color = self.p.text.gamma_multiply(if enabled { 1. } else { 0.35 });
         Icon::paint_morph(
             self.ui,
             Icon::ChevronRight,
             Icon::ChevronLeft,
             t,
             self.at(x),
-            self.p.text,
+            color,
             20.,
         );
     }

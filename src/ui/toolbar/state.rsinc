@@ -413,9 +413,9 @@ impl State {
                 (false, true, _) => 124.,
                 (false, false, true) => {
                     if self.mode == Mode::Photo {
-                        228. + CLOSE_SLOT
+                        228.
                     } else {
-                        324. + CLOSE_SLOT
+                        324.
                     }
                 }
                 (false, false, false) if self.mode == Mode::Photo => 406.,
@@ -423,11 +423,11 @@ impl State {
             }
     }
     pub fn panel_anchor(&self, width: f32) -> f32 {
-        let w = width - CLOSE_SLOT;
+        let layout = super::controls::nav::NavLayout::new(width - CLOSE_SLOT, self.narrow);
         let folder = if self.recording_row() {
-            303. + (w - 398.).max(0.)
+            layout.recording_utilities_x()
         } else {
-            312. + (w - 406.).clamp(-8., 96.)
+            layout.utilities_x()
         };
         match self.panel {
             Panel::Scope => {
@@ -437,9 +437,21 @@ impl State {
                     224.
                 }
             }
-            Panel::Audio => 267.,
+            Panel::Audio => {
+                if self.recording_row() {
+                    if self.failed_video.is_none() && width >= 396. {
+                        112.
+                    } else {
+                        layout.recording_mic_x()
+                    }
+                } else if !self.narrow && self.mode == Mode::Video {
+                    layout.mic_x()
+                } else {
+                    width / 2.
+                }
+            }
             Panel::Update => 267.,
-            Panel::More => w - 24. - if self.narrow { CLOSE_SLOT } else { 0. },
+            Panel::More => layout.more_x(),
             Panel::FolderMenu if !self.narrow => folder,
             Panel::Settings if !self.narrow => folder + 36.,
             _ => width / 2.,

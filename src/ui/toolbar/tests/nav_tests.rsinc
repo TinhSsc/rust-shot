@@ -356,3 +356,75 @@ fn switching_mode_preserves_window_identity_for_both_modes() {
     assert_eq!(s.selection, Some(area));
     assert_eq!(s.selection_window, Some(77));
 }
+
+#[test]
+fn narrow_width_counts_close_slot_once() {
+    let mut s = State {
+        mode: Mode::Photo,
+        narrow: true,
+        ..Default::default()
+    };
+    assert_eq!(s.target_width(), 264.);
+    s.mode = Mode::Video;
+    assert_eq!(s.target_width(), 360.);
+    s.folded = true;
+    assert_eq!(s.target_width(), 160.);
+}
+
+#[test]
+fn audio_panel_anchor_tracks_mic_button() {
+    let mut s = State {
+        mode: Mode::Video,
+        panel: Panel::Audio,
+        ..Default::default()
+    };
+    for width in [442., 490., 538., 330.] {
+        let anchor = s.panel_anchor(width);
+        assert!((0.0..=width).contains(&anchor), "width {width} anchor {anchor}");
+    }
+    assert!((s.panel_anchor(442.) - 278.).abs() < 0.01);
+    assert!((s.panel_anchor(538.) - 374.).abs() < 0.01);
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(1),
+        paused: false,
+        stopped: false,
+    });
+    assert!((s.panel_anchor(434.) - 112.).abs() < 0.01);
+}
+
+#[test]
+fn selection_cancel_clears_audio_toggles() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        selecting: true,
+        selection: Region::between((0, 0), (340, 250)),
+        session_mic: Some(true),
+        session_system: Some(false),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    assert!(matches!(click(&ctx, &mut s, 418.), Some(Command::Cancel) | None));
+    assert_eq!(s.session_mic, None);
+    assert_eq!(s.session_system, None);
+    assert!(!s.selecting);
+}
+
+#[test]
+fn fold_and_scope_are_not_interactive_during_countdown() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        selection: Region::between((0, 0), (340, 250)),
+        countdown: Some(3),
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    let width = s.target_width();
+    click(&ctx, &mut s, width - 59.);
+    assert!(!s.folded);
+    click(&ctx, &mut s, 217.);
+    assert_eq!(s.panel, Panel::None);
+}
