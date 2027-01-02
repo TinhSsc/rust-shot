@@ -262,6 +262,18 @@ fn row_meta(bytes: u64, elapsed: Duration, vi: bool) -> String {
     )
 }
 
+/// Dòng phụ của thẻ kết quả phiên: chỉ thời lượng và số đầu ra, không lặp tên
+/// tệp (tên đã hiển thị ở từng hàng A/B bên dưới, lặp lại sẽ tràn mép thẻ).
+fn session_summary(elapsed: Duration, outputs: usize, label: &str) -> String {
+    format!(
+        "{:02}:{:02} · {} {}",
+        elapsed.as_secs() / 60,
+        elapsed.as_secs() % 60,
+        outputs,
+        label
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,6 +282,12 @@ mod tests {
         let area = Region::between((10, 10), (110, 110)).unwrap();
         assert_eq!(keep_video_selection(area, false), None);
         assert_eq!(keep_video_selection(area, true), Some(area));
+    }
+    #[test]
+    fn session_summary_shows_duration_and_count_without_file_names() {
+        let s = session_summary(Duration::from_secs(43), 2, "đầu ra");
+        assert_eq!(s, "00:43 · 2 đầu ra");
+        assert!(!s.contains(".mp4") && !s.contains("Video1") && !s.contains("out1"));
     }
 }
 

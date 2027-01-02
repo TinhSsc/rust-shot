@@ -12,6 +12,8 @@ mod update;
 pub(super) use menus::render;
 pub(crate) use notice::fit_middle;
 #[cfg(test)]
+pub(crate) use notice::row_right_width;
+#[cfg(test)]
 pub(crate) use scope::replace_source;
 pub(crate) use scope::{area_description, recent_area, source_kind_label};
 pub(super) use settings::toggle_row;
