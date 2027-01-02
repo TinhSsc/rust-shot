@@ -153,12 +153,9 @@ impl App {
     fn nav_shortcut(&mut self, a: Action) {
         match a {
             Action::ToggleShow => self.window_action(lifecycle::WindowAction::ToggleWindow),
-            Action::Collapse => {
-                self.bar.folded = true;
-                self.bar.idle_since = None;
-            }
+            Action::Collapse => self.bar.collapse_nav(),
             Action::Expand => {
-                self.bar.folded = false;
+                self.bar.expand_nav_manual();
                 if self.bar.prefs.nav_level == crate::settings::preferences::NavLevel::Folded {
                     self.bar.prefs.nav_level = crate::settings::preferences::NavLevel::Full;
                 }

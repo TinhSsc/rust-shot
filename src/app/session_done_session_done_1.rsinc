@@ -7,8 +7,7 @@ impl App {
             self.bar.session_mic = None;
             self.bar.session_system = None;
             let elapsed = v.control.snapshot().elapsed;
-            self.bar.folded = false;
-            self.bar.idle_since = None;
+            self.bar.expand_nav();
             if !self.bar.selecting {
                 self.bar.set_mode(Mode::Video);
                 let partial = out.saved() != out.outputs.len();

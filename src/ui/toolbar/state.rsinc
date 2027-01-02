@@ -213,6 +213,27 @@ impl State {
         *slot = Some(next);
         next
     }
+    /// Mở NAV vì lý do ứng dụng (chuyển chế độ, phiên, cài đặt) — không ghi
+    /// dấu mở thủ công, không bật guard chống tự thu.
+    pub fn expand_nav(&mut self) {
+        self.folded = false;
+        self.idle_since = None;
+    }
+    /// Mở NAV do người dùng chủ động (nút thu gọn, nút tròn, phím tắt):
+    /// chặn tự thu gọn trong `MANUAL_FOLD_GUARD` kể cả khi đủ điều kiện.
+    pub fn expand_nav_manual(&mut self) {
+        self.expand_nav();
+        self.manual_open_at = Some(Instant::now());
+    }
+    /// Thu gọn NAV: một điểm duy nhất gán `folded = true`.
+    pub fn collapse_nav(&mut self) {
+        self.folded = true;
+        self.idle_since = None;
+    }
+    /// Người dùng vừa mở NAV thủ công trong khoảng guard?
+    pub fn manually_opened_recently(&self) -> bool {
+        self.manual_open_at.is_some_and(|t| t.elapsed() < MANUAL_FOLD_GUARD)
+    }
     pub fn multi_region(&self) -> bool {
         self.mode == Mode::Video && self.prefs.video.multi_source
     }
@@ -418,11 +439,13 @@ impl State {
             && self.panel == Panel::None
     }
     pub fn update_fold(&mut self, now: f64, interacting: bool) {
-        if !self.fold_eligible() || interacting {
+        if !self.fold_eligible()
+            || interacting
+            || self.manually_opened_recently()
+        {
             self.idle_since = None;
         } else if now - *self.idle_since.get_or_insert(now) >= 3. {
-            self.folded = true;
-            self.idle_since = None;
+            self.collapse_nav();
         }
     }
     pub fn fold_delay(&self, now: f64) -> Option<Duration> {

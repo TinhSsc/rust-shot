@@ -183,7 +183,7 @@ impl Nav<'_> {
             };
             if hit.clicked {
                 a.switch_mode(mode);
-                a.folded = false;
+                a.expand_nav_manual();
                 a.selecting = true;
             }
             #[cfg(debug_assertions)]

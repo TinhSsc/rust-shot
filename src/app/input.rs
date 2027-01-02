@@ -32,7 +32,7 @@ impl App {
                 Mode::Video
             };
             self.bar.switch_mode(target);
-            self.bar.folded = false;
+            self.bar.expand_nav();
             self.bar.selecting = self.jobs.video.is_none() || self.bar.mode == Mode::Photo;
         }
         if self.bar.selecting

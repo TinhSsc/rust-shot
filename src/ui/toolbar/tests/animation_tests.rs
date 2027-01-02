@@ -327,6 +327,8 @@ fn recording_row_change_retargets_width_without_snapping_or_reset() {
         stage: Default::default(),
     });
     let early = run_dimensions(&ctx, 0.01, &mut s);
+    // Frame retarget đầu trả đúng vị trí cũ (liên tục); sample giữa tween.
+    let early = run_dimensions(&ctx, 0.09, &mut s);
     let settled = run_dimensions(&ctx, 1.0, &mut s);
     assert_ne!(idle_w, settled, "recording width must differ from idle");
     let (lo, hi) = if settled > idle_w {

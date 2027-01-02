@@ -29,6 +29,9 @@ pub struct State {
     pub live_wide: Option<bool>,
     /// Hysteresis strip chọn vùng (480 vào / 464 ra).
     pub selection_wide: Option<bool>,
+    /// Lần mở NAV thủ công gần nhất (nút thu gọn, nút tròn, phím tắt Expand).
+    /// Chặn tự thu gọn trong một khoảng sau khi người dùng chủ động mở.
+    pub manual_open_at: Option<Instant>,
     pub selecting: bool,
     pub dragging: bool,
     pub scope_kind: ScopeKind,
@@ -101,6 +104,8 @@ pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
 pub const EXPORT_GROUP: usize = 7;
 pub const SHORTCUTS_GROUP: usize = 4;
 pub const PHOTO_LOADING_DELAY: Duration = Duration::from_millis(150);
+/// Khoảng chặn tự thu gọn sau khi người dùng mở NAV thủ công.
+pub const MANUAL_FOLD_GUARD: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Default,

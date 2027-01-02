@@ -300,7 +300,7 @@ impl App {
             self.start(mode, r, p, window)
         } else {
             self.overlay.selection(Some(r));
-            self.bar.folded = false;
+            self.bar.expand_nav();
             self.bar.countdown = Some(seconds.into());
             self.jobs.pending_window = window;
             self.jobs.pending = Some((

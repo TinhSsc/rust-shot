@@ -706,3 +706,72 @@ fn selection_strip_hysteresis_uses_its_own_thresholds() {
     );
     assert!(!s.strip_wide(Strip::Selection, 463.));
 }
+
+#[test]
+fn manual_expand_blocks_auto_fold_within_guard_window() {
+    let mut s = State::default();
+    s.prefs.auto_fold = true;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(2),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    assert!(s.recording_row());
+    s.expand_nav_manual();
+    s.update_fold(100.0, false);
+    assert!(!s.folded, "mo thu cong phai chan tu thu trong guard");
+    s.update_fold(102.9, false);
+    assert!(!s.folded);
+    // Het guard: tu thu lai nhu binh thuong.
+    s.manual_open_at = Some(
+        std::time::Instant::now()
+            - crate::ui::toolbar::state::MANUAL_FOLD_GUARD
+            - std::time::Duration::from_secs(1),
+    );
+    s.update_fold(104.0, false);
+    assert!(s.folded);
+}
+
+#[test]
+fn forced_expand_does_not_arm_manual_fold_guard() {
+    let mut s = State::default();
+    s.prefs.auto_fold = true;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(2),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    s.expand_nav();
+    assert!(!s.manually_opened_recently());
+    s.update_fold(100.0, false);
+    s.update_fold(104.0, false);
+    assert!(s.folded, "expand because ung dung khong chan tu thu");
+}
+
+#[test]
+fn collapse_and_expand_nav_are_single_source_of_fold_writes() {
+    let mut s = State::default();
+    s.idle_since = Some(5.);
+    s.collapse_nav();
+    assert!(s.folded);
+    assert_eq!(s.idle_since, None);
+    s.idle_since = Some(5.);
+    s.expand_nav();
+    assert!(!s.folded);
+    assert_eq!(s.idle_since, None);
+}
+
+#[test]
+fn neutral_tone_distinguishes_selected_hover_pressed_visuals() {
+    let palette = crate::core::theme::palette(true);
+    let visual = |state| state.resolve(&palette, NavTone::Neutral);
+    let selected = visual(NavState::Selected);
+    let hovered = visual(NavState::Hover);
+    let pressed = visual(NavState::Pressed);
+    assert_ne!(selected.bg, hovered.bg, "chon va hover phai khac nen");
+    assert_ne!(selected.icon, hovered.icon, "chon va hover phai khac icon");
+    assert_ne!(pressed.bg, hovered.bg, "nhan va hover phai khac nen");
+    assert_ne!(selected.bg, pressed.bg);
+}

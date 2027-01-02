@@ -48,7 +48,7 @@ fn startup_bar(prefs: &Preferences, shell: &Shell, autostart: bool) -> toolbar::
     }
     if !autostart && !prefs.shortcuts_tour_done && !crate::core::qa::active() {
         bar.panel = crate::ui::toolbar::Panel::ShortcutSetup;
-        bar.folded = false;
+        bar.expand_nav();
         bar.selecting = false;
     }
     bar

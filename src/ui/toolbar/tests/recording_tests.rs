@@ -6,6 +6,7 @@ fn closing_panel_on_recording_transition_fades_then_discards_geometry() {
     setup(&ctx);
     let mut state = State {
         panel: Panel::Scope,
+        mode: Mode::Video,
         ..Default::default()
     };
     state.prefs.reduce_motion = false;
@@ -38,7 +39,10 @@ fn closing_panel_on_recording_transition_fades_then_discards_geometry() {
         stopped: false,
         stage: Default::default(),
     });
-    // Frame đầu sau chuyển: width chuyển tiếp mượt, không nhảy thẳng đích.
+    // Frame retarget đầu trả đúng vị trí cũ (liên tục); frame kế phải đang
+    // giữa tween — chứng minh không nhảy thẳng đích.
+    t += 0.016;
+    let _ = step(&mut state, t);
     t += 0.016;
     let (first_w, _) = step(&mut state, t);
     let target = state.target_width();
