@@ -200,11 +200,31 @@ impl App {
         let Ok(audio) = v.audio.try_lock() else {
             return;
         };
-        if audio
-            .as_ref()
-            .is_none_or(|live| live.matches_sources(mic, system))
-        {
+        let Some(live) = audio.as_ref() else {
             return;
+        };
+        let mut settings = current.clone();
+        settings.mic = mic;
+        settings.system_audio = system;
+        let cfg = recording::audio::Config::from_settings(
+            &settings,
+            &v.audio_session,
+            &std::env::temp_dir().join("rust-shot-audio"),
+        );
+        if live.matches_config(&cfg) {
+            self.audio_sync_at = None;
+            return;
+        }
+        // A failed source keeps being retried; throttle those retries so the
+        // worker is not respawned every frame while the device stays missing.
+        let retrying = (cfg.mic && live.error(recording::audio::Source::Mic).is_some())
+            || (cfg.system_audio && live.error(recording::audio::Source::System).is_some());
+        let now = Instant::now();
+        if retrying && self.audio_sync_at.is_some_and(|at| now < at) {
+            return;
+        }
+        if retrying {
+            self.audio_sync_at = Some(now + Duration::from_secs(1));
         }
         drop(audio);
         // Syncing audio can block on WASAPI device start/stop and join the
@@ -216,14 +236,6 @@ impl App {
         {
             return;
         }
-        let mut settings = current.clone();
-        settings.mic = mic;
-        settings.system_audio = system;
-        let cfg = recording::audio::Config::from_settings(
-            &settings,
-            &v.audio_session,
-            &std::env::temp_dir().join("rust-shot-audio"),
-        );
         let audio = v.audio.clone();
         let syncing = v.audio_syncing.clone();
         std::thread::spawn(move || {

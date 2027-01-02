@@ -95,6 +95,8 @@ pub struct App {
     was_visible_before_lock: bool,
     capture_ui_hidden: bool,
     capture_restore_visible: bool,
+    /// Next allowed retry of a failed audio source (throttles worker spawns).
+    audio_sync_at: Option<Instant>,
 }
 
 impl App {

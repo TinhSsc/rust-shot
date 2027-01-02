@@ -810,3 +810,36 @@ fn auto_fold_interacting_inside_nav_resets_idle_timer() {
     s.update_fold(107.1, false);
     assert!(s.folded);
 }
+
+#[test]
+fn audio_error_click_opens_audio_panel_and_tooltip_shows_reason() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let ctl = crate::core::clock::Control::default();
+    ctl.begin();
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.status = Some(ctl.snapshot());
+    s.session_mic = Some(true);
+    s.session_system = Some(true);
+    s.system_error = true;
+    s.system_error_reason = Some("Element not found".into());
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, crate::i18n::text(true).system_error));
+    assert!(has_tip(&ctx, "Element not found"));
+    click(&ctx, &mut s, 145.);
+    assert_eq!(s.panel, Panel::Audio);
+    assert_eq!(
+        s.session_system,
+        Some(true),
+        "clicking the error badge opens the panel instead of toggling the source"
+    );
+    s.panel = Panel::None;
+    s.mic_error = true;
+    s.mic_error_reason = Some("Device busy".into());
+    let _ = frame(&ctx, &mut s, vec![]);
+    assert!(has_tip(&ctx, "Device busy"));
+    click(&ctx, &mut s, 112.);
+    assert_eq!(s.panel, Panel::Audio);
+    assert_eq!(s.session_mic, Some(true));
+}

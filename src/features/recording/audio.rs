@@ -28,6 +28,9 @@ pub struct Track {
 }
 
 impl Track {
+    pub fn alive(&self) -> bool {
+        self.handle.as_ref().is_some_and(|h| !h.is_finished())
+    }
     pub fn stop(mut self) -> u64 {
         self.stop.store(true, Ordering::SeqCst);
         self.handle
@@ -268,6 +271,19 @@ pub struct Live {
     meter: Meter,
     tracks: Vec<(Source, Track)>,
     done: Vec<PathBuf>,
+    errors: [Option<String>; 2],
+    devices: [Option<String>; 2],
+}
+
+fn slot(source: Source) -> usize {
+    match source {
+        Source::Mic => 0,
+        Source::System => 1,
+    }
+}
+
+fn same_device(a: Option<&str>, b: Option<&str>) -> bool {
+    a == b
 }
 
 impl Live {
@@ -279,17 +295,32 @@ impl Live {
             meter: Meter::default(),
             tracks: Vec::new(),
             done: Vec::new(),
+            errors: [None, None],
+            devices: [None, None],
         }
     }
     pub fn meter(&self) -> Meter {
         self.meter.clone()
     }
+    /// True only while a capture thread for the source is still running; a
+    /// thread that died after a device loss no longer counts as recording.
     pub fn has_source(&self, source: Source) -> bool {
-        self.tracks.iter().any(|(s, _)| *s == source)
+        self.tracks.iter().any(|(s, t)| *s == source && t.alive())
     }
-    pub fn matches_sources(&self, mic: bool, system: bool) -> bool {
-        self.tracks.iter().any(|(s, _)| *s == Source::Mic) == mic
-            && self.tracks.iter().any(|(s, _)| *s == Source::System) == system
+    pub fn error(&self, source: Source) -> Option<&str> {
+        self.errors[slot(source)].as_deref()
+    }
+    fn matches_one(&self, source: Source, want: bool, device: Option<&str>) -> bool {
+        let running = self.has_source(source);
+        if want {
+            running && same_device(self.devices[slot(source)].as_deref(), device)
+        } else {
+            !running
+        }
+    }
+    pub fn matches_config(&self, cfg: &Config) -> bool {
+        self.matches_one(Source::Mic, cfg.mic, cfg.mic_device.as_deref())
+            && self.matches_one(Source::System, cfg.system, cfg.system_device.as_deref())
     }
     pub fn sync(&mut self, cfg: &Config) {
         self.set(
@@ -306,38 +337,84 @@ impl Live {
         );
     }
     fn set(&mut self, source: Source, want: bool, device: Option<&str>, volume: u8) {
-        let running = self.tracks.iter().any(|(s, _)| *s == source);
-        if want && !running {
-            if let Err(e) = std::fs::create_dir_all(&self.dir) {
-                crate::logging::event("AUDIO", &format!("audio dir failed: {e}"));
-                return;
+        let i = slot(source);
+        let name = match source {
+            Source::Mic => "mic",
+            Source::System => "system",
+        };
+        if let Some(pos) = self
+            .tracks
+            .iter()
+            .position(|(s, t)| *s == source && !t.alive())
+        {
+            // A dead capture thread keeps its WAV for muxing, then the source
+            // is restarted below when it is still wanted.
+            let (_, track) = self.tracks.remove(pos);
+            let path = track.path.clone();
+            let _ = track.stop();
+            if !self.done.contains(&path) {
+                self.done.push(path);
             }
-            let name = match source {
-                Source::Mic => "mic",
-                Source::System => "system",
-            };
-            let path = self.dir.join(format!("{}.{name}.wav", self.session));
-            match start(
-                source,
-                device,
-                volume,
-                &path,
-                self.meter.clone(),
-                self.control.clone(),
-                self.done.contains(&path),
-            ) {
-                Ok(track) => {
-                    self.done.retain(|p| p != &path);
-                    self.tracks.push((source, track));
-                }
-                Err(e) => crate::logging::event("AUDIO", &format!("{name} start failed: {e}")),
-            }
-        } else if !want && running {
+        }
+        let running = self.has_source(source);
+        if !want {
             if let Some(pos) = self.tracks.iter().position(|(s, _)| *s == source) {
                 let (_, track) = self.tracks.remove(pos);
                 let path = track.path.clone();
                 let _ = track.stop();
+                if !self.done.contains(&path) {
+                    self.done.push(path);
+                }
+            }
+            self.errors[i] = None;
+            self.devices[i] = None;
+            return;
+        }
+        if running && same_device(self.devices[i].as_deref(), device) {
+            self.errors[i] = None;
+            return;
+        }
+        // Device changed: finish the current segment and append a new one.
+        if let Some(pos) = self.tracks.iter().position(|(s, _)| *s == source) {
+            let (_, track) = self.tracks.remove(pos);
+            let path = track.path.clone();
+            let _ = track.stop();
+            if !self.done.contains(&path) {
                 self.done.push(path);
+            }
+        }
+        if let Err(e) = std::fs::create_dir_all(&self.dir) {
+            let msg = format!("audio dir failed: {e}");
+            if self.errors[i].as_deref() != Some(msg.as_str()) {
+                crate::logging::event("AUDIO", &msg);
+            }
+            self.errors[i] = Some(e.to_string());
+            self.devices[i] = None;
+            return;
+        }
+        let path = self.dir.join(format!("{}.{name}.wav", self.session));
+        match start(
+            source,
+            device,
+            volume,
+            &path,
+            self.meter.clone(),
+            self.control.clone(),
+            self.done.contains(&path),
+        ) {
+            Ok(track) => {
+                self.done.retain(|p| p != &path);
+                self.tracks.push((source, track));
+                self.devices[i] = device.map(str::to_owned);
+                self.errors[i] = None;
+            }
+            Err(e) => {
+                let msg = format!("{name} start failed: {e}");
+                if self.errors[i].as_deref() != Some(e.as_str()) {
+                    crate::logging::event("AUDIO", &msg);
+                }
+                self.errors[i] = Some(e);
+                self.devices[i] = None;
             }
         }
     }

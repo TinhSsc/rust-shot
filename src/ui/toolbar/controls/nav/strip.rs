@@ -9,7 +9,13 @@ impl Nav<'_> {
         let t = a.prefs.lang.text();
         let cmd = self.strip_buttons(a, t);
         let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
-        let tip = mic_tip(t, mic, !a.mic_missing, a.mic_error);
+        let tip = mic_tip(
+            t,
+            mic,
+            !a.mic_missing,
+            a.mic_error,
+            a.mic_error_reason.as_deref(),
+        );
         let mic_x = self.layout.selection_mic_x();
         let clicked = self.audio_toggle(
             a,
@@ -27,7 +33,11 @@ impl Nav<'_> {
             },
         );
         if clicked {
-            a.session_mic = Some(!mic);
+            if a.mic_error {
+                a.panel(Panel::Audio);
+            } else {
+                a.session_mic = Some(!mic);
+            }
         }
         self.fold(a);
         cmd

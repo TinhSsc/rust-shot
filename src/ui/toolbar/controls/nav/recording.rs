@@ -216,7 +216,13 @@ impl Nav<'_> {
     fn live_audio(&mut self, a: &mut State, t: &crate::i18n::Text) {
         let mic = a.session_mic.unwrap_or(a.prefs.video.mic);
         let sound = a.session_system.unwrap_or(a.prefs.video.system_audio);
-        let mic_tip = mic_tip(t, mic, !a.mic_missing, a.mic_error);
+        let mic_tip = mic_tip(
+            t,
+            mic,
+            !a.mic_missing,
+            a.mic_error,
+            a.mic_error_reason.as_deref(),
+        );
         let mic_x = self.layout.live_mic_x();
         if self.audio_toggle(
             a,
@@ -233,9 +239,19 @@ impl Nav<'_> {
                 level: a.audio_level_mic,
             },
         ) {
-            a.session_mic = Some(!mic);
+            if a.mic_error {
+                a.panel(Panel::Audio);
+            } else {
+                a.session_mic = Some(!mic);
+            }
         }
-        let sys_tip = system_tip(t, sound, !a.system_missing, a.system_error);
+        let sys_tip = system_tip(
+            t,
+            sound,
+            !a.system_missing,
+            a.system_error,
+            a.system_error_reason.as_deref(),
+        );
         let sys_x = self.layout.live_system_x();
         if self.audio_toggle(
             a,
@@ -252,7 +268,11 @@ impl Nav<'_> {
                 level: 0.,
             },
         ) {
-            a.session_system = Some(!sound);
+            if a.system_error {
+                a.panel(Panel::Audio);
+            } else {
+                a.session_system = Some(!sound);
+            }
         }
     }
 

@@ -484,3 +484,94 @@ fn run_capture(
     Ok(())
 }
 
+
+#[cfg(test)]
+mod live_error_tests {
+    use super::*;
+
+    #[test]
+    fn track_alive_is_false_after_capture_thread_ends() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let handle = thread::spawn(|| 0u64);
+        let track = Track {
+            path: PathBuf::from("x.wav"),
+            stop,
+            handle: Some(handle),
+        };
+        thread::sleep(Duration::from_millis(50));
+        assert!(!track.alive());
+    }
+
+    #[test]
+    fn failed_source_keeps_reason_and_clears_when_turned_off() {
+        let root = std::env::temp_dir().join(format!(
+            "rust-shot-live-fail-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let blocker = root.join("blocker");
+        std::fs::write(&blocker, b"x").unwrap();
+        // A file cannot be a parent directory, so starting audio fails here.
+        let dir = blocker.join("audio");
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let mut cfg = Config {
+            mic: false,
+            system: true,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "fail".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir, "fail".into());
+        live.sync(&cfg);
+        assert!(!live.has_source(Source::System));
+        assert!(live.error(Source::System).is_some());
+        assert!(!live.matches_config(&cfg));
+        cfg.system = false;
+        live.sync(&cfg);
+        assert!(live.error(Source::System).is_none());
+        assert!(live.matches_config(&cfg));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn changing_selected_device_requests_resync() {
+        if list_devices(Source::Mic).is_empty() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "rust-shot-live-device-{}",
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let control = Control::default();
+        control.begin();
+        control.mark_ready();
+        let mut cfg = Config {
+            mic: true,
+            system: false,
+            mic_device: None,
+            system_device: None,
+            mic_volume: 80,
+            system_volume: 80,
+            split: false,
+            session: "dev".into(),
+            dir: dir.clone(),
+        };
+        let mut live = Live::new(control.clone(), dir.clone(), "dev".into());
+        live.sync(&cfg);
+        assert!(live.has_source(Source::Mic));
+        assert!(live.matches_config(&cfg));
+        cfg.mic_device = Some("another-device".into());
+        assert!(!live.matches_config(&cfg), "device change must resync");
+        live.sync(&cfg);
+        assert!(live.has_source(Source::Mic), "falls back to the default device");
+        assert!(live.matches_config(&cfg));
+        let _ = live.stop();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

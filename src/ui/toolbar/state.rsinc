@@ -767,9 +767,15 @@ impl State {
         if self.prefs.video.mic {
             h += 26.;
         }
+        if self.mic_error {
+            h += 26.;
+        }
         h += 10.;
         h += 32.;
         if self.prefs.video.system_audio {
+            h += 26.;
+        }
+        if self.system_error {
             h += 26.;
         }
         h += 10.;

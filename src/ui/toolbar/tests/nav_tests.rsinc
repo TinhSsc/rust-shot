@@ -429,3 +429,26 @@ fn fold_and_scope_are_not_interactive_during_countdown() {
     click(&ctx, &mut s, 217.);
     assert_eq!(s.panel, Panel::None);
 }
+
+#[test]
+fn audio_panel_shows_error_reason_when_source_failed() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State {
+        mode: Mode::Video,
+        panel: Panel::Audio,
+        ..Default::default()
+    };
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = Language::Vi;
+    s.prefs.video.system_audio = true;
+    s.system_error = true;
+    s.system_error_reason = Some("Element not found".into());
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let all = texts(&out);
+    assert!(
+        all.iter()
+            .any(|t| t.contains("Lỗi âm thanh máy tính") && t.contains("Element not found")),
+        "{all:?}"
+    );
+}

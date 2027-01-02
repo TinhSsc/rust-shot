@@ -80,6 +80,7 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
     }
     if toggle_row(ui, &p, Some(Icon::Mic), t.microphone, a.prefs.video.mic) {
         a.prefs.video.mic = !a.prefs.video.mic;
+        a.session_mic = Some(a.prefs.video.mic);
     }
     if a.prefs.video.mic {
         ui.horizontal(|ui| {
@@ -89,9 +90,13 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
             ));
         });
     }
+    if a.mic_error {
+        audio_error_row(ui, &p, t.mic_error, a.mic_error_reason.as_deref());
+    }
     ui.separator();
     if toggle_row(ui, &p, None, t.system_audio, a.prefs.video.system_audio) {
         a.prefs.video.system_audio = !a.prefs.video.system_audio;
+        a.session_system = Some(a.prefs.video.system_audio);
     }
     if a.prefs.video.system_audio {
         ui.horizontal(|ui| {
@@ -100,6 +105,9 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
                 Slider::new(&mut a.prefs.video.system_volume, 0..=100).suffix("%"),
             ));
         });
+    }
+    if a.system_error {
+        audio_error_row(ui, &p, t.system_error, a.system_error_reason.as_deref());
     }
     ui.separator();
     if menu_row(ui, &p, Icon::Sliders, t.audio_settings, true) {
@@ -112,4 +120,19 @@ pub(crate) fn audio_panel(ui: &mut Ui, a: &mut State) -> Option<Command> {
         });
     }
     None
+}
+
+/// Shows why a live audio source failed right under its toggle so the error
+/// icon on NAV has a visible explanation when clicked.
+fn audio_error_row(ui: &mut Ui, p: &theme::Palette, title: &str, reason: Option<&str>) {
+    let text = match reason.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(reason) => format!("{title}: {reason}"),
+        None => title.to_owned(),
+    };
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(16., 16.), Sense::hover());
+        Icon::Warning.paint(ui, r.center(), p.danger, 13.);
+        ui.add(Label::new(RichText::new(&text).size(12.).color(p.danger)).truncate())
+            .on_hover_text(&text);
+    });
 }
