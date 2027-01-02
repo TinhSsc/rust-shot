@@ -463,7 +463,7 @@ fn export_detail_ratio_chips_wrap_inside_panel() {
         "4:3",
         "4:5",
         "21:9",
-        "Tùy chỉnh",
+        "Tuỳ chỉnh",
     ] {
         let (r, clip) = out
             .shapes

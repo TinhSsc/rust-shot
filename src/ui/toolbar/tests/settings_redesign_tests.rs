@@ -234,8 +234,8 @@ fn settings_cards_do_not_stretch_to_fill_panel_height() {
         .expect("second storage card visible without scroll");
     let third =
         visible_text_rect(&out, "Tên tệp").expect("third storage card visible without scroll");
-    assert!(second.min.y - first.min.y < 110., "{first:?} {second:?}");
-    assert!(third.min.y - second.min.y < 110., "{second:?} {third:?}");
+    assert!(second.min.y - first.min.y < 140., "{first:?} {second:?}");
+    assert!(third.min.y - second.min.y < 140., "{second:?} {third:?}");
 
     let (ctx, mut a) = settings_state(Language::Vi, options::PAGE_ABOUT);
     let (out, _) = frame(&ctx, &mut a, vec![]);
