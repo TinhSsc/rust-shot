@@ -166,7 +166,9 @@ impl App {
                 (
                     i.time,
                     i.pointer.any_down()
-                        || i.hover_pos().is_some_and(|p| p.y <= crate::ui::toolbar::HEIGHT)
+                        || i.pointer
+                            .hover_pos()
+                            .is_some_and(|p| p.y <= crate::ui::toolbar::HEIGHT)
                         || i.events
                             .iter()
                             .any(|e| matches!(e, egui::Event::Key { .. })),
