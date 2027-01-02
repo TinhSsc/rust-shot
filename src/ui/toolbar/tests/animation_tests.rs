@@ -275,3 +275,34 @@ fn fold_delay_tracks_three_second_idle_deadline() {
     assert!(state.folded);
     assert!(state.fold_delay(13.0).is_none());
 }
+
+#[test]
+fn enter_fresh_cache_keeps_alpha_at_one_on_next_frame() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test");
+    // Frame đầu (fresh): hiển thị 100%.
+    let first = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((first - 1.).abs() < 0.001, "first {first}");
+    // Frame kế (cùng key, tiến độ đã chạy hết): vẫn 100%, không tụt về ~0.
+    let second = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((second - 1.).abs() < 0.001, "second {second}");
+}
+
+#[test]
+fn enter_key_change_restarts_fade_from_zero() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test.key");
+    let first = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((first - 1.).abs() < 0.001);
+    // Đổi key là chuyển nội dung chủ ý: fade-in lại từ 0.
+    let next = super::super::motion::enter(&ctx, id, 2, false);
+    assert!(next < 0.2, "next {next}");
+}
+
+#[test]
+fn enter_instant_returns_one_immediately() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test.instant");
+    let value = super::super::motion::enter(&ctx, id, 1, true);
+    assert!((value - 1.).abs() < 0.001);
+}
