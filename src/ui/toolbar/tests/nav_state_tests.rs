@@ -825,8 +825,13 @@ fn audio_error_click_opens_audio_panel_and_tooltip_shows_reason() {
     s.system_error = true;
     s.system_error_reason = Some("Element not found".into());
     let _ = frame(&ctx, &mut s, vec![]);
-    assert!(has_tip(&ctx, crate::i18n::text(true).system_error));
-    assert!(has_tip(&ctx, "Element not found"));
+    let labels = hint_labels(&ctx);
+    let sys = labels
+        .iter()
+        .map(|(_, l)| l.as_str())
+        .find(|l| l.contains(crate::i18n::text(true).system_error))
+        .unwrap_or_default();
+    assert!(sys.contains("Element not found"), "{sys:?}");
     click(&ctx, &mut s, 145.);
     assert_eq!(s.panel, Panel::Audio);
     assert_eq!(
@@ -838,7 +843,13 @@ fn audio_error_click_opens_audio_panel_and_tooltip_shows_reason() {
     s.mic_error = true;
     s.mic_error_reason = Some("Device busy".into());
     let _ = frame(&ctx, &mut s, vec![]);
-    assert!(has_tip(&ctx, "Device busy"));
+    let labels = hint_labels(&ctx);
+    let mic = labels
+        .iter()
+        .map(|(_, l)| l.as_str())
+        .find(|l| l.contains(crate::i18n::text(true).mic_error))
+        .unwrap_or_default();
+    assert!(mic.contains("Device busy"), "{mic:?}");
     click(&ctx, &mut s, 112.);
     assert_eq!(s.panel, Panel::Audio);
     assert_eq!(s.session_mic, Some(true));

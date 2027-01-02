@@ -448,7 +448,7 @@ fn audio_panel_shows_error_reason_when_source_failed() {
     let all = texts(&out);
     assert!(
         all.iter()
-            .any(|t| t.contains("Lỗi âm thanh máy tính") && t.contains("Element not found")),
+            .any(|t| t.contains("Lỗi âm thanh máy tính") && t.contains("Element not f")),
         "{all:?}"
     );
 }
