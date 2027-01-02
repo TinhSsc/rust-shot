@@ -118,13 +118,13 @@ jobs:
           $sha = "${{ github.sha }}"
           $dest = Join-Path (Get-Location) 'target/build-cache/release'
           $runId = ''
-          for ($i = 0; $i -lt 30; $i++) {
+          for ($i = 0; $i -lt 80; $i++) {
             $runId = (gh run list --workflow ci.yml --commit $sha --status success --limit 1 --json databaseId --jq '.[0].databaseId' 2>$null).Trim()
             if ($runId) { break }
             if ($i -eq 0) { Write-Host "Dang cho Full CI xanh cho commit $sha ..." }
             Start-Sleep -Seconds 15
           }
-          if (-not $runId) { throw "Khong co Full CI xanh cho commit $sha sau 7.5 phut; tu choi phat hanh" }
+          if (-not $runId) { throw "Khong co Full CI xanh cho commit $sha sau 20 phut; tu choi phat hanh" }
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           gh run download $runId -n rust-shot-windows-x64 -D $dest
           if ($LASTEXITCODE -ne 0) { throw "Tai artifact tu CI run $runId that bai ($LASTEXITCODE)" }
