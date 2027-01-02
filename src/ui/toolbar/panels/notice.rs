@@ -240,7 +240,7 @@ pub(crate) fn fit_middle(ui: &Ui, text: &str, max_w: f32, font: FontId) -> Strin
 
 /// Bề rộng phần bên phải của một hàng kết quả trong thẻ nhiều tệp: nhãn trạng
 /// thái, hai liên kết Mở/Mở thư mục, nút menu và các khoảng cách giữa chúng.
-/// Chừa thêm biên an toàn để nút không bị cắt qua mép thẻ (spec/11 §4).
+/// Chừa thêm biên an toàn để nút không bị cắt qua mép thẻ (spec/11, mục 4).
 pub(crate) fn row_right_width(
     has_path: bool,
     status_w: f32,
