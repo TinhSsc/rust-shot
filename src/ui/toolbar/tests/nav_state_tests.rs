@@ -781,3 +781,26 @@ fn neutral_tone_distinguishes_selected_hover_pressed_visuals() {
     assert_ne!(pressed.bg, hovered.bg, "nhan va hover phai khac nen");
     assert_ne!(selected.bg, pressed.bg);
 }
+
+#[test]
+fn auto_fold_interacting_inside_nav_resets_idle_timer() {
+    let mut s = State::default();
+    s.prefs.auto_fold = true;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(2),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    s.expand_nav();
+    s.update_fold(100.0, false);
+    assert_eq!(s.idle_since, Some(100.0));
+    // Pointer trong NAV: ngat bo dem va tinh lai tu dau.
+    s.update_fold(102.0, true);
+    assert_eq!(s.idle_since, None);
+    assert!(!s.folded);
+    s.update_fold(104.0, false);
+    assert!(!s.folded);
+    s.update_fold(107.1, false);
+    assert!(s.folded);
+}
