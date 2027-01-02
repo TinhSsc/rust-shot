@@ -40,10 +40,6 @@ impl App {
                 } else {
                     self.cancel_wait_quit();
                 }
-                let names: Vec<String> = saved_paths
-                    .iter()
-                    .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-                    .collect();
                 let title = if audio_failed {
                     self.bar.prefs.lang.text().missing_sound.to_owned()
                 } else if out.saved() == out.outputs.len() {
@@ -56,22 +52,9 @@ impl App {
                         out.outputs.len()
                     )
                 };
-                let mut message = format!(
-                    "{:02}:{:02}",
-                    elapsed.as_secs() / 60,
-                    elapsed.as_secs() % 60
-                );
-                for name in names {
-                    message.push_str(" · ");
-                    message.push_str(&name);
-                }
-                if let Some(src) = &out.source {
-                    message.push_str(&format!(
-                        " · {} · {}s",
-                        src.display(),
-                        out.elapsed_ms / 1000
-                    ));
-                }
+                // Tên từng tệp đã có ở các hàng A/B bên dưới; dòng phụ chỉ tóm tắt.
+                let message =
+                    session_summary(elapsed, out.outputs.len(), self.bar.prefs.lang.text().outputs);
                 let deferred = v
                     .plan
                     .as_ref()

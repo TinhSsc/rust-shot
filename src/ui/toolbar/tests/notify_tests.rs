@@ -202,6 +202,88 @@ fn notice_rows_show_profile_meta_middle_ellipsis_links_and_full_tooltip() {
 }
 
 #[test]
+fn notice_row_right_width_reserves_status_links_and_menu() {
+    // Trạng thái 44 + Mở 22 + Mở thư mục 76 + nút menu 35 + 4 spacing 32 + biên 8
+    let w = panels::row_right_width(true, 44., 22., 76., 15., 10., 8.);
+    assert!(w >= 44. + 22. + 76. + 35. + 4. * 8., "{w}");
+    // Hàng lỗi không có tệp: chỉ dành chỗ cho nhãn trạng thái.
+    assert_eq!(
+        panels::row_right_width(false, 44., 0., 0., 15., 10., 8.),
+        44.
+    );
+}
+
+#[test]
+fn notice_row_links_stay_inside_card_right_edge() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.notice_next = 1;
+    s.notices.push(Notice {
+        id: 1,
+        kind: NoticeKind::Success,
+        rows: vec![
+            NoticeRow {
+                label: "A · 20270103-001453-2-Video1.mp4".into(),
+                path: Some(PathBuf::from("C://Videos//20270103-001453-2-Video1.mp4")),
+                error: None,
+                retry: None,
+                profile: Some("Video".into()),
+                meta: Some("0,9 MB · 00:43".into()),
+            },
+            NoticeRow {
+                label: "B · rust-shot-20270103-001453-2-2-out1.mp4".into(),
+                path: Some(PathBuf::from(
+                    "C://Videos//rust-shot-20270103-001453-2-2-out1.mp4",
+                )),
+                error: None,
+                retry: None,
+                profile: Some("Tùy chỉnh".into()),
+                meta: Some("3,6 MB · 00:43".into()),
+            },
+        ],
+        retry: None,
+        copy_failed: false,
+        save_failed: false,
+        progress: None,
+        ffmpeg: false,
+        shortcuts: false,
+        title: "Đã lưu video".into(),
+        message: "00:43 · 2 đầu ra".into(),
+        error: false,
+        path: None,
+        image: None,
+        created: Instant::now(),
+        remaining: Duration::from_secs(5),
+        total: Duration::from_secs(5),
+        shown: Duration::ZERO,
+        count: 1,
+        collapsed: false,
+    });
+    let mut out = None;
+    for _ in 0..2 {
+        out = Some(frame(&ctx, &mut s, vec![]).0);
+    }
+    let out = out.expect("frames rendered");
+    assert!(
+        find_text(&out, "00:43 · 2 đầu ra").is_some(),
+        "summary line"
+    );
+    // Mép phải danh sách: thẻ trừ lề 14px hai bên.
+    let bound = s.panel_width() - 14.;
+    for label in ["Mở", "Mở thư mục"] {
+        let r = text_rect(&out, label);
+        assert!(
+            r.right() <= bound,
+            "{label} {:?} tràn qua mép thẻ (giới hạn {bound})",
+            r
+        );
+    }
+}
+
+#[test]
 fn recent_files_show_profile_truncated_name_and_missing_state() {
     let ctx = Context::default();
     setup(&ctx);

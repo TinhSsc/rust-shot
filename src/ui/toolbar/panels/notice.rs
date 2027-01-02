@@ -238,6 +238,25 @@ pub(crate) fn fit_middle(ui: &Ui, text: &str, max_w: f32, font: FontId) -> Strin
     best
 }
 
+/// Bề rộng phần bên phải của một hàng kết quả trong thẻ nhiều tệp: nhãn trạng
+/// thái, hai liên kết Mở/Mở thư mục, nút menu và các khoảng cách giữa chúng.
+/// Chừa thêm biên an toàn để nút không bị cắt qua mép thẻ (spec/11 §4).
+pub(crate) fn row_right_width(
+    has_path: bool,
+    status_w: f32,
+    open_w: f32,
+    files_w: f32,
+    menu_size: f32,
+    button_pad_x: f32,
+    spacing_x: f32,
+) -> f32 {
+    if !has_path {
+        return status_w;
+    }
+    let menu_w = menu_size + 2. * button_pad_x;
+    status_w + open_w + files_w + menu_w + 4. * spacing_x + 8.
+}
+
 fn mb_text(bytes: u64, vi: bool) -> String {
     let text = format!("{:.1}", bytes as f64 / (1024. * 1024.));
     if vi {

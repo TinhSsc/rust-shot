@@ -96,17 +96,37 @@ pub(crate) fn notice_rows(
                         } else {
                             (t.flow_saved, p.blue)
                         };
-                        let status_w = ui
-                            .painter()
-                            .layout_no_wrap(status.to_owned(), FontId::proportional(13.), color)
-                            .size()
-                            .x;
                         let tip = row
                             .error
                             .clone()
                             .or_else(|| row.path.as_ref().map(|p| p.display().to_string()))
                             .unwrap_or_default();
-                        let name_w = (ui.available_width() - status_w - 140.).max(60.);
+                        let spacing_x = ui.style().spacing.item_spacing.x;
+                        let pad_x = ui.style().spacing.button_padding.x;
+                        let body = ui
+                            .style()
+                            .text_styles
+                            .get(&TextStyle::Body)
+                            .cloned()
+                            .unwrap_or_else(|| FontId::proportional(14.));
+                        let text_w = |s: &str| {
+                            ui.painter()
+                                .layout_no_wrap(s.to_owned(), body.clone(), color)
+                                .size()
+                                .x
+                        };
+                        let has_path = row.path.is_some();
+                        let right_w = row_right_width(
+                            has_path,
+                            // nhãn trạng thái vẽ bằng font body, không phải 13px
+                            text_w(status),
+                            has_path.then(|| text_w(t.open_path)).unwrap_or_default(),
+                            has_path.then(|| text_w(t.flow_files)).unwrap_or_default(),
+                            15.,
+                            pad_x,
+                            spacing_x,
+                        );
+                        let name_w = (ui.available_width() - right_w).max(60.);
                         let font = theme::strong(13.);
                         let name = fit_middle(ui, &row.label, name_w, font.clone());
                         ui.vertical(|ui| {
