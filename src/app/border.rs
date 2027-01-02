@@ -1,7 +1,3 @@
-use super::*;
-use crate::core::theme::native as n;
-use crate::platform::overlay::BorderDraw;
-
 /// Fixed capture-border appearance per recording state: colour and line style
 /// are hard defaults resolved once per state — no styling options on top.
 pub(super) fn video_border(

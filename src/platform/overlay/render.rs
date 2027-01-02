@@ -337,7 +337,7 @@ pub(super) fn passive_pixels(
                 stride,
                 r,
                 crate::core::theme::native::white(edge),
-                None,
+                false,
                 scale,
                 clip,
             );

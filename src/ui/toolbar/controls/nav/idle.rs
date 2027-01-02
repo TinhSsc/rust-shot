@@ -272,7 +272,7 @@ impl Nav<'_> {
         // If the label does not fit, the button falls back to icon-only
         // instead of truncating the text.
         let label_w = if showable {
-            scope_label_width(self.ui, scope_label(a, t), self.p.text)
+            scope_label_width(self.ui, &scope_label(a, t), self.p.text)
         } else {
             0.
         };
