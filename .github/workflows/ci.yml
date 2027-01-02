@@ -23,6 +23,13 @@ on:
       - "review/**"
       - "packaging/README.md"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Che do kiem tra"
+        required: false
+        default: full
+        type: choice
+        options: [quick, full, performance, release]
 
 permissions:
   contents: read
@@ -32,10 +39,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    name: Verify & build (Windows)
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      full_checks: ${{ steps.detect.outputs.full_checks }}
+    steps:
+      - name: Detect mode
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODE_INPUT="${{ github.event.inputs.mode || '' }}"
+          if [ -n "$MODE_INPUT" ]; then
+            echo "mode=$MODE_INPUT" >> "$GITHUB_OUTPUT"
+            echo "full_checks=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.ref }}" = "refs/heads/master" ] || [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "full_checks=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=quick" >> "$GITHUB_OUTPUT"
+            echo "full_checks=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  quick:
+    name: Quick CI (push nhanh)
+    needs: scope
+    if: needs.scope.outputs.mode == 'quick'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target/build-cache"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Audit UI glyphs
+        shell: pwsh
+        run: ./tools/audit-glyphs.ps1 -Root src
+
+      - name: Cache FFmpeg binary
+        uses: actions/cache@v4
+        with:
+          path: ci-ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/ffmpeg.lock.json') }}
+          restore-keys: ffmpeg-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Fetch bundled FFmpeg for tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging -CacheDir ci-ffmpeg-cache
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path (Get-Location) 'packaging\ffmpeg') -Encoding ascii
+
+      - name: Cargo check
+        run: cargo check --locked
+
+      - name: Unit tests
+        run: cargo test --locked
+
+  full:
+    name: Full CI (Windows)
+    needs: scope
+    if: needs.scope.outputs.mode != 'quick'
+    runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,21 +140,22 @@ jobs:
         shell: pwsh
         run: ./tools/audit-glyphs.ps1 -Root src
 
+      - name: Cache FFmpeg binary
+        uses: actions/cache@v4
+        with:
+          path: ci-ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/ffmpeg.lock.json') }}
+          restore-keys: ffmpeg-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Fetch bundled FFmpeg
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging -CacheDir ci-ffmpeg-cache
           Get-ChildItem packaging/ffmpeg | Select-Object Name, Length
           & ./packaging/ffmpeg/ffmpeg.exe -version | Select-Object -First 1
           & ./packaging/ffmpeg/ffprobe.exe -version | Select-Object -First 1
-
-      - name: Install FFmpeg for tests
-        shell: pwsh
-        run: |
-          choco install ffmpeg -y --no-progress
-          ffmpeg -version
-          ffprobe -version
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path (Get-Location) 'packaging\ffmpeg') -Encoding ascii
 
       - name: Clippy
         run: cargo clippy --locked -- -D warnings
@@ -79,7 +163,10 @@ jobs:
       - name: Unit tests
         run: cargo test --locked
 
+      # Ba lenh perf dung chung mot lan compile release-test; giu 3 log doc lap
+      # de doi chieu baseline va khong bo qua mot nhom nao.
       - name: Synthetic performance harness
+        if: needs.scope.outputs.full_checks == 'true'
         shell: pwsh
         env:
           RUST_SHOT_PERF: "1"
