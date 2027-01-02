@@ -182,7 +182,7 @@ fn passive_bounds_clip_to_multi_monitor_virtual_screen() {
     assert!(label.x + label.w <= screen.w && label.y + label.h <= screen.h);
     let fx = Effects {
         opacity: 255,
-        recording: Some((edge, 0xffff_ffff, String::new(), Some(3))),
+        recording: Some((edge, 0xffff_ffff, String::new(), BorderDraw::Solid)),
         ..Default::default()
     };
     let bounds = passive_bounds(screen, &fx, None, false);
