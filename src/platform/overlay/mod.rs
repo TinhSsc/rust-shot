@@ -34,12 +34,23 @@ pub enum Drag {
     Cancel,
 }
 
+/// Fixed line style of a capture border. Dashes are static: the pattern never
+/// moves, so a static border costs no repaints at all.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum BorderDraw {
+    #[default]
+    Solid,
+    Dashed,
+}
+
 #[derive(Clone, Default, PartialEq)]
 pub struct Effects {
     pub dragging: bool,
-    pub phase: usize,
     pub opacity: u8,
-    pub recording: Option<(Region, u32, String, Option<usize>)>,
+    /// Whether corner handles may be drawn on the selection (window and
+    /// full-screen scopes render a bare border instead).
+    pub handles: bool,
+    pub recording: Option<(Region, u32, String, BorderDraw)>,
     pub flash: Option<(Region, u8, u8)>,
     pub fade: Option<(Option<Region>, u8)>,
 }
@@ -47,7 +58,7 @@ pub struct Effects {
 pub(super) struct PublishedActive {
     selection: Option<Region>,
     dragging: bool,
-    phase: usize,
+    handles: bool,
     opacity: u8,
     hint_on: bool,
     hint_text: String,

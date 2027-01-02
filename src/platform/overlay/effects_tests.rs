@@ -1,7 +1,7 @@
 use super::effects::{
     active_dirty_bounds, active_geometry_changed, active_unchanged, passive_needs_publish,
 };
-use super::{Effects, PublishedActive, PublishedPassive};
+use super::{BorderDraw, Effects, PublishedActive, PublishedPassive};
 use crate::core::anim_report::{emit, Layer, Record, RecordVerdict};
 use crate::platform::overlay::render;
 use crate::Region;
@@ -19,7 +19,7 @@ fn published(selection: Option<Region>) -> PublishedActive {
     PublishedActive {
         selection,
         dragging: false,
-        phase: 0,
+        handles: true,
         opacity: 255,
         hint_on: true,
         hint_text: "hint".into(),
@@ -32,21 +32,21 @@ fn active_unchanged_skips_identical_and_detects_every_visual_change() {
     let r = region(30);
     let r2 = region(31);
     let p = published(Some(r));
-    let same = |p: &PublishedActive, sel, drag, phase, op, hint, text| {
-        active_unchanged(Some(p), sel, drag, phase, op, hint, text)
+    let same = |p: &PublishedActive, sel, drag, handles, op, hint, text| {
+        active_unchanged(Some(p), sel, drag, handles, op, hint, text)
     };
-    assert!(same(&p, Some(r), false, 0, 255, true, "hint"));
-    assert!(!same(&p, Some(r2), false, 0, 255, true, "hint"));
-    assert!(!same(&p, Some(r), true, 0, 255, true, "hint"));
-    assert!(!same(&p, Some(r), false, 1, 255, true, "hint"));
-    assert!(!same(&p, Some(r), false, 0, 200, true, "hint"));
-    assert!(!same(&p, Some(r), false, 0, 255, false, "hint"));
-    assert!(!same(&p, Some(r), false, 0, 255, true, "other"));
+    assert!(same(&p, Some(r), false, true, 255, true, "hint"));
+    assert!(!same(&p, Some(r2), false, true, 255, true, "hint"));
+    assert!(!same(&p, Some(r), true, true, 255, true, "hint"));
+    assert!(!same(&p, Some(r), false, false, 255, true, "hint"));
+    assert!(!same(&p, Some(r), false, true, 200, true, "hint"));
+    assert!(!same(&p, Some(r), false, true, 255, false, "hint"));
+    assert!(!same(&p, Some(r), false, true, 255, true, "other"));
     assert!(!active_unchanged(
         None,
         Some(r),
         false,
-        0,
+        true,
         255,
         true,
         "hint"
@@ -55,7 +55,7 @@ fn active_unchanged_skips_identical_and_detects_every_visual_change() {
         hint_on: false,
         ..published(Some(r))
     };
-    assert!(same(&p2, Some(r), false, 0, 255, false, "anything"));
+    assert!(same(&p2, Some(r), false, true, 255, false, "anything"));
 }
 
 #[test]
@@ -137,6 +137,7 @@ fn nav_geometry_change_repaints_only_old_and_new_bounds() {
 fn passive_publish_skips_identical_effects_and_republishes_when_hidden() {
     let fx = Effects {
         opacity: 255,
+        handles: true,
         flash: Some((region(30), 10, 20)),
         ..Default::default()
     };
@@ -147,7 +148,7 @@ fn passive_publish_skips_identical_effects_and_republishes_when_hidden() {
     assert!(!passive_needs_publish(Some(&p), true, &fx));
     assert!(passive_needs_publish(Some(&p), false, &fx));
     let changed = Effects {
-        phase: 1,
+        handles: false,
         ..fx.clone()
     };
     assert!(passive_needs_publish(Some(&p), true, &changed));
@@ -161,22 +162,22 @@ fn anim_a_overlay_effects_transition_metrics() {
     let mut transitions = 0usize;
     let mut dedup = 0usize;
     let states = [
-        (Some(r), false, 0usize, 255u8, true),
-        (Some(r), true, 1, 255, true),
-        (Some(r2), true, 2, 200, true),
-        (None, false, 0, 0, false),
-        (None, false, 0, 0, false),
+        (Some(r), false, true, 255u8, true),
+        (Some(r), true, true, 255, true),
+        (Some(r2), true, true, 200, true),
+        (None, false, true, 0, false),
+        (None, false, true, 0, false),
     ];
     let mut prev = None;
-    for (sel, drag, phase, op, hint) in states {
-        if active_unchanged(prev.as_ref(), sel, drag, phase, op, hint, "hint") {
+    for (sel, drag, handles, op, hint) in states {
+        if active_unchanged(prev.as_ref(), sel, drag, handles, op, hint, "hint") {
             dedup += 1;
         } else {
             transitions += 1;
             prev = Some(PublishedActive {
                 selection: sel,
                 dragging: drag,
-                phase,
+                handles,
                 opacity: op,
                 hint_on: hint,
                 hint_text: "hint".into(),

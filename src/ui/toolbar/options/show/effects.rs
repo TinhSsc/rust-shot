@@ -27,14 +27,11 @@ pub(super) fn effects_body(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette
 fn reset_visual_effects(p: &mut Preferences) {
     let default = crate::settings::preferences::Effects::default();
     p.effects.mask = default.mask;
-    p.effects.dashes = default.dashes;
     p.effects.snap = default.snap;
     p.effects.region_flash = default.region_flash;
     p.effects.brightness = default.brightness;
     p.effects.border = default.border;
-    p.effects.march = default.march;
     p.effects.pulse = default.pulse;
-    p.effects.count = default.count;
     p.effects.nav = default.nav;
     p.effects.icons = default.icons;
     p.effects.buttons = default.buttons;
@@ -69,7 +66,6 @@ fn effects_selection(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
     let t = crate::i18n::text(vi);
     ui.strong(t.selection_and_photo);
     toggle(ui, pp, t.selection_fade, &mut p.effects.mask);
-    toggle(ui, pp, t.moving_selection_dashes, &mut p.effects.dashes);
     toggle(ui, pp, t.snap_to_windows, &mut p.effects.snap);
     toggle(ui, pp, t.capture_flash, &mut p.effects.region_flash);
     slider(ui, t.brightness, &mut p.effects.brightness, 0..=100, "%");
@@ -80,9 +76,7 @@ fn effects_recording(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: 
     let t = crate::i18n::text(vi);
     ui.strong(t.recording);
     toggle(ui, pp, t.recording_border, &mut p.effects.border);
-    toggle(ui, pp, t.moving_recording_border, &mut p.effects.march);
     toggle(ui, pp, t.rec_pulse, &mut p.effects.pulse);
-    toggle(ui, pp, t.countdown_animation, &mut p.effects.count);
 }
 
 fn effects_motion(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palette, vi: bool) {

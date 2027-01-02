@@ -1,7 +1,9 @@
 use super::super::mask;
 use super::effects::pill_pixels;
-use super::Effects;
-use crate::core::theme::native::{MASK_DIM, MASK_EDGE, MASK_HANDLE, PILL};
+use super::{BorderDraw, Effects};
+use crate::core::theme::native::{
+    BORDER_DRAG, BORDER_OTHER, BORDER_SEL, MASK_DIM, MASK_HANDLE, PILL,
+};
 use crate::Region;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -160,12 +162,23 @@ pub(super) fn active_pixels(
     scale: f32,
     layout: &ActiveLayout,
     dragging: bool,
-    phase: usize,
+    handles: bool,
     dirty: Region,
 ) {
     if is_empty(dirty) {
         return;
     }
+    let full = Region {
+        x: 0,
+        y: 0,
+        w: stride as i32,
+        h: (pixels.len() / stride) as i32,
+    };
+    // Full-screen selections only get a thin inner border: no dim mask, no
+    // handles, no corner grips (the border already marks the whole monitor).
+    let fullscreen = layout
+        .selection
+        .is_some_and(|sel| clip(sel, full) == full && sel.w >= full.w && sel.h >= full.h);
     if dragging {
         let height = (pixels.len() / stride) as i32;
         let top = dirty.y.max(0).min(height);
@@ -175,42 +188,41 @@ pub(super) fn active_pixels(
         if r <= l {
             return;
         }
-        for y in top..bottom {
-            pixels[y as usize * stride + l..y as usize * stride + r].fill(MASK_DIM);
+        if !fullscreen {
+            for y in top..bottom {
+                pixels[y as usize * stride + l..y as usize * stride + r].fill(MASK_DIM);
+            }
         }
         if let Some(sel) = layout.selection {
             if let Some(part) = sel.intersection(dirty) {
-                mask::flash(pixels, stride, part, 1);
+                if !fullscreen {
+                    mask::flash(pixels, stride, part, 1);
+                }
             }
-            mask::outline_clipped(pixels, stride, sel, MASK_EDGE, Some(phase), scale, dirty);
+            mask::outline_clipped(pixels, stride, sel, BORDER_DRAG, true, scale, dirty);
         }
         for other in layout.others.iter().flatten() {
-            mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
+            mask::outline_clipped(pixels, stride, *other, BORDER_OTHER, false, scale, dirty);
         }
         cut_exclusions(pixels, stride, scale, layout, dirty);
     } else {
-        let full = Region {
-            x: 0,
-            y: 0,
-            w: stride as i32,
-            h: (pixels.len() / stride) as i32,
-        };
-        if dirty == full {
-            mask::draw(pixels, stride, layout.selection, scale);
+        if fullscreen {
             if let Some(sel) = layout.selection {
-                mask::outline(pixels, stride, sel, MASK_HANDLE, None, scale);
+                mask::outline_clipped(pixels, stride, sel, BORDER_SEL, false, scale, dirty);
             }
-            for other in layout.others.iter().flatten() {
-                mask::outline(pixels, stride, *other, MASK_EDGE, None, scale);
+        } else if dirty == full {
+            mask::draw(pixels, stride, layout.selection, BORDER_SEL, scale);
+            if let (Some(sel), true) = (layout.selection, handles) {
+                mask::outline(pixels, stride, sel, MASK_HANDLE, false, scale);
             }
         } else {
-            mask::draw_clipped(pixels, stride, layout.selection, scale, dirty);
-            if let Some(sel) = layout.selection {
-                mask::outline_clipped(pixels, stride, sel, MASK_HANDLE, None, scale, dirty);
+            mask::draw_clipped(pixels, stride, layout.selection, BORDER_SEL, scale, dirty);
+            if let (Some(sel), true) = (layout.selection, handles) {
+                mask::outline_clipped(pixels, stride, sel, MASK_HANDLE, false, scale, dirty);
             }
-            for other in layout.others.iter().flatten() {
-                mask::outline_clipped(pixels, stride, *other, MASK_EDGE, None, scale, dirty);
-            }
+        }
+        for other in layout.others.iter().flatten() {
+            mask::outline_clipped(pixels, stride, *other, BORDER_OTHER, false, scale, dirty);
         }
         cut_exclusions(pixels, stride, scale, layout, dirty);
     }
@@ -325,15 +337,23 @@ pub(super) fn passive_pixels(
                 stride,
                 r,
                 crate::core::theme::native::white(edge),
-                None,
+                false,
                 scale,
                 clip,
             );
         }
     }
-    if let Some((r, color, _, phase)) = &fx.recording {
+    if let Some((r, color, _, style)) = &fx.recording {
         let r = local(screen, *r);
-        mask::outline_clipped(pixels, stride, r, *color, *phase, scale, clip);
+        mask::outline_clipped(
+            pixels,
+            stride,
+            r,
+            *color,
+            *style == BorderDraw::Dashed,
+            scale,
+            clip,
+        );
     }
 }
 

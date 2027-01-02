@@ -511,3 +511,38 @@ fn narrow_display_keeps_record_cancel_and_window_controls() {
 }
 
 include!("nav_tests.rsinc");
+
+#[test]
+fn short_scope_label_renders_untruncated_on_nav() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(
+        find_text(&out, "Vùng").is_some(),
+        "short scope label must be painted whole, never truncated"
+    );
+}
+
+#[test]
+fn oversized_scope_label_falls_back_to_icon_only_with_tooltip() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.scope_kind = ScopeKind::Screen;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    assert!(
+        find_text(&out, "Toàn màn hình").is_none(),
+        "a label that does not fit must switch the button to icon-only, not truncate"
+    );
+    assert!(
+        crate::platform::tooltips::take_hints(&ctx)
+            .iter()
+            .any(|(_, l)| l.contains("Toàn màn hình")),
+        "icon-only fallback keeps the full-name tooltip"
+    );
+}

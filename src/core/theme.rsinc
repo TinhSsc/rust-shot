@@ -152,17 +152,23 @@ pub const IMAGE_TINT: Color32 = Color32::WHITE;
 pub mod native {
     pub const PILL: u32 = 0xff2f_2118;
     pub const PILL_TEXT: u32 = 0xffffff;
-    pub const REC: u32 = 0xffef4444;
-    pub const PAUSE: u32 = 0xfff5b820;
-    pub const SAVED: u32 = 0xff22b573;
     pub fn white(alpha: u8) -> u32 {
         u32::from_ne_bytes([alpha; 4])
     }
     pub const MASK_DIM: u32 = 38 << 24;
     pub const MASK_CLEAR: u32 = 1 << 24;
-    pub const MASK_EDGE: u32 = 0xffff_ffff;
     pub const MASK_KEYLINE: u32 = 0x8500_0000;
-    pub const MASK_HANDLE: u32 = 0xff2563eb;
+    /// Fixed capture-border palette (argb): one colour per capture state,
+    /// resolved once and rendered as-is; no user styling on top.
+    pub const BORDER_DRAG: u32 = 0xd9_91b8e5;
+    pub const BORDER_SEL: u32 = 0xd9_91b8e5;
+    pub const BORDER_READY: u32 = 0xa6_b0b5be;
+    pub const BORDER_COUNT: u32 = 0xd9_d5ba79;
+    pub const BORDER_REC: u32 = 0xbf_d77979;
+    pub const BORDER_PAUSED: u32 = 0xbf_d5ba79;
+    pub const BORDER_SAVED: u32 = 0xb3_91c4a5;
+    pub const BORDER_OTHER: u32 = 0xa6_a3abb8;
+    pub const MASK_HANDLE: u32 = 0xff_91b8e5;
 }
 
 pub fn install(ctx: &Context) {
