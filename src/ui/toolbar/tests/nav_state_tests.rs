@@ -723,14 +723,18 @@ fn manual_expand_blocks_auto_fold_within_guard_window() {
     assert!(!s.folded, "mo thu cong phai chan tu thu trong guard");
     s.update_fold(102.9, false);
     assert!(!s.folded);
-    // Het guard: bo dem 3 giay chay lai tu lan goi gan nhat (102.9) → tu thu
-    // tu 105.9.
+    // Het guard: guard luon reset idle_since nen bo dem 3 giay chay lai tu
+    // dau — lan goi 106 bat dau dem, tu thu tu 109.
     s.manual_open_at = Some(
         std::time::Instant::now()
             - crate::ui::toolbar::state::MANUAL_FOLD_GUARD
             - std::time::Duration::from_secs(1),
     );
     s.update_fold(106.0, false);
+    assert!(!s.folded);
+    s.update_fold(108.0, false);
+    assert!(!s.folded);
+    s.update_fold(109.5, false);
     assert!(s.folded);
 }
 
