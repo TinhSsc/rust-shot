@@ -26,6 +26,45 @@ fn multi_region_row_shows_only_for_video_and_seeds_source_a() {
 }
 
 #[test]
+fn scope_pill_labels_stay_on_one_line_inside_the_panel() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.lang = Language::Vi;
+    s.prefs.reduce_motion = true;
+    s.mode = Mode::Video;
+    s.selection = Some(Region::between((0, 0), (320, 180)).unwrap());
+    s.panel = Panel::Scope;
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    for label in [
+        "Chọn vùng",
+        "Cửa sổ",
+        "Toàn màn hình",
+        "Vùng gần nhất",
+        "Chọn nhiều vùng",
+    ] {
+        let g = out
+            .shapes
+            .iter()
+            .find_map(|sh| match &sh.shape {
+                Shape::Text(t)
+                    if t.galley.text() == label && t.visual_bounding_rect().min.y >= 60. =>
+                {
+                    Some(t.galley.clone())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing pill label {label}"));
+        assert_eq!(g.rows.len(), 1, "{label} wrapped onto several lines");
+        assert!(!g.elided, "{label} was cut");
+        assert!(
+            g.size().x <= s.panel_width(),
+            "{label} is wider than the panel"
+        );
+    }
+}
+
+#[test]
 fn add_video_source_replaces_in_single_mode_and_appends_in_multi_mode() {
     let a = Region::between((0, 0), (320, 180)).unwrap();
     let b = Region::between((400, 0), (800, 200)).unwrap();
