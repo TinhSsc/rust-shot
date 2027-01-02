@@ -1,6 +1,7 @@
 use super::border::video_border;
 use super::*;
 use crate::settings::preferences::Effects;
+use crate::ui::toolbar::ScopeKind;
 use std::sync::mpsc::{sync_channel, SyncSender};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
