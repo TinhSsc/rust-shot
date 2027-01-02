@@ -47,7 +47,11 @@ impl Nav<'_> {
         let files = format!("{n} {}", t.files);
         let outputs_tip = format!("{files} · {} fps", a.source_fps());
         let scope = t.flow_short.to_string();
-        let scope_tip = scope_tip(a, t);
+        let scope_tip = if a.dragging {
+            format!("{} · {}", scope_tip(a, t), t.adjusting_area)
+        } else {
+            scope_tip(a, t)
+        };
         let mut cmd = None;
         for (id, x, w, label, tip, tone) in [
             (
@@ -109,17 +113,18 @@ impl Nav<'_> {
         tone: NavTone,
     ) -> bool {
         let r = self.slot(x, w);
+        let adjusting = a.dragging;
         let selected = id == "record"
-            || (id == "scope" && a.panel == Panel::Scope)
+            || (id == "scope" && (a.panel == Panel::Scope || adjusting))
             || (id == "outputs" && a.panel == Panel::Settings && a.group == 2);
         let hit = self.button(ButtonSpec {
             key: id,
             rect: r,
             bg_rect: r,
             tip,
-            enabled: true,
+            enabled: !(id == "record" && adjusting),
             selected,
-            loading: false,
+            loading: id == "scope" && adjusting,
             error: false,
             tone,
             radius: 16,
@@ -131,7 +136,9 @@ impl Nav<'_> {
             "record" => Some(Icon::Video),
             _ => None,
         };
-        if let Some(icon) = icon {
+        if id == "scope" && adjusting {
+            self.spinner_at(self.at(x - 26.), 16., hit.icon);
+        } else if let Some(icon) = icon {
             icon.paint_motion(
                 self.ui,
                 Id::new(("selected", self.row, id)),

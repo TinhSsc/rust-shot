@@ -421,6 +421,56 @@ fn selection_strip_scope_opens_dropdown_without_leaving_strip() {
 }
 
 #[test]
+fn selection_strip_stays_while_dragging_with_adjusting_indicator() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.selecting = true;
+    s.dragging = true;
+    s.selection = Region::between((0, 0), (340, 250));
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let t = s.prefs.lang.text();
+    let labels = texts(&out);
+    assert!(
+        labels.iter().any(|l| l == t.flow_record),
+        "dang keo vien van phai giu thanh chon vung: {labels:?}"
+    );
+    assert!(
+        !labels.iter().any(|l| l == t.photo),
+        "khong duoc roi ve NAV rach cu khi dang keo: {labels:?}"
+    );
+    let hints = hint_labels(&ctx);
+    assert!(
+        hints.iter().any(|(_, l)| l.contains(t.adjusting_area)),
+        "phai bao dang chinh pham vi: {hints:?}"
+    );
+    assert!(
+        click(&ctx, &mut s, 331.).is_none(),
+        "nut Quay phai mo khi dang keo chinh vung"
+    );
+}
+
+#[test]
+fn idle_scope_shows_adjusting_indicator_while_dragging() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = vi();
+    s.mode = Mode::Video;
+    s.narrow = true;
+    s.selecting = true;
+    s.dragging = true;
+    s.selection = Region::between((0, 0), (200, 150));
+    let _ = frame(&ctx, &mut s, vec![]);
+    let t = s.prefs.lang.text();
+    let hints = hint_labels(&ctx);
+    assert!(
+        hints.iter().any(|(_, l)| l.contains(t.adjusting_area)),
+        "NAV hep cung phai bao dang chinh: {hints:?}"
+    );
+}
+
+#[test]
 fn more_panel_taskbar_toggle_keeps_state_and_shortcuts() {
     let ctx = Context::default();
     setup(&ctx);
