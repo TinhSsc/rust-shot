@@ -191,19 +191,16 @@ impl Nav<'_> {
         hit.clicked
     }
     pub(crate) fn spinner(&self, x: f32, alpha: f32) {
+        self.spinner_at(self.at(x), 20., self.p.blue.gamma_multiply(alpha));
+    }
+    pub(crate) fn spinner_at(&self, center: Pos2, size: f32, color: Color32) {
         let angle = if self.motion_reduced {
             0.
         } else {
             crate::ui::repaint::rate(self.ui.ctx(), motion::SPINNER_FPS);
             self.ui.input(|i| i.time.fract() as f32) * std::f32::consts::TAU
         };
-        Icon::Loader.paint_rotated(
-            self.ui,
-            self.at(x),
-            self.p.blue.gamma_multiply(alpha),
-            20.,
-            angle,
-        );
+        Icon::Loader.paint_rotated(self.ui, center, color, size, angle);
     }
     /// Compact NAV: a single round button that shows the current state and
     /// expands the bar when clicked. Pause/Stop stay available via shortcuts.

@@ -41,7 +41,14 @@ impl Nav<'_> {
         // Strip chọn vùng theo hysteresis quanh 480: không đổi bố cục khi
         // chiều rộng đang chuyển động qua lại quanh ngưỡng.
         let wide = a.selecting && a.strip_wide(Strip::Selection, self.r.width());
-        if a.mode == Mode::Video && wide && a.can_start() && !a.starting() && !a.folded {
+        // Đang kéo viền để chỉnh vùng vẫn giữ strip chọn vùng (không rơi về
+        // NAV rảnh cũ); nút Quay mờ và Phạm vi hiện vòng quay đang chỉnh.
+        if a.mode == Mode::Video
+            && wide
+            && (a.can_start() || a.dragging)
+            && !a.starting()
+            && !a.folded
+        {
             return self.selection_strip(a);
         }
         let (video, ready) = self.idle_tabs(a);
@@ -291,7 +298,9 @@ impl Nav<'_> {
             );
         let enabled = !a.starting() && a.countdown.is_none();
         let mut tip = scope_tip(a, t);
-        if a.scope_kind == ScopeKind::Region {
+        if a.dragging {
+            tip = format!("{tip} · {}", t.adjusting_area);
+        } else if a.scope_kind == ScopeKind::Region {
             tip = format!("{tip} · {}", t.drag_to_define_the_area);
         }
         if a.source_missing {
@@ -322,17 +331,21 @@ impl Nav<'_> {
             );
         }
         let instant_icons = self.static_icons || self.moving || self.reduce;
-        kind.paint_motion(
-            self.ui,
-            Id::new(("nav.scope.icon", self.row)),
-            self.at(x + 25.),
-            hit.icon,
-            20.,
-            hit.hovered,
-            hit.clicked,
-            0.,
-            instant_icons,
-        );
+        if a.dragging {
+            self.spinner_at(self.at(x + 25.), 20., hit.icon);
+        } else {
+            kind.paint_motion(
+                self.ui,
+                Id::new(("nav.scope.icon", self.row)),
+                self.at(x + 25.),
+                hit.icon,
+                20.,
+                hit.hovered,
+                hit.clicked,
+                0.,
+                instant_icons,
+            );
+        }
         if labelled {
             let mut job = eframe::egui::text::LayoutJob::simple_singleline(
                 scope_label(a, t),
