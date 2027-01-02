@@ -218,7 +218,7 @@ impl App {
         // A failed source keeps being retried; throttle those retries so the
         // worker is not respawned every frame while the device stays missing.
         let retrying = (cfg.mic && live.error(recording::audio::Source::Mic).is_some())
-            || (cfg.system_audio && live.error(recording::audio::Source::System).is_some());
+            || (cfg.system && live.error(recording::audio::Source::System).is_some());
         let now = Instant::now();
         if retrying && self.audio_sync_at.is_some_and(|at| now < at) {
             return;
