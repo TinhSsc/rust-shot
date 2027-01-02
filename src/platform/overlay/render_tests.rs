@@ -383,11 +383,7 @@ fn recording_border_is_static_dashed_never_marching() {
     let a = paint();
     let b = paint();
     assert_eq!(a, b, "static border must be identical frame to frame");
-    let border: Vec<u32> = a
-        .iter()
-        .copied()
-        .filter(|p| *p != 0 && *p != crate::core::theme::native::MASK_DIM)
-        .collect();
+    let border: Vec<u32> = a.iter().copied().filter(|p| *p == 0xffff_0000).collect();
     assert!(!border.is_empty(), "border must paint");
     let solid = Effects {
         opacity: 255,
@@ -400,7 +396,8 @@ fn recording_border_is_static_dashed_never_marching() {
         border.len(),
         solid_buf
             .iter()
-            .filter(|p| **p != 0 && **p != crate::core::theme::native::MASK_DIM)
+            .copied()
+            .filter(|p| *p == 0xffff_0000)
             .count(),
         "dashed and solid styles must differ"
     );

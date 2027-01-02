@@ -60,9 +60,8 @@ fn scope_pill(
     r: Rect,
     instant: bool,
 ) -> bool {
-    let b = ui
-        .interact(r, id, Sense::click())
-        .on_hover_text(o.desc.clone());
+    let b = ui.interact(r, id, Sense::click());
+    crate::platform::tooltips::describe(ui, r, &o.desc);
     let hovered = b.hovered() && o.enabled;
     ui.painter().rect_filled(
         r,
@@ -218,11 +217,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
     opts.push(ScopeOption {
         icon: Icon::History,
         title: a.prefs.lang.text().most_recent.to_owned(),
-        desc: if recent.is_some() {
-            recent_desc
-        } else {
-            t.no_recent_area_yet.to_owned()
-        },
+        desc: recent_desc,
         checked: a.scope_kind == ScopeKind::Recent,
         enabled: recent.is_some(),
     });

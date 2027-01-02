@@ -137,6 +137,7 @@ fn nav_geometry_change_repaints_only_old_and_new_bounds() {
 fn passive_publish_skips_identical_effects_and_republishes_when_hidden() {
     let fx = Effects {
         opacity: 255,
+        handles: true,
         flash: Some((region(30), 10, 20)),
         ..Default::default()
     };

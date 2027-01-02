@@ -169,25 +169,37 @@ fn recent_area_description_and_label_show_size_and_kind() {
     s.scope_kind = ScopeKind::Recent;
     s.panel = Panel::Scope;
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out).join("\n");
-    assert!(all.contains("Vùng · 300×200"), "{all}");
+    assert!(
+        texts(&out).iter().any(|t| t == "Vùng gần nhất"),
+        "recent row keeps its label"
+    );
+    let hints = crate::platform::tooltips::take_hints(&ctx);
+    assert!(
+        hints.iter().any(|(_, l)| l.contains("Vùng · 300×200")),
+        "{hints:?}"
+    );
     let screen = crate::ui::toolbar::panels::platform_screen();
     s.prefs.area = Some(screen);
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out).join("\n");
+    let hints = crate::platform::tooltips::take_hints(&ctx);
     assert!(
-        all.contains(&format!("Toàn màn hình · {}×{}", screen.w, screen.h)),
-        "{all}"
+        hints
+            .iter()
+            .any(|(_, l)| l.contains(&format!("Toàn màn hình · {}×{}", screen.w, screen.h))),
+        "{hints:?}"
     );
     s.prefs.remember_area = false;
     s.prefs.area = None;
     let (out, _) = frame(&ctx, &mut s, vec![]);
-    let all = texts(&out).join("\n");
-    assert!(all.contains("Sử dụng lại vùng trước đó."), "{all}");
-    assert!(!all.contains("Toàn màn hình · "), "{all}");
+    assert!(
+        !texts(&out).iter().any(|t| t.contains("Toàn màn hình · ")),
+        "descriptions are tooltips, not painted rows"
+    );
     let hints = crate::platform::tooltips::take_hints(&ctx);
     assert!(
-        hints.iter().any(|(_, l)| l.contains("Gần đây")),
+        hints
+            .iter()
+            .any(|(_, l)| l.contains("Sử dụng lại vùng trước đó.")),
         "{hints:?}"
     );
 }

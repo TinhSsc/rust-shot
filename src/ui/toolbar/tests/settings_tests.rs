@@ -164,11 +164,12 @@ fn selection_scope_states_match_spec2() {
     }
     let multi = panels::platform_monitors().len() >= 2;
     assert_eq!(texts(&out).iter().any(|t| t == "Chọn màn hình"), multi);
+    let hints = crate::platform::tooltips::take_hints(&ctx);
     assert!(
-        texts(&out)
+        hints
             .iter()
-            .any(|t| t == "Kéo chuột để xác định vùng."),
-        "missing row description"
+            .any(|(_, l)| l == "Kéo chuột để xác định vùng."),
+        "row descriptions live in tooltips: {hints:?}"
     );
     let row = text_rect(&out, "Toàn màn hình").center();
     let cmd = click_at(&ctx, &mut s, row);

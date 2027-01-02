@@ -173,21 +173,21 @@ fn scope_selected_highlight_matches_hit_rect() {
         .find_map(|sh| match &sh.shape {
             Shape::Rect(rc)
                 if rc.fill == p.tab_active
-                    && (rc.rect.width() - 86.).abs() < 0.5
-                    && (rc.rect.height() - 32.).abs() < 0.5 =>
+                    && (rc.rect.height() - 32.).abs() < 0.5
+                    && rc.rect.width() > 60. =>
             {
                 Some(rc.rect)
             }
             _ => None,
         })
-        .expect("scope pill covers the whole labelled button");
+        .expect("labelled scope pill is highlighted");
     let hints = hint_labels(&ctx);
-    let (hit, label) = hints
+    let (_, label) = hints
         .iter()
-        .find(|(r, label)| (r.width() - 86.).abs() < 0.5 && label.contains("Cửa sổ"))
-        .expect("scope tooltip");
-    assert_eq!(*hit, pill, "hit rect must match highlight rect");
-    assert!(label.contains("Chọn nguồn quay"));
+        .find(|(r, _)| *r == pill)
+        .expect("scope tooltip covers the pill");
+    assert!(label.contains("Cửa sổ"), "{label:?}");
+    assert!(label.contains("Chọn nguồn quay"), "{label:?}");
     assert!(
         out.shapes
             .iter()
@@ -544,7 +544,7 @@ fn capture_clean_clears_panel_replay_and_cache() {
 }
 
 #[test]
-fn scope_button_truncates_label_inside_pill_and_keeps_full_tooltip() {
+fn oversized_scope_label_never_truncates_and_keeps_full_tooltip() {
     for dpi in [1.0_f32, 1.25, 1.5] {
         let ctx = Context::default();
         setup(&ctx);
@@ -554,18 +554,24 @@ fn scope_button_truncates_label_inside_pill_and_keeps_full_tooltip() {
         s.prefs.reduce_motion = true;
         s.scope_kind = ScopeKind::Screen;
         let (out, _) = frame(&ctx, &mut s, vec![]);
-        let found = out.shapes.iter().find_map(|sh| match &sh.shape {
-            Shape::Text(t) => {
-                let txt: String = t.galley.rows.iter().map(|r| r.text()).collect();
-                (txt.starts_with("To") && txt.contains('…'))
-                    .then(|| (txt, t.visual_bounding_rect()))
-            }
-            _ => None,
-        });
-        let (txt, rect) = found.unwrap_or_else(|| panic!("no truncated scope label at dpi {dpi}"));
-        assert_ne!(txt, "Toàn màn hình");
-        assert!(rect.left() >= 192. + 41., "dpi {dpi}: {rect:?}");
-        assert!(rect.right() <= 282. + 0.5, "dpi {dpi}: {rect:?}");
+        let texts: Vec<String> = out
+            .shapes
+            .iter()
+            .filter_map(|sh| match &sh.shape {
+                Shape::Text(t) => Some(t.galley.rows.iter().map(|r| r.text()).collect()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !texts
+                .iter()
+                .any(|txt| txt.starts_with("To") && txt.contains('…')),
+            "dpi {dpi}: scope label must never be truncated: {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|txt| txt.contains("Toàn màn hình")),
+            "dpi {dpi}: oversized label must fall back to icon-only"
+        );
         assert!(has_tip(&ctx, "Toàn màn hình"), "dpi {dpi}: missing tooltip");
     }
 }

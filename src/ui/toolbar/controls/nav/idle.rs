@@ -6,11 +6,13 @@ use super::model::{
 use super::Nav;
 use super::NavLayout;
 
-/// Label starts after the 20px icon and stops before the chevron at x+83.
+/// Label starts after the 20px icon.
 pub(in crate::ui::toolbar) const SCOPE_TEXT_X: f32 = 38.;
-/// A scope label that does not fit this width switches the button to
-/// icon-only (the tooltip carries the full name); labels are never truncated.
-pub(in crate::ui::toolbar) const SCOPE_TEXT_MAX_W: f32 = 35.;
+/// Left edge of the labelled slot (icon pad inside the pill).
+pub(in crate::ui::toolbar) const SCOPE_SLOT_LEFT: f32 = 4.;
+/// Widest labelled slot before falling back to icon-only; labels are never
+/// truncated — the tooltip carries the full name instead.
+pub(in crate::ui::toolbar) const SCOPE_SLOT_MAX_W: f32 = 92.;
 
 pub(super) struct ActionFlags {
     pub(super) ready: bool,
@@ -269,16 +271,17 @@ impl Nav<'_> {
         let kind = scope_icon(a);
         let ready = a.can_start();
         let showable = !ready && !a.narrow && !a.folded && !a.starting() && a.countdown.is_none();
-        // If the label does not fit, the button falls back to icon-only
-        // instead of truncating the text.
+        // The pill grows to fit the full label (never truncated); past the
+        // slot cap the button falls back to icon-only.
         let label_w = if showable {
             scope_label_width(self.ui, &scope_label(a, t), self.p.text)
         } else {
             0.
         };
-        let labelled = showable && label_w > 0. && label_w <= SCOPE_TEXT_MAX_W;
+        let width = SCOPE_TEXT_X + label_w + 6. - SCOPE_SLOT_LEFT;
+        let labelled = showable && label_w > 0. && width <= SCOPE_SLOT_MAX_W;
         let scope = if labelled {
-            self.slot(x + 47., 86.)
+            self.slot(x + SCOPE_SLOT_LEFT + width * 0.5, width)
         } else {
             self.slot(x + 32., 48.)
         };
@@ -341,24 +344,24 @@ impl Nav<'_> {
             );
             job.wrap.max_width = f32::INFINITY;
             let galley = self.ui.painter().layout_job(job);
-            let clip = self.slot(x + 47., 86.);
-            let painter = self.ui.painter().with_clip_rect(clip);
+            let painter = self.ui.painter().with_clip_rect(scope);
             painter.galley(
-                pos2(x + SCOPE_TEXT_X, clip.center().y - galley.size().y * 0.5),
+                pos2(x + SCOPE_TEXT_X, scope.center().y - galley.size().y * 0.5),
                 galley,
                 hit.fg,
             );
+        } else {
+            Icon::ChevronDown.paint_motion(
+                self.ui,
+                Id::new(("nav.scope.chevron", self.row)),
+                self.at(x + 46.),
+                hit.icon,
+                14.,
+                hit.hovered,
+                false,
+                0.,
+                instant_icons,
+            );
         }
-        Icon::ChevronDown.paint_motion(
-            self.ui,
-            Id::new(("nav.scope.chevron", self.row)),
-            self.at(x + if labelled { 83. } else { 46. }),
-            hit.icon,
-            14.,
-            hit.hovered,
-            false,
-            0.,
-            instant_icons,
-        );
     }
 }

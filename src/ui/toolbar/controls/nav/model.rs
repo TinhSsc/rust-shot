@@ -217,8 +217,8 @@ pub(in crate::ui::toolbar) fn fold_tip(
     }
 }
 
-/// Measured width of a scope label at its real font metrics; callers compare
-/// against `SCOPE_TEXT_MAX_W` so labels are never truncated mid-glyph.
+/// Measured width of a scope label at its real font metrics; callers size the
+/// pill to fit so labels are never truncated mid-glyph.
 pub(in crate::ui::toolbar) fn scope_label_width(ui: &Ui, label: &str, c: Color32) -> f32 {
     let job =
         eframe::egui::text::LayoutJob::simple_singleline(label.to_owned(), theme::strong(13.), c);
