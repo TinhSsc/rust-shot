@@ -93,6 +93,20 @@ jobs:
         shell: pwsh
         run: ./tools/audit-glyphs.ps1 -Root src
 
+      - name: Cache FFmpeg binary
+        uses: actions/cache@v4
+        with:
+          path: ci-ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/ffmpeg.lock.json') }}
+          restore-keys: ffmpeg-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Fetch bundled FFmpeg for tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./packaging/fetch-ffmpeg.ps1 -OutDir packaging -CacheDir ci-ffmpeg-cache
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path (Get-Location) 'packaging\ffmpeg') -Encoding ascii
+
       - name: Cargo check
         run: cargo check --locked
 
