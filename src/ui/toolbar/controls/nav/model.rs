@@ -115,14 +115,22 @@ pub(in crate::ui::toolbar) fn system_icon(on: bool, available: bool, error: bool
     }
 }
 
+fn error_tip(base: &str, reason: Option<&str>) -> String {
+    match reason.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(reason) => format!("{base}: {reason}"),
+        None => base.to_owned(),
+    }
+}
+
 pub(in crate::ui::toolbar) fn mic_tip(
     t: &crate::i18n::Text,
     on: bool,
     available: bool,
     error: bool,
+    reason: Option<&str>,
 ) -> String {
     if error {
-        t.mic_error.to_owned()
+        error_tip(t.mic_error, reason)
     } else if !available {
         t.mic_unavailable.to_owned()
     } else if on {
@@ -137,9 +145,10 @@ pub(in crate::ui::toolbar) fn system_tip(
     on: bool,
     available: bool,
     error: bool,
+    reason: Option<&str>,
 ) -> String {
     if error {
-        t.system_error.to_owned()
+        error_tip(t.system_error, reason)
     } else if !available {
         t.system_unavailable.to_owned()
     } else if on {

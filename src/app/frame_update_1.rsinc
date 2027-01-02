@@ -67,25 +67,54 @@ impl App {
             self.tick_pending(ctx);
             let status = self.jobs.status();
             self.bar.status = status;
-            let (mut mic_level, mut mic_err, mut sys_err) = (0., false, false);
+            // Never block the UI thread on the audio lock: a worker may hold it
+            // while a WASAPI start/stop is in flight. When the lock is busy,
+            // keep the previous audio state instead of clearing the warning.
+            let mut audio_state = None;
+            let mut audio_busy = false;
             if let Some(v) = self.jobs.video.as_ref() {
-                if let Ok(guard) = v.audio.lock() {
-                    if let Some(live) = guard.as_ref() {
-                        use crate::platform::audio::Source;
-                        mic_level = live.meter().get(Source::Mic);
-                        let elapsed = status.map_or(0, |s| s.elapsed.as_millis());
-                        if elapsed > 800 {
-                            mic_err = self.bar.prefs.video.mic
-                                && !live.has_source(Source::Mic);
-                            sys_err = self.bar.prefs.video.system_audio
-                                && !live.has_source(Source::System);
+                match v.audio.try_lock() {
+                    Ok(guard) => {
+                        if let Some(live) = guard.as_ref() {
+                            use crate::platform::audio::Source;
+                            let level = live.meter().get(Source::Mic);
+                            let elapsed = status.map_or(0, |s| s.elapsed.as_millis());
+                            let active = elapsed > 800 && !status.is_some_and(|s| s.stopped);
+                            let mic_on =
+                                self.bar.session_mic.unwrap_or(self.bar.prefs.video.mic);
+                            let sys_on =
+                                self.bar.session_system.unwrap_or(self.bar.prefs.video.system_audio);
+                            let mic_err = active && mic_on && !live.has_source(Source::Mic);
+                            let sys_err = active && sys_on && !live.has_source(Source::System);
+                            let mic_reason = if mic_err {
+                                live.error(Source::Mic).map(str::to_owned)
+                            } else {
+                                None
+                            };
+                            let sys_reason = if sys_err {
+                                live.error(Source::System).map(str::to_owned)
+                            } else {
+                                None
+                            };
+                            audio_state = Some((level, mic_err, sys_err, mic_reason, sys_reason));
                         }
                     }
+                    Err(_) => audio_busy = true,
                 }
             }
-            self.bar.audio_level_mic = mic_level;
-            self.bar.mic_error = mic_err;
-            self.bar.system_error = sys_err;
+            if let Some((level, mic_err, sys_err, mic_reason, sys_reason)) = audio_state {
+                self.bar.audio_level_mic = level;
+                self.bar.mic_error = mic_err;
+                self.bar.system_error = sys_err;
+                self.bar.mic_error_reason = mic_reason;
+                self.bar.system_error_reason = sys_reason;
+            } else if !audio_busy {
+                self.bar.audio_level_mic = 0.;
+                self.bar.mic_error = false;
+                self.bar.system_error = false;
+                self.bar.mic_error_reason = None;
+                self.bar.system_error_reason = None;
+            }
             self.bar.saving_progress = self.jobs.saving_progress();
             self.bar.source = self
                 .jobs

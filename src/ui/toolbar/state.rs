@@ -94,6 +94,8 @@ pub struct State {
     pub mic_error: bool,
     pub system_missing: bool,
     pub system_error: bool,
+    pub mic_error_reason: Option<String>,
+    pub system_error_reason: Option<String>,
     pub audio_level_mic: f32,
     pub audio_flash: Option<(bool, f64)>,
     pub source_missing: bool,

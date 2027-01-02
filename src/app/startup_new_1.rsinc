@@ -97,6 +97,7 @@ impl App {
                 was_visible_before_lock: false,
                 capture_ui_hidden: false,
                 capture_restore_visible: false,
+                audio_sync_at: None,
             };
             app.apply_self_capture();
             if !hidden {

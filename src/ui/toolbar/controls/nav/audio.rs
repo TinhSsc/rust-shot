@@ -24,7 +24,9 @@ impl Nav<'_> {
             system_icon(spec.on, spec.available, spec.error)
         };
         let r = self.slot(spec.x, spec.width);
-        let enabled = spec.available && !spec.error;
+        // An error stays clickable: the click opens the audio panel with the
+        // reason and quick toggles instead of doing nothing.
+        let enabled = spec.available;
         let hit = self.button(ButtonSpec {
             key: spec.key,
             rect: r,
@@ -53,7 +55,7 @@ impl Nav<'_> {
         if spec.mic && spec.on && !spec.error && spec.level > 0.01 {
             self.level_bars(spec.x, spec.level, spec.alpha);
         }
-        if hit.clicked {
+        if hit.clicked && !spec.error {
             let now = self.ui.input(|i| i.time);
             a.audio_flash = Some((!spec.on, now));
         }
