@@ -212,3 +212,34 @@ fn storage_page_shows_three_blocks_and_live_filename_preview() {
     }
     assert!(all.iter().any(|t| t.starts_with("Ví dụ:")));
 }
+
+fn visible_text_rect(out: &FullOutput, want: &str) -> Option<Rect> {
+    out.shapes.iter().find_map(|item| {
+        if let epaint::Shape::Text(t) = &item.shape {
+            if t.galley.text() == want {
+                let r = t.galley.rect.translate(t.pos.to_vec2());
+                return item.clip_rect.expand(1.).contains_rect(r).then_some(r);
+            }
+        }
+        None
+    })
+}
+
+#[test]
+fn settings_cards_do_not_stretch_to_fill_panel_height() {
+    let (ctx, mut s) = settings_state(Language::Vi, 3);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    let first = visible_text_rect(&out, "Thư mục ảnh").expect("first storage card visible");
+    let second = visible_text_rect(&out, "Thư mục video")
+        .expect("second storage card visible without scroll");
+    let third =
+        visible_text_rect(&out, "Tên tệp").expect("third storage card visible without scroll");
+    assert!(second.min.y - first.min.y < 110., "{first:?} {second:?}");
+    assert!(third.min.y - second.min.y < 110., "{second:?} {third:?}");
+
+    let (ctx, mut a) = settings_state(Language::Vi, options::PAGE_ABOUT);
+    let (out, _) = frame(&ctx, &mut a, vec![]);
+    let update = visible_text_rect(&out, "Cập nhật phần mềm").expect("update card visible");
+    let ffmpeg = visible_text_rect(&out, "FFmpeg").expect("ffmpeg card visible without scroll");
+    assert!(ffmpeg.min.y - update.min.y < 140., "{update:?} {ffmpeg:?}");
+}

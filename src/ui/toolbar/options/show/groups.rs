@@ -1,5 +1,5 @@
 use super::super::anchor;
-use crate::ui::toolbar::panels::combo_row;
+use crate::ui::toolbar::panels::{combo_row, right_row};
 use crate::ui::toolbar::*;
 
 fn close_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
@@ -147,7 +147,7 @@ pub(super) fn reset_confirm(ui: &mut Ui, p: &mut Preferences, pp: &theme::Palett
             }
         });
     } else {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        right_row(ui, |ui| {
             if ui.button(t.restore_defaults).clicked() {
                 ui.data_mut(|d| d.insert_temp(id, true));
             }

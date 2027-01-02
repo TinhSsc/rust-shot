@@ -15,6 +15,16 @@ fn card_body_frame(p: &theme::Palette) -> Frame {
         })
 }
 
+/// Right-aligns a row of controls without letting it grow to the remaining
+/// height of the enclosing scroll area. A bare `with_layout` at card-body
+/// level takes all available height, stretches the card and pushes the next
+/// cards below the fold.
+pub(crate) fn right_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), add);
+    });
+}
+
 pub(crate) fn card_frame<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let p = theme::panels(ui);
     let out = card_body_frame(&p).show(ui, |ui| {
