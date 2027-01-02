@@ -74,8 +74,7 @@ impl App {
                     audio_syncing: audio_syncing.clone(),
                     audio_session: audio_session.clone(),
                 });
-                self.bar.folded = false;
-                self.bar.idle_since = None;
+                self.bar.expand_nav();
             } else {
                 if self.bar.failed_video.is_some() {
                     self.bar.restore_video();

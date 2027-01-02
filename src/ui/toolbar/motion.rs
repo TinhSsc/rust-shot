@@ -227,10 +227,12 @@ pub(crate) fn enter(ctx: &Context, id: Id, key: u64, instant: bool) -> f32 {
             e
         }
     } else {
+        // Cache mới: nội dung đã hiển thị sẵn, lưu start lùi FAST để frame
+        // kế tiếp vẫn tính tiến độ 1 thay vì tụt về 0 rồi leo lại (chớp).
         EnterTween {
             gen,
             key,
-            start: now,
+            start: now - FAST as f64,
         }
     };
     ctx.data_mut(|d| d.insert_temp(id, state));

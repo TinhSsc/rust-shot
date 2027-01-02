@@ -270,8 +270,7 @@ impl Nav<'_> {
             self.spinner(self.r.width() * 0.5, 1.);
         }
         if hit.clicked {
-            a.folded = false;
-            a.idle_since = None;
+            a.expand_nav_manual();
         }
         None
     }
@@ -296,9 +295,12 @@ impl Nav<'_> {
             alpha: 1.,
         });
         if hit.clicked {
-            a.folded = !a.folded;
+            if a.folded {
+                a.expand_nav_manual();
+            } else {
+                a.collapse_nav();
+            }
             a.panel = Panel::None;
-            a.idle_since = None;
         }
         let instant = self.static_icons || self.moving || self.reduce;
         let target = if a.folded { 0. } else { 1. };

@@ -275,3 +275,77 @@ fn fold_delay_tracks_three_second_idle_deadline() {
     assert!(state.folded);
     assert!(state.fold_delay(13.0).is_none());
 }
+
+#[test]
+fn enter_fresh_cache_keeps_alpha_at_one_on_next_frame() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test");
+    // Frame đầu (fresh): hiển thị 100%.
+    let first = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((first - 1.).abs() < 0.001, "first {first}");
+    // Frame kế (cùng key, tiến độ đã chạy hết): vẫn 100%, không tụt về ~0.
+    let second = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((second - 1.).abs() < 0.001, "second {second}");
+}
+
+#[test]
+fn enter_key_change_restarts_fade_from_zero() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test.key");
+    let first = super::super::motion::enter(&ctx, id, 1, false);
+    assert!((first - 1.).abs() < 0.001);
+    // Đổi key là chuyển nội dung chủ ý: fade-in lại từ 0.
+    let next = super::super::motion::enter(&ctx, id, 2, false);
+    assert!(next < 0.2, "next {next}");
+}
+
+#[test]
+fn enter_instant_returns_one_immediately() {
+    let ctx = Context::default();
+    let id = egui::Id::new("enter.test.instant");
+    let value = super::super::motion::enter(&ctx, id, 1, true);
+    assert!((value - 1.).abs() < 0.001);
+}
+
+#[test]
+fn recording_row_change_retargets_width_without_snapping_or_reset() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.motion = crate::settings::preferences::MotionLevel::Full;
+    s.prefs.reduce_motion = false;
+    s.mode = Mode::Video;
+    s.panel = Panel::None;
+    s.selecting = false;
+    s.narrow = false;
+    let idle_w = run_dimensions(&ctx, 0., &mut s);
+    // Bắt đầu quay: width phải chuyển tiếp mượt, không nhảy thẳng đích.
+    s.status = Some(Snapshot {
+        elapsed: std::time::Duration::from_secs(1),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    let early = run_dimensions(&ctx, 0.01, &mut s);
+    // Frame retarget đầu trả đúng vị trí cũ (liên tục); sample giữa tween.
+    let early = run_dimensions(&ctx, 0.09, &mut s);
+    let settled = run_dimensions(&ctx, 1.0, &mut s);
+    assert_ne!(idle_w, settled, "recording width must differ from idle");
+    let (lo, hi) = if settled > idle_w {
+        (idle_w, settled)
+    } else {
+        (settled, idle_w)
+    };
+    assert!(
+        early > lo + 0.5 && early < hi - 0.5,
+        "early {early} must be mid-transition between {lo} and {hi}"
+    );
+    // Dừng quay giữa chừng tween: vẫn retarget liên tục.
+    s.status = None;
+    let back = run_dimensions(&ctx, 1.06, &mut s);
+    let delta = (back - settled).abs();
+    assert!(
+        delta < (idle_w - settled).abs().max(1.) * 0.5,
+        "stop mid-tween jumped: settled {settled} back {back}"
+    );
+}

@@ -10,8 +10,7 @@ impl App {
                     }
                 }
                 Action::Show => {
-                    self.bar.folded = false;
-                    self.bar.idle_since = None;
+                    self.bar.expand_nav_manual();
                     self.window_action(lifecycle::WindowAction::ShowWindow);
                     if self.bar.pending_update_panel {
                         self.bar.pending_update_panel = false;

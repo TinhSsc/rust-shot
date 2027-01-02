@@ -10,22 +10,25 @@ impl Nav<'_> {
         self.row = 1;
         self.layout = NavLayout::new(self.r.width(), a.narrow);
         let stopped = a.status.is_none_or(|s| s.stopped);
-        let mut cmd = self.recording_status(a, stopped);
-        if stopped || self.r.width() < 396. {
+        // Strip rộng theo hysteresis: đổi bố cục một lần gần width chốt,
+        // không bật/tắt liên tục khi width dao động quanh 396.
+        let wide = a.strip_wide(Strip::Live, self.r.width());
+        let mut cmd = self.recording_status(a, stopped, wide);
+        if stopped || !wide {
             cmd = self.recording_controls(a, stopped).or(cmd);
         }
         self.fold(a);
         cmd
     }
 
-    fn recording_status(&mut self, a: &mut State, stopped: bool) -> Option<Command> {
+    fn recording_status(&mut self, a: &mut State, stopped: bool, wide: bool) -> Option<Command> {
         if a.failed_video.is_some() {
             self.recording_failed(a)
         } else if stopped {
             self.recording_saving(a);
             None
         } else {
-            self.recording_active(a)
+            self.recording_active(a, wide)
         }
     }
 
@@ -76,7 +79,7 @@ impl Nav<'_> {
         self.text(104., &label, 14., p.text);
     }
 
-    fn recording_active(&mut self, a: &mut State) -> Option<Command> {
+    fn recording_active(&mut self, a: &mut State, wide: bool) -> Option<Command> {
         let t = a.prefs.lang.text();
         let p = self.p;
         let mut cmd = None;
@@ -121,7 +124,7 @@ impl Nav<'_> {
             "{pause_label}{}",
             shortcut_suffix(a, crate::core::shortcuts::Id::Pause)
         );
-        if self.r.width() >= 396. {
+        if wide {
             return self.live_strip(a, pause_label, &tip);
         }
         let x = self.layout.narrow_pause_x();

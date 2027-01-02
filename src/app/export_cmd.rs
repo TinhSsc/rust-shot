@@ -53,7 +53,7 @@ impl App {
         self.bar.export.large = false;
         self.bar.panel = Panel::Settings;
         self.bar.group = crate::ui::toolbar::EXPORT_GROUP;
-        self.bar.folded = false;
+        self.bar.expand_nav();
         self.bar.notice_at = None;
     }
     pub(super) fn apply_export(&mut self) {

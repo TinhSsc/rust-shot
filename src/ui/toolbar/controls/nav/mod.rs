@@ -127,4 +127,4 @@ mod strip;
 pub(in crate::ui::toolbar) use base::gear_angle;
 pub(crate) use base::record_tip;
 #[cfg(test)]
-pub(in crate::ui::toolbar) use model::{mic_icon, resolve_state, system_icon, NavState};
+pub(in crate::ui::toolbar) use model::{mic_icon, resolve_state, system_icon, NavState, NavTone};

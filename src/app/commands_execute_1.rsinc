@@ -184,13 +184,13 @@ impl App {
                 }
                 Command::Start => {
                     if self.bar.can_start() {
-                        self.bar.folded = false;
+                        self.bar.expand_nav();
                         self.request(self.bar.selection.unwrap())
                     }
                     self.bar.audio_test.cancel();
                 }
                 Command::Select(r) => {
-                    self.bar.folded = false;
+                    self.bar.expand_nav();
                     self.bar.panel = Panel::None;
                     let window = self.bar.pending_window.take();
                     self.bar.selection_window = window;
@@ -212,7 +212,7 @@ impl App {
                     }
                 }
                 Command::Reset => {
-                    self.bar.folded = false;
+                    self.bar.expand_nav();
                     self.bar.panel = Panel::None;
                     self.bar.selection = None;
                     if self.bar.failed_video.is_some() || self.jobs.video.is_some() {

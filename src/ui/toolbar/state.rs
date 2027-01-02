@@ -25,6 +25,13 @@ pub struct State {
     pub recovering: bool,
     pub idle_since: Option<f64>,
     pub narrow: bool,
+    /// Hysteresis strip đang rộng cho live strip khi quay (396 vào / 380 ra).
+    pub live_wide: Option<bool>,
+    /// Hysteresis strip chọn vùng (480 vào / 464 ra).
+    pub selection_wide: Option<bool>,
+    /// Lần mở NAV thủ công gần nhất (nút thu gọn, nút tròn, phím tắt Expand).
+    /// Chặn tự thu gọn trong một khoảng sau khi người dùng chủ động mở.
+    pub manual_open_at: Option<Instant>,
     pub selecting: bool,
     pub dragging: bool,
     pub scope_kind: ScopeKind,
@@ -97,6 +104,8 @@ pub use crate::core::layout::{HEIGHT, INITIAL_WIDTH, MAX_WIDTH, WIDTH};
 pub const EXPORT_GROUP: usize = 7;
 pub const SHORTCUTS_GROUP: usize = 4;
 pub const PHOTO_LOADING_DELAY: Duration = Duration::from_millis(150);
+/// Khoảng chặn tự thu gọn sau khi người dùng mở NAV thủ công.
+pub const MANUAL_FOLD_GUARD: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Default,
@@ -108,6 +117,20 @@ pub enum Phase {
     Paused,
     Saving,
     Exporting,
+}
+/// Hàng bố cục NAV đang hiển thị. Nguồn duy nhất để chọn hàm vẽ bố cục,
+/// thay vì rải điều kiện `folded`/`recording_row()` tức thời ở nhiều nơi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavRow {
+    Idle,
+    Recording,
+    Folded,
+}
+/// Strip cần hysteresis chiều rộng: live khi quay, chọn vùng ở idle Video.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strip {
+    Live,
+    Selection,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct PreflightSource {

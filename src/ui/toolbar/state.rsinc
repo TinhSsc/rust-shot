@@ -189,6 +189,51 @@ impl State {
     pub fn recording_row(&self) -> bool {
         (self.status.is_some() && !self.starting()) || self.failed_video.is_some()
     }
+    /// Hàng bố cục NAV chốt một nguồn; `controls::row` chọn hàm vẽ theo đây
+    /// thay vì rải `folded`/`recording_row()` tức thời.
+    pub fn nav_row(&self) -> NavRow {
+        if self.folded {
+            NavRow::Folded
+        } else if self.recording_row() {
+            NavRow::Recording
+        } else {
+            NavRow::Idle
+        }
+    }
+    /// Quyết định strip rộng bằng hysteresis theo chiều rộng khung hiện tại:
+    /// vào ở `on_at`, chỉ lùi khi xuống dưới `off_at`, tránh bật/tắt liên tục
+    /// khi chiều rộng đang chuyển động quanh ngưỡng.
+    pub fn strip_wide(&mut self, strip: Strip, width: f32) -> bool {
+        let (on_at, off_at, slot) = match strip {
+            Strip::Live => (396., 380., &mut self.live_wide),
+            Strip::Selection => (480., 464., &mut self.selection_wide),
+        };
+        let current = slot.unwrap_or(false);
+        let next = if current { width >= off_at } else { width >= on_at };
+        *slot = Some(next);
+        next
+    }
+    /// Mở NAV vì lý do ứng dụng (chuyển chế độ, phiên, cài đặt) — không ghi
+    /// dấu mở thủ công, không bật guard chống tự thu.
+    pub fn expand_nav(&mut self) {
+        self.folded = false;
+        self.idle_since = None;
+    }
+    /// Mở NAV do người dùng chủ động (nút thu gọn, nút tròn, phím tắt):
+    /// chặn tự thu gọn trong `MANUAL_FOLD_GUARD` kể cả khi đủ điều kiện.
+    pub fn expand_nav_manual(&mut self) {
+        self.expand_nav();
+        self.manual_open_at = Some(Instant::now());
+    }
+    /// Thu gọn NAV: một điểm duy nhất gán `folded = true`.
+    pub fn collapse_nav(&mut self) {
+        self.folded = true;
+        self.idle_since = None;
+    }
+    /// Người dùng vừa mở NAV thủ công trong khoảng guard?
+    pub fn manually_opened_recently(&self) -> bool {
+        self.manual_open_at.is_some_and(|t| t.elapsed() < MANUAL_FOLD_GUARD)
+    }
     pub fn multi_region(&self) -> bool {
         self.mode == Mode::Video && self.prefs.video.multi_source
     }
@@ -394,11 +439,13 @@ impl State {
             && self.panel == Panel::None
     }
     pub fn update_fold(&mut self, now: f64, interacting: bool) {
-        if !self.fold_eligible() || interacting {
+        if !self.fold_eligible()
+            || interacting
+            || self.manually_opened_recently()
+        {
             self.idle_since = None;
         } else if now - *self.idle_since.get_or_insert(now) >= 3. {
-            self.folded = true;
-            self.idle_since = None;
+            self.collapse_nav();
         }
     }
     pub fn fold_delay(&self, now: f64) -> Option<Duration> {

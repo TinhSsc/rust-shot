@@ -74,7 +74,9 @@ impl NavState {
             },
             (NavTone::Neutral, NavState::Selected) => v(p.tab_active, p.blue, p.blue),
             (NavTone::Neutral, NavState::Pressed) => v(press(p.well), p.blue, p.blue),
-            (NavTone::Neutral, NavState::Hover) => v(p.well, p.blue, p.blue),
+            // Hover chỉ nhấn nền nhẹ, giữ màu chữ/icon trung tính để không
+            // bị nhầm là nút đang chọn (Selected = nền pill + xanh).
+            (NavTone::Neutral, NavState::Hover) => v(p.well, p.text, p.text),
             (NavTone::Neutral, NavState::Normal) => v(Color32::TRANSPARENT, p.text, p.text),
             (NavTone::Primary, NavState::Selected) => v(p.action, p.on_action, p.on_action),
             (NavTone::Primary, NavState::Pressed) => v(press(p.action), p.on_action, p.on_action),

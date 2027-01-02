@@ -207,7 +207,7 @@ impl App {
         if self.jobs.video.is_some() && mode == Mode::Photo {
             self.bar.selection = None;
         }
-        self.bar.folded = false;
+        self.bar.expand_nav();
         self.bar.panel = Panel::None;
         self.bar.selecting = true;
     }

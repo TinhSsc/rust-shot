@@ -8,7 +8,7 @@ impl App {
             return false;
         }
         if self.bar.prefs.pinned && !self.last_prefs.pinned {
-            self.bar.folded = false;
+            self.bar.expand_nav();
         }
         if self.bar.prefs.remember_position && !self.last_prefs.remember_position {
             self.bar.prefs.position = self.pos;

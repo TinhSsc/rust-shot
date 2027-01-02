@@ -9,7 +9,7 @@ impl App {
                 self.bar.source = Some(v.area);
                 self.bar.restore_video();
                 self.anchor = None;
-                self.bar.folded = false;
+                self.bar.expand_nav();
                 self.bar.panel = Panel::None;
                 self.jobs.stop();
             }

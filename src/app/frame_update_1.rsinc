@@ -159,11 +159,16 @@ impl App {
                 self.sync_processing(ctx);
             }
             self.bar.dragging = self.anchor.is_some();
+            // Tương tác chặn tự thu gọn phải gắn với NAV: pointer nằm trong
+            // dải thanh chính, đang nhấn, hoặc có phím tắt. Hover ngoài NAV
+            // (trên panel, vùng chọn) không tính để tự thu gọn đúng hạn.
             let (now, interacting) = ctx.input(|i| {
                 (
                     i.time,
-                    i.pointer.hover_pos().is_some()
-                        || i.pointer.any_down()
+                    i.pointer.any_down()
+                        || i.pointer
+                            .hover_pos()
+                            .is_some_and(|p| p.y <= crate::ui::toolbar::HEIGHT)
                         || i.events
                             .iter()
                             .any(|e| matches!(e, egui::Event::Key { .. })),

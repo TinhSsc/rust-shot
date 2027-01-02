@@ -664,3 +664,120 @@ fn record_and_pause_tooltips_include_current_shortcut() {
         "{disabled_hints:?}"
     );
 }
+
+#[test]
+fn nav_row_resolves_single_source_for_layout_choice() {
+    let mut s = State::default();
+    assert_eq!(s.nav_row(), NavRow::Idle);
+    s.folded = true;
+    assert_eq!(s.nav_row(), NavRow::Folded);
+    s.folded = false;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(1),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    assert_eq!(s.nav_row(), NavRow::Recording);
+}
+
+#[test]
+fn live_strip_hysteresis_does_not_flip_around_threshold() {
+    let mut s = State::default();
+    let seq = [398., 394., 398., 394., 397., 393.];
+    let results: Vec<bool> = seq.iter().map(|&w| s.strip_wide(Strip::Live, w)).collect();
+    assert_eq!(
+        results,
+        [true, true, true, true, true, true],
+        "dao dong quanh 396 khong duoc doi strip"
+    );
+    assert!(!s.strip_wide(Strip::Live, 379.), "duoi 380 phai lui");
+    assert!(s.strip_wide(Strip::Live, 400.), "tren 396 phai vao lai");
+}
+
+#[test]
+fn selection_strip_hysteresis_uses_its_own_thresholds() {
+    let mut s = State::default();
+    assert!(!s.strip_wide(Strip::Selection, 479.));
+    assert!(s.strip_wide(Strip::Selection, 481.));
+    assert!(
+        s.strip_wide(Strip::Selection, 465.),
+        "con tren nguong lui 464"
+    );
+    assert!(!s.strip_wide(Strip::Selection, 463.));
+}
+
+#[test]
+fn manual_expand_blocks_auto_fold_within_guard_window() {
+    let mut s = State::default();
+    s.prefs.auto_fold = true;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(2),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    assert!(s.recording_row());
+    s.expand_nav_manual();
+    s.update_fold(100.0, false);
+    assert!(!s.folded, "mo thu cong phai chan tu thu trong guard");
+    s.update_fold(102.9, false);
+    assert!(!s.folded);
+    // Het guard: guard luon reset idle_since nen bo dem 3 giay chay lai tu
+    // dau — lan goi 106 bat dau dem, tu thu tu 109.
+    s.manual_open_at = Some(
+        std::time::Instant::now()
+            - crate::ui::toolbar::state::MANUAL_FOLD_GUARD
+            - std::time::Duration::from_secs(1),
+    );
+    s.update_fold(106.0, false);
+    assert!(!s.folded);
+    s.update_fold(108.0, false);
+    assert!(!s.folded);
+    s.update_fold(109.5, false);
+    assert!(s.folded);
+}
+
+#[test]
+fn forced_expand_does_not_arm_manual_fold_guard() {
+    let mut s = State::default();
+    s.prefs.auto_fold = true;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(2),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    s.expand_nav();
+    assert!(!s.manually_opened_recently());
+    s.update_fold(100.0, false);
+    s.update_fold(104.0, false);
+    assert!(s.folded, "expand because ung dung khong chan tu thu");
+}
+
+#[test]
+fn collapse_and_expand_nav_are_single_source_of_fold_writes() {
+    let mut s = State::default();
+    s.idle_since = Some(5.);
+    s.collapse_nav();
+    assert!(s.folded);
+    assert_eq!(s.idle_since, None);
+    s.idle_since = Some(5.);
+    s.expand_nav();
+    assert!(!s.folded);
+    assert_eq!(s.idle_since, None);
+}
+
+#[test]
+fn neutral_tone_distinguishes_selected_hover_pressed_visuals() {
+    use crate::ui::toolbar::controls::nav::{NavState, NavTone};
+    let palette = crate::core::theme::palette(true);
+    let visual = |state: NavState| state.resolve(&palette, NavTone::Neutral);
+    let selected = visual(NavState::Selected);
+    let hovered = visual(NavState::Hover);
+    let pressed = visual(NavState::Pressed);
+    assert_ne!(selected.bg, hovered.bg, "chon va hover phai khac nen");
+    assert_ne!(selected.icon, hovered.icon, "chon va hover phai khac icon");
+    assert_ne!(pressed.bg, hovered.bg, "nhan va hover phai khac nen");
+    assert_ne!(selected.bg, pressed.bg);
+}

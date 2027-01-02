@@ -1,19 +1,37 @@
 use super::*;
 
 #[test]
-fn closing_panel_on_recording_transition_discards_cached_geometry() {
+fn closing_panel_on_recording_transition_fades_then_discards_geometry() {
     let ctx = Context::default();
     setup(&ctx);
     let mut state = State {
         panel: Panel::Scope,
+        mode: Mode::Video,
         ..Default::default()
     };
     state.prefs.reduce_motion = false;
     state.prefs.motion = crate::settings::preferences::MotionLevel::Full;
     state.prefs.effects.menus = true;
+    let mut step = |state: &mut State, t: f64| {
+        let mut size = (0_f32, 0_f32);
+        ctx.run(
+            RawInput {
+                time: Some(t),
+                screen_rect: Some(rect(0., 0., 850., 480.)),
+                ..Default::default()
+            },
+            |ctx| size = state.dimensions(ctx, 850.),
+        );
+        size
+    };
+    let mut t = 0.;
     for _ in 0..30 {
-        frame(&ctx, &mut state, vec![]);
+        t += 0.016;
+        step(&mut state, t);
     }
+    let (opened_w, opened_h) = step(&mut state, t);
+    assert_eq!(opened_w, 538.);
+    assert!(opened_h > 0., "panel phai dang mo, h {opened_h}");
     state.panel = Panel::None;
     state.status = Some(Snapshot {
         elapsed: std::time::Duration::from_secs(1),
@@ -21,7 +39,25 @@ fn closing_panel_on_recording_transition_discards_cached_geometry() {
         stopped: false,
         stage: Default::default(),
     });
-    assert_eq!(state.dimensions(&ctx, 850.), (state.target_width(), 0.));
+    // Frame retarget đầu trả đúng vị trí cũ (liên tục); frame kế phải đang
+    // giữa tween — chứng minh không nhảy thẳng đích.
+    t += 0.016;
+    let _ = step(&mut state, t);
+    t += 0.016;
+    let (first_w, _) = step(&mut state, t);
+    let target = state.target_width();
+    assert!(
+        first_w > target && first_w < opened_w,
+        "first {first_w} phai giua {opened_w} va {target}"
+    );
+    // Sau khi tween chạy hết: geometry cũ bị bỏ, cửa sổ về (target, 0).
+    for _ in 0..40 {
+        t += 0.016;
+        step(&mut state, t);
+    }
+    let (w, h) = step(&mut state, t);
+    assert_eq!(w, target.round());
+    assert_eq!(h, 0.);
 }
 
 #[test]

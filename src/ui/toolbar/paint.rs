@@ -112,6 +112,9 @@ pub(crate) fn clear_panel_capture(ctx: &Context) {
     });
 }
 
+/// Xóa sạch cache animation và bump generation. Chỉ dùng khi ẩn toàn bộ cửa
+/// sổ (`app/frame.rs::stop_hidden_motion`) — đổi hàng điều khiển NAV không
+/// được gọi hàm này vì sẽ nhảy trạng thái thay vì retarget mượt.
 pub(crate) fn reset_animation(ctx: &Context) {
     ctx.data_mut(|d| {
         d.remove::<NavTween>(Id::new("nav.width"));
@@ -127,17 +130,8 @@ pub(crate) fn reset_animation(ctx: &Context) {
     motion::bump_generation(ctx);
 }
 pub(super) fn animated_row_width(ctx: &Context, state: &State, instant: bool) -> f32 {
-    let recording = state.recording_row();
-    let changed = ctx.data_mut(|data| {
-        let id = Id::new("nav.recording-row");
-        let previous = data.get_temp::<bool>(id);
-        data.insert_temp(id, recording);
-        previous.is_some_and(|old| old != recording)
-    });
-    if changed {
-        reset_animation(ctx);
-        crate::ui::repaint::now(ctx);
-    }
+    // Đổi hàng điều khiển (bắt đầu/dừng quay) chỉ retarget tween width từ
+    // giá trị đang chạy; không reset cache animation.
     animated_width(ctx, state.target_width(), instant)
 }
 

@@ -32,13 +32,10 @@ impl Nav<'_> {
     pub(crate) fn idle(&mut self, a: &mut State) -> Option<Command> {
         self.row = 0;
         self.layout = NavLayout::new(self.r.width(), a.narrow);
-        if a.mode == Mode::Video
-            && a.selecting
-            && a.can_start()
-            && !a.starting()
-            && !a.folded
-            && self.r.width() >= 480.
-        {
+        // Strip chọn vùng theo hysteresis quanh 480: không đổi bố cục khi
+        // chiều rộng đang chuyển động qua lại quanh ngưỡng.
+        let wide = a.selecting && a.strip_wide(Strip::Selection, self.r.width());
+        if a.mode == Mode::Video && wide && a.can_start() && !a.starting() && !a.folded {
             return self.selection_strip(a);
         }
         let (video, ready) = self.idle_tabs(a);
@@ -186,7 +183,7 @@ impl Nav<'_> {
             };
             if hit.clicked {
                 a.switch_mode(mode);
-                a.folded = false;
+                a.expand_nav_manual();
                 a.selecting = true;
             }
             #[cfg(debug_assertions)]

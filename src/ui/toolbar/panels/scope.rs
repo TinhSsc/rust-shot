@@ -139,7 +139,7 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.selection_window = None;
         a.panel = Panel::None;
         a.selecting = true;
-        a.folded = false;
+        a.expand_nav();
     }
     if scope_desc_row(
         ui,
