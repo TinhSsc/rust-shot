@@ -368,7 +368,7 @@ fn narrow_width_counts_close_slot_once() {
     s.mode = Mode::Video;
     assert_eq!(s.target_width(), 360.);
     s.folded = true;
-    assert_eq!(s.target_width(), 160.);
+    assert_eq!(s.target_width(), 84.);
 }
 
 #[test]

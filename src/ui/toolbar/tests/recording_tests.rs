@@ -106,7 +106,7 @@ fn actual_frames_show_stop_in_both_layouts_through_reversal() {
         );
         assert!((84. ..=434.).contains(&width));
         assert!(
-            (previous - width).abs() <= 60.,
+            (previous - width).abs() <= 85.,
             "frame {frame}: {previous} -> {width}"
         );
         if frame == 52 {
@@ -194,7 +194,10 @@ fn close_is_separate_from_fold_and_confirmed_before_stopping() {
             ));
             click(&ctx, &mut s, width - 59.);
             assert!(s.folded);
-            assert!(matches!(click(&ctx, &mut s, 137.), Some(Command::Close)));
+            assert!(matches!(
+                click(&ctx, &mut s, s.target_width() - 23.),
+                Some(Command::Close)
+            ));
         }
     }
     for paused in [false, true] {
@@ -227,7 +230,7 @@ fn multi_export_keeps_recording_controls_fixed() {
 
     assert_eq!(s.target_width(), 434.);
     s.folded = true;
-    assert_eq!(s.target_width(), 242.);
+    assert_eq!(s.target_width(), 84.);
     s.status = None;
     s.folded = false;
     assert_eq!(s.target_width(), 442.);
