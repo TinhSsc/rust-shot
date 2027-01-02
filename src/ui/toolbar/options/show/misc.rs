@@ -1,6 +1,6 @@
 use super::super::anchor;
 use super::defaults::invalid_name_chars;
-use crate::ui::toolbar::panels::section_card;
+use crate::ui::toolbar::panels::{right_row, section_card};
 use crate::ui::toolbar::*;
 
 pub(super) fn storage_page(
@@ -57,7 +57,7 @@ fn folder_body(ui: &mut Ui, p: &Preferences, index: usize, vi: bool, cmd: &mut O
             .size(12.)
             .color(theme::panels(ui).text),
     );
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    right_row(ui, |ui| {
         if ui.button(t.open_2).clicked() {
             *cmd = Some(Command::Open(p.directories[index].clone()));
         }

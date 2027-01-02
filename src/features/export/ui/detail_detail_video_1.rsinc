@@ -6,23 +6,29 @@ fn detail_video(ui: &mut Ui, a: &mut Ctx, p: &theme::Palette, index: usize) {
     let mut picked_ratio: Option<String> = None;
     ui.horizontal(|ui| {
         row_label(ui, p, t.ratio);
-        if ui
-            .selectable_label(current_ratio == "source" && follow_source, t.source)
-            .clicked()
-        {
-            picked_ratio = Some("source".into());
-        }
-        for (key, _, _) in RATIOS {
-            if ui.selectable_label(current_ratio == key, key).clicked() {
-                picked_ratio = Some((*key).to_owned());
-            }
-        }
-        if ui
-            .selectable_label(current_ratio == "custom", t.custom)
-            .clicked()
-        {
-            picked_ratio = Some("custom".into());
-        }
+        // The ratio chips wrap inside the content column so the last chip
+        // (21:9) stays reachable on narrow panels instead of being clipped.
+        ui.vertical(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .selectable_label(current_ratio == "source" && follow_source, t.source)
+                    .clicked()
+                {
+                    picked_ratio = Some("source".into());
+                }
+                for (key, _, _) in RATIOS {
+                    if ui.selectable_label(current_ratio == key, key).clicked() {
+                        picked_ratio = Some((*key).to_owned());
+                    }
+                }
+                if ui
+                    .selectable_label(current_ratio == "custom", t.custom)
+                    .clicked()
+                {
+                    picked_ratio = Some("custom".into());
+                }
+            });
+        });
     });
     if let Some(key) = picked_ratio {
         apply_detail_ratio(a, index, &key);

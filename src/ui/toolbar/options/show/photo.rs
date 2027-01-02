@@ -1,7 +1,7 @@
 use super::super::{anchor, combo, slider};
 use super::defaults;
 use crate::ui::toolbar::panels::{
-    card_frame, collapsible_card, combo_row, section_card, toggle_row,
+    card_frame, collapsible_card, combo_row, right_row, section_card, toggle_row,
 };
 use crate::ui::toolbar::*;
 
@@ -115,7 +115,7 @@ fn photo_quality_row(ui: &mut Ui, p: &mut Preferences, vi: bool) {
         });
     });
     if custom {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        right_row(ui, |ui| {
             ui.add(theme::slider(
                 Slider::new(&mut p.quality, 1..=100).suffix("%"),
             ));

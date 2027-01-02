@@ -1,7 +1,7 @@
 use super::super::{anchor_top, collapsing, scroll_target};
 use super::about_diag::{data_path, diagnostics_text, windows_version};
 use crate::core::update::UpdateStatus;
-use crate::ui::toolbar::panels::{card_frame, section_card};
+use crate::ui::toolbar::panels::{card_frame, right_row, section_card};
 use crate::ui::toolbar::*;
 
 const USER_GUIDE_URL: &str = "https://tinhssc.github.io/rust-shot/user-guide";
@@ -100,7 +100,7 @@ fn update_body(ui: &mut Ui, a: &mut State, pp: &theme::Palette, vi: bool) {
             .size(11.)
             .color(pp.muted),
     );
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    right_row(ui, |ui| {
         if ui.button(t.update_title).clicked() {
             a.pending_update_panel = false;
             a.panel = Panel::Update;

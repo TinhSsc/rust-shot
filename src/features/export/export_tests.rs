@@ -441,3 +441,45 @@ fn i18n_export_output_menu_labels_follow_language() {
     );
     assert!(all.iter().any(|t| t == "+ Add output"), "{all:?}");
 }
+
+#[test]
+fn export_detail_ratio_chips_wrap_inside_panel() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let mut s = State::default();
+    s.prefs.reduce_motion = true;
+    s.prefs.lang = crate::i18n::Language::Vi;
+    s.export_page = Some(crate::features::export::adapter::page);
+    s.panel = Panel::Settings;
+    s.group = EXPORT_GROUP;
+    s.prefs.export.draft = crate::features::export::catalog::builtin_template(0).unwrap();
+    crate::features::export::adapter::open_output_detail(&mut s, 0, false);
+    let (out, _) = frame(&ctx, &mut s, vec![]);
+    for label in [
+        "Theo nguồn",
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "4:5",
+        "21:9",
+        "Tuỳ chỉnh",
+    ] {
+        let (r, clip) = out
+            .shapes
+            .iter()
+            .find_map(|item| {
+                if let epaint::Shape::Text(t) = &item.shape {
+                    if t.galley.text() == label {
+                        return Some((t.galley.rect.translate(t.pos.to_vec2()), item.clip_rect));
+                    }
+                }
+                None
+            })
+            .unwrap_or_else(|| panic!("missing ratio chip {label}"));
+        assert!(
+            clip.expand(1.).contains_rect(r),
+            "ratio chip {label} clipped: {r:?} outside {clip:?}"
+        );
+    }
+}
