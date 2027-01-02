@@ -84,10 +84,49 @@ fn scope_pill(
         StrokeKind::Inside,
     );
     let dim = |c: Color32| if o.enabled { c } else { c.gamma_multiply(0.5) };
+    let text_color = if o.checked { p.blue } else { p.text };
+    // Lay out the label on a single line (no wrapping) and shrink the font only
+    // when the cell is too narrow for icon + label + chevron.
+    let layout = |ui: &Ui, size: f32, wrap: Option<f32>| {
+        let mut job = eframe::egui::text::LayoutJob::simple_singleline(
+            o.title.clone(),
+            theme::strong(size),
+            text_color,
+        );
+        if let Some(w) = wrap {
+            job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(w);
+        }
+        ui.painter().layout_job(job)
+    };
+    let mut chevron = true;
+    let mut icon_cx = r.left() + 18.;
+    let mut text_x = r.left() + 32.;
+    let mut fit_w = (r.right() - 30. - text_x).max(1.);
+    let mut size = 13.;
+    let mut galley = layout(ui, size, None);
+    while galley.size().x > fit_w && size > 10. {
+        size -= 0.5;
+        galley = layout(ui, size, None);
+    }
+    if galley.size().x > fit_w {
+        // Still too narrow: drop the chevron and tighten the padding. Never
+        // wrap or cut the label unless even the smallest size overflows.
+        chevron = false;
+        icon_cx = r.left() + 14.;
+        text_x = r.left() + 26.;
+        fit_w = (r.right() - 8. - text_x).max(1.);
+        while galley.size().x > fit_w && size > 8. {
+            size -= 0.5;
+            galley = layout(ui, size, None);
+        }
+        if galley.size().x > fit_w {
+            galley = layout(ui, size, Some(fit_w));
+        }
+    }
     o.icon.paint_motion(
         ui,
         b.id.with("icon"),
-        pos2(r.left() + 18., r.center().y),
+        pos2(icon_cx, r.center().y),
         dim(if o.checked {
             p.blue
         } else if hovered {
@@ -101,20 +140,10 @@ fn scope_pill(
         0.,
         instant,
     );
-    let max_text_w = (r.width() - 56.).max(1.);
-    let mut job = eframe::egui::text::LayoutJob::simple_singleline(
-        o.title.clone(),
-        theme::strong(13.),
-        if o.checked { p.blue } else { p.text },
-    );
-    job.wrap.max_width = max_text_w;
-    let galley = ui.painter().layout_job(job);
-    if galley.size().x <= max_text_w {
-        ui.painter().galley(
-            pos2(r.left() + 32., r.center().y - galley.size().y * 0.5),
-            galley,
-            dim(p.text),
-        );
+    let galley_y = r.center().y - galley.size().y * 0.5;
+    ui.painter()
+        .galley(pos2(text_x, galley_y), galley, dim(p.text));
+    if chevron {
         Icon::ChevronDown.paint_motion(
             ui,
             b.id.with("chevron"),
@@ -125,17 +154,6 @@ fn scope_pill(
             false,
             0.,
             instant,
-        );
-    } else {
-        // Cell too narrow for the whole label: centre the full text without a
-        // chevron. Never truncate a source name.
-        ui.painter().galley(
-            pos2(
-                r.center().x - galley.size().x * 0.5,
-                r.center().y - galley.size().y * 0.5,
-            ),
-            galley,
-            dim(p.text),
         );
     }
     b.clicked() && o.enabled
@@ -154,7 +172,14 @@ fn scope_grid(ui: &mut Ui, p: &theme::Palette, opts: &[ScopeOption]) -> Option<u
             ui.spacing_mut().item_spacing.x = gap;
             for (k, o) in opts[i..end].iter().enumerate() {
                 let j = i + k;
-                let (r, _) = ui.allocate_exact_size(vec2(cell_w, 44.), Sense::hover());
+                // A lone pill on the last row takes the full row so the grid
+                // stays balanced and its label has room on one line.
+                let w = if end - i == 1 {
+                    ui.available_width()
+                } else {
+                    cell_w
+                };
+                let (r, _) = ui.allocate_exact_size(vec2(w, 44.), Sense::hover());
                 let id = ui.id().with(("scope-grid", j));
                 if scope_pill(ui, p, o, id, r, instant) {
                     picked = Some(j);
