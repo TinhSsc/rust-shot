@@ -765,8 +765,9 @@ fn collapse_and_expand_nav_are_single_source_of_fold_writes() {
 
 #[test]
 fn neutral_tone_distinguishes_selected_hover_pressed_visuals() {
+    use crate::ui::toolbar::controls::nav::{NavState, NavTone};
     let palette = crate::core::theme::palette(true);
-    let visual = |state| state.resolve(&palette, NavTone::Neutral);
+    let visual = |state: NavState| state.resolve(&palette, NavTone::Neutral);
     let selected = visual(NavState::Selected);
     let hovered = visual(NavState::Hover);
     let pressed = visual(NavState::Pressed);
