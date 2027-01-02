@@ -321,7 +321,7 @@ fn recording_row_change_retargets_width_without_snapping_or_reset() {
     let idle_w = run_dimensions(&ctx, 0., &mut s);
     // Bắt đầu quay: width phải chuyển tiếp mượt, không nhảy thẳng đích.
     s.status = Some(Snapshot {
-        elapsed: std::time::Duration::from_secs(0),
+        elapsed: std::time::Duration::from_secs(1),
         paused: false,
         stopped: false,
         stage: Default::default(),

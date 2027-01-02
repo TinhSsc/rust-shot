@@ -664,3 +664,45 @@ fn record_and_pause_tooltips_include_current_shortcut() {
         "{disabled_hints:?}"
     );
 }
+
+#[test]
+fn nav_row_resolves_single_source_for_layout_choice() {
+    let mut s = State::default();
+    assert_eq!(s.nav_row(), NavRow::Idle);
+    s.folded = true;
+    assert_eq!(s.nav_row(), NavRow::Folded);
+    s.folded = false;
+    s.status = Some(crate::core::clock::Snapshot {
+        elapsed: std::time::Duration::from_secs(1),
+        paused: false,
+        stopped: false,
+        stage: Default::default(),
+    });
+    assert_eq!(s.nav_row(), NavRow::Recording);
+}
+
+#[test]
+fn live_strip_hysteresis_does_not_flip_around_threshold() {
+    let mut s = State::default();
+    let seq = [398., 394., 398., 394., 397., 393.];
+    let results: Vec<bool> = seq.iter().map(|&w| s.strip_wide(Strip::Live, w)).collect();
+    assert_eq!(
+        results,
+        [true, true, true, true, true, true],
+        "dao dong quanh 396 khong duoc doi strip"
+    );
+    assert!(!s.strip_wide(Strip::Live, 379.), "duoi 380 phai lui");
+    assert!(s.strip_wide(Strip::Live, 400.), "tren 396 phai vao lai");
+}
+
+#[test]
+fn selection_strip_hysteresis_uses_its_own_thresholds() {
+    let mut s = State::default();
+    assert!(!s.strip_wide(Strip::Selection, 479.));
+    assert!(s.strip_wide(Strip::Selection, 481.));
+    assert!(
+        s.strip_wide(Strip::Selection, 465.),
+        "con tren nguong lui 464"
+    );
+    assert!(!s.strip_wide(Strip::Selection, 463.));
+}
