@@ -16,9 +16,6 @@ pub(crate) use scope::replace_source;
 pub(crate) use scope::{area_description, recent_area, source_kind_label};
 pub(super) use settings::toggle_row;
 
-fn platform_describe(ui: &mut Ui, r: Rect, tip: &str) {
-    crate::platform::tooltips::describe(ui, r, tip);
-}
 pub(crate) fn platform_monitors() -> Vec<Region> {
     crate::platform::overlay::monitors()
 }

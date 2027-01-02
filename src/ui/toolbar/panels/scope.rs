@@ -150,12 +150,14 @@ fn scope_grid(ui: &mut Ui, p: &theme::Palette, opts: &[ScopeOption]) -> Option<u
     let mut picked = None;
     let mut i = 0;
     while i < opts.len() {
+        let end = (i + cols).min(opts.len());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            for j in i..(i + cols).min(opts.len()) {
+            for (k, o) in opts[i..end].iter().enumerate() {
+                let j = i + k;
                 let (r, _) = ui.allocate_exact_size(vec2(cell_w, 44.), Sense::hover());
                 let id = ui.id().with(("scope-grid", j));
-                if scope_pill(ui, p, &opts[j], id, r, instant) {
+                if scope_pill(ui, p, o, id, r, instant) {
                     picked = Some(j);
                 }
             }
