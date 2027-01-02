@@ -479,7 +479,7 @@ impl State {
             Panel::ShortcutSetup => 580.,
 
             Panel::Quit | Panel::StopAndHide => WIDTH,
-            Panel::Scope => 318.,
+            Panel::Scope => 348.,
             Panel::None if self.notice_open() => WIDTH,
             _ => 388.,
         }

@@ -1,19 +1,18 @@
 use crate::{
     core::theme::native::{
-        MASK_CLEAR as CLEAR, MASK_DIM as DIM, MASK_EDGE as EDGE, MASK_HANDLE,
-        MASK_KEYLINE as KEYLINE,
+        MASK_CLEAR as CLEAR, MASK_DIM as DIM, MASK_HANDLE, MASK_KEYLINE as KEYLINE,
     },
     Region,
 };
 
-pub fn draw(pixels: &mut [u32], stride: usize, selection: Option<Region>, scale: f32) {
+pub fn draw(pixels: &mut [u32], stride: usize, selection: Option<Region>, color: u32, scale: f32) {
     let full = Region {
         x: 0,
         y: 0,
         w: stride as i32,
         h: (pixels.len() / stride) as i32,
     };
-    draw_clipped(pixels, stride, selection, scale, full);
+    draw_clipped(pixels, stride, selection, color, scale, full);
 }
 fn fill_abs(row: &mut [u32], start: usize, end: usize, value: u32, a: usize, b: usize) {
     let s = start.max(a);
@@ -31,6 +30,7 @@ pub fn draw_clipped(
     pixels: &mut [u32],
     stride: usize,
     selection: Option<Region>,
+    color: u32,
     scale: f32,
     clip: Region,
 ) {
@@ -53,7 +53,8 @@ pub fn draw_clipped(
     if right <= left || bottom <= top {
         return;
     }
-    let line = (scale * 0.75).round().max(1.) as usize;
+    // Fixed 1 physical px capture border: thin by design, independent of DPI.
+    let line = 1usize;
     let grip = (7. * scale).round() as usize;
     let w = right - left;
     for y in top.max(cy)..bottom.min(cy2) {
@@ -67,19 +68,19 @@ pub fn draw_clipped(
         if dy == 0 {
             row[a..b].fill(KEYLINE);
         } else if dy <= line {
-            row[a..b].fill(EDGE);
+            row[a..b].fill(color);
         } else {
             row[a..b].fill(CLEAR);
             let edge = (line + 1).min(w);
-            fill_abs(row, 0, edge, EDGE, a, b);
-            fill_abs(row, w - edge, w, EDGE, a, b);
+            fill_abs(row, 0, edge, color, a, b);
+            fill_abs(row, w - edge, w, color, a, b);
             put_abs(row, 0, KEYLINE, a, b);
             put_abs(row, w - 1, KEYLINE, a, b);
         }
         if dy < grip && w > grip * 3 && bottom - top > grip * 3 {
             let side = if dy < 3 * line { grip } else { 3 * line };
-            fill_abs(row, 0, side, EDGE, a, b);
-            fill_abs(row, w - side, w, EDGE, a, b);
+            fill_abs(row, 0, side, color, a, b);
+            fill_abs(row, w - side, w, color, a, b);
         }
     }
     if has_room_for_handles(right - left, bottom - top, grip) {
@@ -94,11 +95,7 @@ pub fn draw_clipped(
                         if u < cx || u >= cx2 || v < cy || v >= cy2 {
                             continue;
                         }
-                        pixels[v * stride + u] = if u.abs_diff(x).max(v.abs_diff(y)) == radius {
-                            MASK_HANDLE
-                        } else {
-                            EDGE
-                        };
+                        pixels[v * stride + u] = MASK_HANDLE;
                     }
                 }
             }
@@ -113,48 +110,54 @@ mod tests {
     use super::*;
     #[test]
     fn one_frame_erases_previous_selection() {
+        let edge = crate::core::theme::native::BORDER_SEL;
         let mut buf = vec![0; 100 * 80];
-        draw(&mut buf, 100, None, 1.);
+        draw(&mut buf, 100, None, edge, 1.);
         assert!(buf.iter().all(|&p| p == DIM));
         for n in 0..60 {
-            draw(&mut buf, 100, Region::between((n, 10), (n + 30, 50)), 1.25);
+            draw(
+                &mut buf,
+                100,
+                Region::between((n, 10), (n + 30, 50)),
+                edge,
+                1.25,
+            );
             let row = &buf[3000..3100];
             assert!(row[..n as usize].iter().all(|&p| p == DIM));
-            assert_eq!(row[n as usize + 1], EDGE);
+            assert_eq!(row[n as usize + 1], edge);
             assert_eq!(row[n as usize + 10], CLEAR);
         }
-        draw(&mut buf, 100, Region::between((98, 78), (100, 80)), 2.);
-        draw(&mut buf, 100, None, 1.);
+        draw(
+            &mut buf,
+            100,
+            Region::between((98, 78), (100, 80)),
+            edge,
+            2.,
+        );
+        draw(&mut buf, 100, None, edge, 1.);
         assert!(buf.iter().all(|&p| p == DIM));
     }
 }
 
-pub fn outline(
-    dst: &mut [u32],
-    stride: usize,
-    r: Region,
-    color: u32,
-    phase: Option<usize>,
-    scale: f32,
-) {
+pub fn outline(dst: &mut [u32], stride: usize, r: Region, color: u32, dashed: bool, scale: f32) {
     let full = Region {
         x: 0,
         y: 0,
         w: stride as i32,
         h: (dst.len() / stride) as i32,
     };
-    outline_clipped(dst, stride, r, color, phase, scale, full);
+    outline_clipped(dst, stride, r, color, dashed, scale, full);
 }
 pub fn outline_clipped(
     dst: &mut [u32],
     stride: usize,
     r: Region,
     color: u32,
-    phase: Option<usize>,
+    dashed: bool,
     scale: f32,
     clip: Region,
 ) {
-    let width = (scale * 2.).round().max(1.) as i32;
+    let width = 1i32;
     let length = (scale * 8.).round().max(2.) as usize;
     let height = (dst.len() / stride) as i32;
     let cx = clip.x.max(0);
@@ -172,13 +175,15 @@ pub fn outline_clipped(
             && y < cy2
         {
             dst[y as usize * stride + x as usize] =
-                if phase.is_none_or(|d| (i as usize + d) % (length * 2) < length) {
+                if !dashed || (i as usize) % (length * 2) < length {
                     color
                 } else {
                     KEYLINE
                 };
         }
     };
+    // Capture borders are a fixed 1 physical px: they only delimit the area,
+    // so thickness never scales with DPI and never animates.
     for t in 0..width.min(r.h).min(r.w) {
         for i in 0..r.w {
             mark(r.x + i, r.y + t, i);

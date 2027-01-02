@@ -1,6 +1,7 @@
 use super::render::*;
-use super::Effects;
+use super::{BorderDraw, Effects};
 use crate::core::anim_report::{emit, Layer, Record, RecordVerdict};
+use crate::core::theme::native::MASK_DIM;
 use crate::Region;
 
 fn r(x: i32, y: i32, w: i32, h: i32) -> Region {
@@ -21,7 +22,7 @@ fn clipped_active_matches_full_in_every_dirty_region() {
                 scale,
                 &layout,
                 dragging,
-                3,
+                true,
                 full_local(screen),
             );
             active_pills(&mut full, 160, &layout);
@@ -32,7 +33,7 @@ fn clipped_active_matches_full_in_every_dirty_region() {
                 scale,
                 &layout,
                 dragging,
-                3,
+                true,
                 full_local(screen),
             );
             active_pills(&mut dirty, 160, &layout);
@@ -44,7 +45,7 @@ fn clipped_active_matches_full_in_every_dirty_region() {
                 r(10, 70, 150, 50),
             ];
             for part in regions {
-                active_pixels(&mut dirty, 160, scale, &layout, dragging, 3, part);
+                active_pixels(&mut dirty, 160, scale, &layout, dragging, true, part);
                 active_pills(&mut dirty, 160, &layout);
                 for y in 0..120 {
                     for x in 0..160 {
@@ -141,13 +142,29 @@ fn clipped_active_matches_full_at_4k_dpi_and_negative_origin() {
     let w = screen.w as usize;
     let h = screen.h as usize;
     let mut full = vec![0u32; w * h];
-    active_pixels(&mut full, w, scale, &layout, false, 0, full_local(screen));
+    active_pixels(
+        &mut full,
+        w,
+        scale,
+        &layout,
+        false,
+        true,
+        full_local(screen),
+    );
     active_pills(&mut full, w, &layout);
     let mut dirty = vec![0u32; w * h];
-    active_pixels(&mut dirty, w, scale, &layout, false, 0, full_local(screen));
+    active_pixels(
+        &mut dirty,
+        w,
+        scale,
+        &layout,
+        false,
+        true,
+        full_local(screen),
+    );
     active_pills(&mut dirty, w, &layout);
     let d = r(5300, 1650, 460, 500);
-    active_pixels(&mut dirty, w, scale, &layout, false, 0, d);
+    active_pixels(&mut dirty, w, scale, &layout, false, true, d);
     active_pills(&mut dirty, w, &layout);
     for y in 1650..2150 {
         for x in 5300..5760 {
@@ -333,7 +350,7 @@ fn anim_b_overlay_flash_visual_metrics() {
     let fx_order = Effects {
         opacity: 255,
         flash: Some((sel, 120, 200)),
-        recording: Some((sel, 0xffff_0000, String::new(), None)),
+        recording: Some((sel, 0xffff_0000, String::new(), BorderDraw::Solid)),
         ..Default::default()
     };
     let mut order_buf = vec![0_u32; 160 * 120];
@@ -348,61 +365,80 @@ fn anim_b_overlay_flash_visual_metrics() {
 }
 
 #[test]
-fn anim_b_overlay_dash_phase_no_jitter() {
+fn recording_border_is_static_dashed_never_marching() {
+    // Borders are fixed: the dashed pattern must not depend on time at all.
     let screen = r(0, 0, 160, 120);
     let sel = r(40, 30, 60, 40);
     let full = full_local(screen);
-    let mut counts = Vec::new();
-    let mut bounds = Vec::new();
-    let mut pattern0 = Vec::new();
-    let mut pattern1 = Vec::new();
-    for phase in 0..32 {
+    let fx = Effects {
+        opacity: 255,
+        recording: Some((sel, 0xffff_0000, String::new(), BorderDraw::Dashed)),
+        ..Default::default()
+    };
+    let paint = || {
+        let mut buf = vec![0_u32; 160 * 120];
+        passive_pixels(&mut buf, 160, screen, 1.0, &fx, full);
+        buf
+    };
+    let a = paint();
+    let b = paint();
+    assert_eq!(a, b, "static border must be identical frame to frame");
+    let border: Vec<u32> = a
+        .iter()
+        .copied()
+        .filter(|p| *p != 0 && *p != crate::core::theme::native::MASK_DIM)
+        .collect();
+    assert!(!border.is_empty(), "border must paint");
+    let solid = Effects {
+        opacity: 255,
+        recording: Some((sel, 0xffff_0000, String::new(), BorderDraw::Solid)),
+        ..Default::default()
+    };
+    let mut solid_buf = vec![0_u32; 160 * 120];
+    passive_pixels(&mut solid_buf, 160, screen, 1.0, &solid, full);
+    assert_ne!(
+        border.len(),
+        solid_buf
+            .iter()
+            .filter(|p| **p != 0 && **p != crate::core::theme::native::MASK_DIM)
+            .count(),
+        "dashed and solid styles must differ"
+    );
+}
+
+#[test]
+fn recording_border_covers_all_four_edges() {
+    let screen = r(0, 0, 160, 120);
+    let sel = r(40, 30, 60, 40);
+    let full = full_local(screen);
+    for style in [BorderDraw::Solid, BorderDraw::Dashed] {
         let fx = Effects {
             opacity: 255,
-            recording: Some((sel, 0xffff_0000, String::new(), Some(phase))),
+            recording: Some((sel, 0xffff_0000, String::new(), style)),
             ..Default::default()
         };
         let mut buf = vec![0_u32; 160 * 120];
         passive_pixels(&mut buf, 160, screen, 1.0, &fx, full);
-        let mut count = 0usize;
-        let mut min_x = 160;
-        let mut min_y = 120;
-        let mut max_x = 0;
-        let mut max_y = 0;
-        for y in 0..120 {
-            for x in 0..160 {
-                if buf[y * 160 + x] != 0 {
-                    count += 1;
-                    min_x = min_x.min(x);
-                    min_y = min_y.min(y);
-                    max_x = max_x.max(x);
-                    max_y = max_y.max(y);
-                }
-            }
+        // Every edge of the region must contribute painted pixels.
+        let rows = [sel.y, sel.y + sel.h - 1];
+        let cols = [sel.x, sel.x + sel.w - 1];
+        for y in rows {
+            assert!(
+                buf[(y as usize) * 160..(y as usize) * 160 + 160]
+                    .iter()
+                    .filter(|p| **p != 0)
+                    .count()
+                    > 0,
+                "row {y} must paint ({style:?})"
+            );
         }
-        counts.push(count);
-        bounds.push((min_x, min_y, max_x, max_y));
-        if phase == 0 {
-            pattern0 = buf.clone();
-        }
-        if phase == 1 {
-            pattern1 = buf.clone();
+        for x in cols {
+            assert!(
+                (0..120).any(|y| buf[y * 160 + x as usize] != 0),
+                "column {x} must paint ({style:?})"
+            );
         }
     }
-    assert_ne!(pattern0, pattern1, "dash must move with phase");
-    let min_count = *counts.iter().min().unwrap();
-    let max_count = *counts.iter().max().unwrap();
-    let jitter = (max_count - min_count) as f64;
-    assert!(jitter <= 8.0, "dash pixel count jitter {jitter}");
-    assert!(bounds.iter().all(|b| *b == bounds[0]), "dash bounds drift");
-    emit_b(
-        "overlay.recording.dash",
-        "pixel_jitter",
-        jitter,
-        8.0,
-        "pixels",
-    );
-    emit_b("overlay.recording.dash", "anchor_drift", 0.0, 0.0, "px");
 }
 
 #[test]
@@ -495,4 +531,52 @@ fn passive_pixels_fade_uses_clip_and_constant_dim_alpha() {
             assert_eq!(clipped[y * 160 + x], full[y * 160 + x]);
         }
     }
+}
+
+#[test]
+fn fullscreen_selection_draws_only_inner_border_without_mask() {
+    let screen = r(0, 0, 160, 120);
+    let layout = active_layout(screen, Some(screen), 1.0, None, None);
+    let mut buf = vec![0_u32; 160 * 120];
+    active_pixels(&mut buf, 160, 1.0, &layout, false, true, full_local(screen));
+    assert!(
+        buf.iter().all(|&p| p != MASK_DIM),
+        "full-screen selection must not dim the screen"
+    );
+    assert!(
+        buf.iter().filter(|&&p| p != 0).count() > 0,
+        "full-screen selection still paints its inner border"
+    );
+}
+
+#[test]
+fn window_selection_omits_handles_but_keeps_border() {
+    let screen = r(0, 0, 160, 120);
+    let sel = r(30, 25, 70, 50);
+    let layout = active_layout(screen, Some(sel), 1.0, None, None);
+    let with_handles = {
+        let mut buf = vec![0_u32; 160 * 120];
+        active_pixels(&mut buf, 160, 1.0, &layout, false, true, full_local(screen));
+        buf
+    };
+    let without = {
+        let mut buf = vec![0_u32; 160 * 120];
+        active_pixels(
+            &mut buf,
+            160,
+            1.0,
+            &layout,
+            false,
+            false,
+            full_local(screen),
+        );
+        buf
+    };
+    assert_ne!(with_handles, without, "handles flag must change the pixels");
+    assert!(
+        without
+            .iter()
+            .any(|&p| p == crate::core::theme::native::BORDER_SEL),
+        "window selection keeps its border"
+    );
 }

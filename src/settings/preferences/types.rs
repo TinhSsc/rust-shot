@@ -90,14 +90,6 @@ pub enum NavOnRecord {
     Expand,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum BorderStyle {
-    #[default]
-    Dashed,
-    Solid,
-}
-
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum LoadIssue {
     NewerVersion(u32),
@@ -118,16 +110,11 @@ pub struct Effects {
     pub volume: u8,
     pub brightness: u8,
     pub mask: bool,
-    pub dashes: bool,
     pub snap: bool,
     pub region_flash: bool,
     pub flash_border: bool,
     pub border: bool,
-    pub border_style: BorderStyle,
-    pub border_motion: bool,
-    pub march: bool,
     pub pulse: bool,
-    pub count: bool,
     pub nav: bool,
     pub icons: bool,
     pub buttons: bool,
@@ -150,16 +137,11 @@ impl Default for Effects {
             volume: 50,
             brightness: 70,
             mask: true,
-            dashes: true,
             snap: false,
             region_flash: true,
             flash_border: true,
             border: true,
-            border_style: BorderStyle::Dashed,
-            border_motion: true,
-            march: true,
             pulse: true,
-            count: true,
             nav: true,
             icons: true,
             buttons: true,

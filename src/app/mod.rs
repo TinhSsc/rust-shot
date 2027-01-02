@@ -1,3 +1,4 @@
+pub mod border;
 pub mod feedback;
 use feedback::Cue;
 use shell::{Action, Shell};

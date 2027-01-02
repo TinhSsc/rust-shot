@@ -180,13 +180,13 @@ pub(super) fn active_unchanged(
     published: Option<&PublishedActive>,
     selection: Option<Region>,
     dragging: bool,
-    phase: usize,
+    handles: bool,
     opacity: u8,
     hint_on: bool,
     hint_text: &str,
 ) -> bool {
     active_unchanged_multi(
-        published, selection, &[None; 8], dragging, phase, opacity, hint_on, hint_text,
+        published, selection, &[None; 8], dragging, handles, opacity, hint_on, hint_text,
     )
 }
 
@@ -196,7 +196,7 @@ pub(super) fn active_unchanged_multi(
     selection: Option<Region>,
     others: &[Option<Region>],
     dragging: bool,
-    phase: usize,
+    handles: bool,
     opacity: u8,
     hint_on: bool,
     hint_text: &str,
@@ -205,7 +205,7 @@ pub(super) fn active_unchanged_multi(
         p.selection == selection
             && p.layout.others == *others
             && p.dragging == dragging
-            && p.phase == phase
+            && p.handles == handles
             && p.opacity == opacity
             && p.hint_on == hint_on
             && (!hint_on || p.hint_text == hint_text)
@@ -309,7 +309,9 @@ impl Overlay {
         hint_on: bool,
     ) -> render::ActiveLayout {
         let mut pill_extent = None;
-        if let Some(global) = selection {
+        // The size pill (W × H) is only shown while the area is being dragged;
+        // a confirmed selection keeps the screen clean.
+        if let Some(global) = selection.filter(|_| self.fx.dragging) {
             let r = render::local(self.screen, global);
             pill_extent = Some(self.pill_extent(r));
         }
@@ -338,7 +340,7 @@ impl Overlay {
         &mut self,
         selection: Option<Region>,
         dragging: bool,
-        phase: usize,
+        handles: bool,
         opacity: u8,
         hint_on: bool,
         layout: render::ActiveLayout,
@@ -352,7 +354,7 @@ impl Overlay {
         self.published_active = Some(PublishedActive {
             selection,
             dragging,
-            phase,
+            handles,
             opacity,
             hint_on,
             hint_text,
@@ -363,12 +365,15 @@ impl Overlay {
         &self,
         layout: &render::ActiveLayout,
         dragging: bool,
+        handles: bool,
         opacity: u8,
         full: Region,
     ) -> (Region, bool) {
         let published = self.published_active.as_ref();
         let dirty_full = !self.active_valid
-            || published.is_none_or(|p| p.dragging != dragging || p.opacity != opacity);
+            || published.is_none_or(|p| {
+                p.dragging != dragging || p.handles != handles || p.opacity != opacity
+            });
         if dirty_full {
             (full, true)
         } else {
@@ -385,7 +390,7 @@ impl Overlay {
         let selection = self.wanted_selection;
         let others = self.wanted_others;
         let dragging = self.fx.dragging;
-        let phase = if dragging { self.fx.phase } else { 0 };
+        let handles = self.fx.handles;
         let opacity = self.fx.opacity;
         let hint_on = self.wanted_hint_on && selection.is_some();
         let (nav, panel) = self
@@ -401,7 +406,7 @@ impl Overlay {
             selection,
             &others,
             dragging,
-            phase,
+            handles,
             opacity,
             hint_on,
             &self.wanted_hint_text,
@@ -416,7 +421,7 @@ impl Overlay {
             && self.published_active.as_ref().is_some_and(|p| {
                 p.opacity != opacity
                     && p.dragging == dragging
-                    && p.phase == phase
+                    && p.handles == handles
                     && p.selection == selection
                     && p.layout.others == others
                     && p.hint_on == hint_on
@@ -427,22 +432,24 @@ impl Overlay {
             let layout = self.published_active.as_ref().unwrap().layout;
             let ok = publish_layered(self.input.0, self.screen, self.canvas.dc, opacity, None);
             if ok {
-                self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+                self.record_active(selection, dragging, handles, opacity, hint_on, layout);
             } else {
                 self.active_valid = false;
             }
             return;
         }
         let layout = self.build_active_layout(selection, &others, hint_on);
-        let (dirty, dirty_full) = self.active_dirty(&layout, dragging, opacity, full);
+        let (dirty, dirty_full) = self.active_dirty(&layout, dragging, handles, opacity, full);
         if !dirty_full && render::is_empty(dirty) {
-            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+            self.record_active(selection, dragging, handles, opacity, hint_on, layout);
             return;
         }
         {
             let stride = self.screen.w as usize;
             let pixels = self.canvas.pixels();
-            render::active_pixels(pixels, stride, self.scale, &layout, dragging, phase, dirty);
+            render::active_pixels(
+                pixels, stride, self.scale, &layout, dragging, handles, dirty,
+            );
             render::active_pills(pixels, stride, &layout);
         }
         let dc = self.canvas.dc;
@@ -465,7 +472,7 @@ impl Overlay {
         );
         if ok {
             self.active_valid = true;
-            self.record_active(selection, dragging, phase, opacity, hint_on, layout);
+            self.record_active(selection, dragging, handles, opacity, hint_on, layout);
         } else {
             self.active_valid = false;
         }

@@ -44,7 +44,7 @@ fn render_frame(
     dragging: bool,
 ) {
     let pixels = bitmap.pixels();
-    render::active_pixels(pixels, w as usize, scale, layout, dragging, 3, dirty);
+    render::active_pixels(pixels, w as usize, scale, layout, dragging, true, dirty);
     render::active_pills(pixels, w as usize, layout);
 }
 
@@ -212,7 +212,7 @@ fn anim_c_component_benchmark_closure_only() {
     let layout = render::active_layout(screen, Some(sel), 1.0, Some((54, 16)), Some((80, 16)));
     let mut buf = vec![0_u32; 640 * 360];
     for _ in 0..3 {
-        render::active_pixels(&mut buf, 640, 1.0, &layout, false, 0, screen);
+        render::active_pixels(&mut buf, 640, 1.0, &layout, false, true, screen);
         render::active_pills(&mut buf, 640, &layout);
     }
     let fx = Effects {
@@ -223,7 +223,7 @@ fn anim_c_component_benchmark_closure_only() {
     let mut times = Vec::new();
     for i in 0..15 {
         let start = Instant::now();
-        render::active_pixels(&mut buf, 640, 1.0, &layout, i % 2 == 1, i, screen);
+        render::active_pixels(&mut buf, 640, 1.0, &layout, i % 2 == 1, true, screen);
         render::active_pills(&mut buf, 640, &layout);
         render::passive_pixels(&mut buf, 640, screen, 1.0, &fx, screen);
         times.push(start.elapsed().as_secs_f64() * 1000.0);

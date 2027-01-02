@@ -1,3 +1,4 @@
+use super::border::video_border;
 use super::*;
 use crate::settings::preferences::Effects;
 use std::sync::mpsc::{sync_channel, SyncSender};
@@ -178,12 +179,12 @@ fn saved_color(ms: u128, motion: bool) -> u32 {
     if motion && ms > 350 {
         let k = 500 - ms;
         u32::from_ne_bytes(
-            native::SAVED
+            native::BORDER_SAVED
                 .to_ne_bytes()
                 .map(|c| (c as u128 * k / 150) as u8),
         )
     } else {
-        native::SAVED
+        native::BORDER_SAVED
     }
 }
 
@@ -238,18 +239,22 @@ impl Feedback {
 }
 impl App {
     pub(super) fn paint_effects(&mut self, ctx: &egui::Context, select: bool) {
+        use crate::platform::overlay::BorderDraw;
         use crate::{core::theme::native, platform::overlay::Effects};
         let p = &self.bar.prefs;
         let e = &p.effects;
         let motion = !p.reduced_motion();
+        // Window selections draw a bare border: no corner handles.
+        let window_sel = matches!(self.bar.scope_kind, ScopeKind::Window)
+            || self.bar.pending_window.is_some()
+            || self.bar.selection_window.is_some();
         let mut fx = Effects {
             opacity: 255,
             dragging: select && self.anchor.is_some(),
+            handles: !window_sel,
             ..Default::default()
         };
         let mut transient = false;
-        let mut steady: Option<f32> = None;
-        let phase = (ctx.input(|i| i.time) * 28.) as usize;
         if select {
             self.feedback.leaving = None;
             let (start, last) = self.feedback.selected.get_or_insert((Instant::now(), None));
@@ -257,10 +262,6 @@ impl App {
             if motion && e.mask && start.elapsed().as_millis() < 120 {
                 fx.opacity = (start.elapsed().as_millis() * 255 / 120) as u8;
                 transient = true;
-            }
-            if fx.dragging && motion && e.dashes {
-                fx.phase = phase;
-                steady = Some(30.0);
             }
         } else if let Some((_, r)) = self.feedback.selected.take() {
             if self.jobs.pending.is_none()
@@ -309,36 +310,16 @@ impl App {
                     ..v.area
                 };
                 if !s.stopped {
-                    let secs = s.elapsed.as_secs();
-                    let _ = secs;
-                    let (color, offset) = if !v.control.ready() {
-                        (native::MASK_EDGE, Some(0))
-                    } else if s.paused {
-                        (native::PAUSE, Some(0))
-                    } else {
-                        let shift = if motion && e.march {
-                            steady = Some(30.0);
-                            phase
-                        } else {
-                            0
-                        };
-                        (native::REC, Some(shift))
-                    };
-                    fx.recording = Some((r, color, String::new(), offset));
+                    let (color, style) = video_border(v.control.ready(), s.paused);
+                    fx.recording = Some((r, color, String::new(), style));
                 }
             } else if let Some((_, r, _, _)) = self.jobs.pending.as_ref() {
-                let shift = if motion && e.count {
-                    steady = Some(30.0);
-                    phase
-                } else {
-                    0
-                };
-                fx.recording = Some((*r, native::PAUSE, String::new(), Some(shift)));
+                fx.recording = Some((*r, native::BORDER_COUNT, String::new(), BorderDraw::Solid));
             } else if let Some((r, at)) = self.feedback.saved {
                 let ms = at.elapsed().as_millis();
                 if ms < 500 && !select {
                     let color = saved_color(ms, motion);
-                    fx.recording = Some((r, color, String::new(), None));
+                    fx.recording = Some((r, color, String::new(), BorderDraw::Solid));
                     transient = true;
                 }
             }
@@ -346,8 +327,6 @@ impl App {
         self.overlay.effects(fx);
         if transient {
             crate::ui::repaint::now(ctx);
-        } else if let Some(fps) = steady {
-            crate::ui::repaint::rate(ctx, fps);
         }
     }
 }

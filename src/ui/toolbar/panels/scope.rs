@@ -43,73 +43,126 @@ pub(crate) fn choice(
     b.clicked()
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn scope_desc_row(
-    ui: &mut Ui,
-    p: &theme::Palette,
+/// One selectable source entry rendered as a pill in the scope grid.
+struct ScopeOption {
     icon: Icon,
-    title: &str,
-    desc: &str,
+    title: String,
+    desc: String,
     checked: bool,
     enabled: bool,
-    tip: &str,
+}
+
+fn scope_pill(
+    ui: &mut Ui,
+    p: &theme::Palette,
+    o: &ScopeOption,
+    id: Id,
+    r: Rect,
+    instant: bool,
 ) -> bool {
-    let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(vec2(w, 44.), Sense::hover());
-    let b = if enabled {
-        interactive_row(ui, p, r, tip, checked)
-    } else {
-        super::platform_describe(ui, r, tip);
-        ui.interact(r, ui.id().with(tip), Sense::hover())
-    };
-    let cy = r.center().y;
-    let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.5) };
-    let instant = ui.style().animation_time <= 0.;
-    icon.paint_motion(
+    let b = ui
+        .interact(r, id, Sense::click())
+        .on_hover_text(o.desc.clone());
+    let hovered = b.hovered() && o.enabled;
+    ui.painter().rect_filled(
+        r,
+        theme::PILL_RADIUS,
+        if o.checked {
+            p.tab_active
+        } else if hovered {
+            p.well
+        } else {
+            p.well.gamma_multiply(0.6)
+        },
+    );
+    ui.painter().rect_stroke(
+        r,
+        theme::PILL_RADIUS,
+        Stroke::new(
+            1_f32,
+            p.edge.gamma_multiply(if o.checked { 0.9 } else { 0.6 }),
+        ),
+        StrokeKind::Inside,
+    );
+    let dim = |c: Color32| if o.enabled { c } else { c.gamma_multiply(0.5) };
+    o.icon.paint_motion(
         ui,
-        b.id,
-        pos2(r.left() + 20., cy),
-        dim(if b.hovered() && enabled {
+        b.id.with("icon"),
+        pos2(r.left() + 18., r.center().y),
+        dim(if o.checked {
             p.blue
-        } else if checked {
+        } else if hovered {
             p.text
         } else {
             p.muted
         }),
         theme::MENU_ICON,
-        b.hovered() && enabled,
-        enabled && b.clicked(),
+        hovered,
+        hovered && b.clicked(),
         0.,
         instant,
     );
-    ui.painter().text(
-        pos2(r.left() + 38., cy - 9.),
-        Align2::LEFT_CENTER,
-        title,
-        theme::strong(13.5),
-        dim(p.text),
+    let max_text_w = (r.width() - 56.).max(1.);
+    let mut job = eframe::egui::text::LayoutJob::simple_singleline(
+        o.title.clone(),
+        theme::strong(13.),
+        if o.checked { p.blue } else { p.text },
     );
-    ui.painter().text(
-        pos2(r.left() + 38., cy + 10.),
-        Align2::LEFT_CENTER,
-        desc,
-        FontId::proportional(11.5),
-        dim(p.muted),
-    );
-    if checked {
-        Icon::Check.paint_motion(
+    job.wrap.max_width = max_text_w;
+    let galley = ui.painter().layout_job(job);
+    if galley.size().x <= max_text_w {
+        ui.painter().galley(
+            pos2(r.left() + 32., r.center().y - galley.size().y * 0.5),
+            galley,
+            dim(p.text),
+        );
+        Icon::ChevronDown.paint_motion(
             ui,
-            b.id.with("check"),
-            pos2(r.right() - 18., cy),
-            p.blue,
-            14.,
-            b.hovered(),
-            b.clicked(),
+            b.id.with("chevron"),
+            pos2(r.right() - 14., r.center().y),
+            dim(if o.checked { p.blue } else { p.muted }),
+            13.,
+            hovered,
+            false,
             0.,
-            ui.style().animation_time <= 0.,
+            instant,
+        );
+    } else {
+        // Cell too narrow for the whole label: centre the full text without a
+        // chevron. Never truncate a source name.
+        ui.painter().galley(
+            pos2(
+                r.center().x - galley.size().x * 0.5,
+                r.center().y - galley.size().y * 0.5,
+            ),
+            galley,
+            dim(p.text),
         );
     }
-    enabled && b.clicked()
+    b.clicked() && o.enabled
+}
+
+fn scope_grid(ui: &mut Ui, p: &theme::Palette, opts: &[ScopeOption]) -> Option<usize> {
+    let instant = ui.style().animation_time <= 0.;
+    let gap = 6.;
+    let cols = if ui.available_width() >= 300. { 2 } else { 1 };
+    let cell_w = ((ui.available_width() - gap * (cols as f32 - 1.)) / cols as f32).max(120.);
+    let mut picked = None;
+    let mut i = 0;
+    while i < opts.len() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for j in i..(i + cols).min(opts.len()) {
+                let (r, _) = ui.allocate_exact_size(vec2(cell_w, 44.), Sense::hover());
+                let id = ui.id().with(("scope-grid", j));
+                if scope_pill(ui, p, &opts[j], id, r, instant) {
+                    picked = Some(j);
+                }
+            }
+        });
+        i += cols;
+    }
+    picked
 }
 
 pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
@@ -123,105 +176,95 @@ pub(crate) fn scope_menu(ui: &mut Ui, a: &mut State) -> Option<Command> {
         a.panel = Panel::None;
         return None;
     }
-    if scope_desc_row(
-        ui,
-        &p,
-        Icon::Maximize,
-        t.scope_region,
-        a.prefs.lang.text().drag_to_define_the_area,
-        a.scope_kind == ScopeKind::Region,
-        true,
-        t.scope_region,
-    ) {
-        a.scope_kind = ScopeKind::Region;
-        a.scope_sub = None;
-        a.pending_window = None;
-        a.selection_window = None;
-        a.panel = Panel::None;
-        a.selecting = true;
-        a.folded = false;
-    }
-    if scope_desc_row(
-        ui,
-        &p,
-        Icon::Window,
-        t.scope_window,
-        a.prefs.lang.text().choose_from_open_windows,
-        a.scope_kind == ScopeKind::Window,
-        true,
-        t.scope_window,
-    ) {
-        a.scope_sub = Some(ScopeKind::Window);
-    }
-    if scope_desc_row(
-        ui,
-        &p,
-        Icon::Monitor,
-        t.screen,
-        a.prefs.lang.text().capture_all_displays,
-        a.scope_kind == ScopeKind::Screen,
-        true,
-        t.screen,
-    ) {
-        a.scope_kind = ScopeKind::Screen;
-        a.pending_window = None;
-        a.selection_window = None;
-        cmd = Some(Command::Select(super::platform_screen()));
-    }
-    if super::platform_monitors().len() >= 2
-        && scope_desc_row(
-            ui,
-            &p,
-            Icon::Monitors,
-            t.scope_monitor,
-            a.prefs.lang.text().for_multi_monitor_setups,
-            a.scope_kind == ScopeKind::Monitor,
-            true,
-            t.scope_monitor,
-        )
-    {
-        a.scope_sub = Some(ScopeKind::Monitor);
-    }
     let recent = recent_area(a);
     let recent_desc = match recent {
         Some(r) => area_description(r, t),
         None => t.reuse_the_previous_area.to_owned(),
     };
-    let recent_tip = match recent {
-        Some(r) => format!("{} · {}×{} · ({}, {})", t.most_recent, r.w, r.h, r.x, r.y),
-        None => t.no_recent_area_yet.to_owned(),
-    };
-    if scope_desc_row(
-        ui,
-        &p,
-        Icon::History,
-        a.prefs.lang.text().most_recent,
-        &recent_desc,
-        a.scope_kind == ScopeKind::Recent,
-        recent.is_some(),
-        &recent_tip,
-    ) {
-        a.scope_kind = ScopeKind::Recent;
-        a.scope_sub = None;
-        a.pending_window = None;
-        a.selection_window = None;
-        if let Some(r) = recent {
-            cmd = Some(Command::Select(r));
-        }
+    let mut opts = vec![
+        ScopeOption {
+            icon: Icon::Maximize,
+            title: t.scope_region.to_owned(),
+            desc: t.drag_to_define_the_area.to_owned(),
+            checked: a.scope_kind == ScopeKind::Region,
+            enabled: true,
+        },
+        ScopeOption {
+            icon: Icon::Window,
+            title: t.scope_window.to_owned(),
+            desc: t.choose_from_open_windows.to_owned(),
+            checked: a.scope_kind == ScopeKind::Window,
+            enabled: true,
+        },
+        ScopeOption {
+            icon: Icon::Monitor,
+            title: t.screen.to_owned(),
+            desc: t.capture_all_displays.to_owned(),
+            checked: a.scope_kind == ScopeKind::Screen,
+            enabled: true,
+        },
+    ];
+    if super::platform_monitors().len() >= 2 {
+        opts.push(ScopeOption {
+            icon: Icon::Monitors,
+            title: t.scope_monitor.to_owned(),
+            desc: t.for_multi_monitor_setups.to_owned(),
+            checked: a.scope_kind == ScopeKind::Monitor,
+            enabled: true,
+        });
     }
-    if a.mode == Mode::Video
-        && scope_desc_row(
-            ui,
-            &p,
-            Icon::Grid,
-            t.multi_region,
-            t.multi_region_hint,
-            a.prefs.video.multi_source,
-            true,
-            t.multi_region,
-        )
-    {
-        a.set_multi_region(!a.prefs.video.multi_source);
+    opts.push(ScopeOption {
+        icon: Icon::History,
+        title: a.prefs.lang.text().most_recent.to_owned(),
+        desc: if recent.is_some() {
+            recent_desc
+        } else {
+            t.no_recent_area_yet.to_owned()
+        },
+        checked: a.scope_kind == ScopeKind::Recent,
+        enabled: recent.is_some(),
+    });
+    if a.mode == Mode::Video {
+        opts.push(ScopeOption {
+            icon: Icon::Grid,
+            title: t.multi_region.to_owned(),
+            desc: t.multi_region_hint.to_owned(),
+            checked: a.prefs.video.multi_source,
+            enabled: true,
+        });
+    }
+    match scope_grid(ui, &p, &opts) {
+        Some(0) => {
+            a.scope_kind = ScopeKind::Region;
+            a.scope_sub = None;
+            a.pending_window = None;
+            a.selection_window = None;
+            a.panel = Panel::None;
+            a.selecting = true;
+            a.folded = false;
+        }
+        Some(1) => a.scope_sub = Some(ScopeKind::Window),
+        Some(2) => {
+            a.scope_kind = ScopeKind::Screen;
+            a.pending_window = None;
+            a.selection_window = None;
+            cmd = Some(Command::Select(super::platform_screen()));
+        }
+        Some(3) if super::platform_monitors().len() >= 2 => a.scope_sub = Some(ScopeKind::Monitor),
+        Some(i) => {
+            if a.mode == Mode::Video && i == opts.len() - 1 {
+                a.set_multi_region(!a.prefs.video.multi_source);
+            } else {
+                a.scope_kind = ScopeKind::Recent;
+                a.scope_sub = None;
+                a.pending_window = None;
+                a.selection_window = None;
+                if let Some(r) = recent {
+                    cmd = Some(Command::Select(r));
+                }
+            }
+        }
+        None => {}
     }
     if a.multi_region() {
         ui.separator();
